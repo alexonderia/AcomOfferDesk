@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
+
+from app.domain.request_email import RequestEmailOptions, RequestEmailOverride
 
 from app.schemas.actions import OfferActionsSchema, RequestActionsSchema
 
@@ -202,8 +204,34 @@ class RequestEditPayload(BaseModel):
     id_plan: int | None = None
 
 
+class RequestEmailOverridePayload(BaseModel):
+    to_email: str = Field(min_length=3, max_length=320)
+    subject: str = Field(min_length=1, max_length=255)
+    body_text: str = Field(min_length=1, max_length=20000)
+
+    @field_validator("subject", "body_text")
+    @classmethod
+    def validate_content(cls, value: str, info: ValidationInfo) -> str:
+        if not value.strip() or (info.field_name == "subject" and ("\r" in value or "\n" in value)):
+            raise ValueError("Укажите корректную тему и текст письма")
+        return value.strip()
+
+
+class RequestEmailOptionsPayload(BaseModel):
+    excluded_emails: list[str] = Field(default_factory=list)
+    overrides: list[RequestEmailOverridePayload] = Field(default_factory=list)
+
+    def to_domain(self) -> RequestEmailOptions:
+        return RequestEmailOptions(
+            excluded_emails=[email.strip().lower() for email in self.excluded_emails],
+            overrides=[RequestEmailOverride(item.to_email.strip().lower(), item.subject, item.body_text)
+                       for item in self.overrides],
+        )
+
+
 class RequestEmailNotificationPayload(BaseModel):
     additional_emails: list[str]
+    email_options: RequestEmailOptionsPayload = Field(default_factory=RequestEmailOptionsPayload)
 
 
 class RequestEmailPreviewUpload(BaseModel):
@@ -233,6 +261,7 @@ class RequestEmailPreviewMessage(BaseModel):
     subject: str
     html_content: str
     text_content: str
+    body_text: str
     attachments: list[RequestEmailPreviewAttachment]
 
 

@@ -1,5 +1,12 @@
 import { fetchJson } from '../client';
 
+export type RequestEmailOptions = {
+  excluded_emails: string[];
+  overrides: Array<{ to_email: string; subject: string; body_text: string }>;
+};
+
+export type RequestEmailReviewLoader = (emails: string[], options: RequestEmailOptions, signal: AbortSignal) => Promise<RequestEmailPreview>;
+
 export type RequestEmailPreviewAttachment = {
   name: string;
   size_bytes: number;
@@ -14,6 +21,7 @@ export type RequestEmailPreview = {
     subject: string;
     html_content: string;
     text_content: string;
+    body_text: string;
     attachments: RequestEmailPreviewAttachment[];
   }>;
   warnings: string[];
@@ -27,10 +35,11 @@ export type DraftRequestEmailPreviewPayload = {
   files: Array<{ name: string; size_bytes: number }>;
   additional_emails: string[];
   hidden_contractor_ids: string[];
+  email_options?: RequestEmailOptions;
 };
 
 export const previewRequestEmails = async (
-  payload: DraftRequestEmailPreviewPayload | { requestId: string; additional_emails: string[] },
+  payload: DraftRequestEmailPreviewPayload | { requestId: string; additional_emails: string[]; email_options?: RequestEmailOptions },
   signal: AbortSignal,
 ): Promise<RequestEmailPreview> => {
   const { data } = await fetchJson<{ data: RequestEmailPreview }>(

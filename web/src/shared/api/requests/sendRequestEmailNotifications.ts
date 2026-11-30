@@ -1,8 +1,11 @@
 ﻿import { fetchJson } from '../client';
 
+import type { RequestEmailOptions } from './previewRequestEmails';
+
 type SendRequestEmailNotificationsPayload = {
   requestId: string;
   additional_emails: string[];
+  email_options?: RequestEmailOptions;
 };
 
 type SendRequestEmailNotificationsResponse = {
@@ -20,7 +23,8 @@ export const sendRequestEmailNotifications = async (
     {
       method: 'POST',
       body: JSON.stringify({
-        additional_emails: payload.additional_emails
+        additional_emails: payload.additional_emails,
+        email_options: payload.email_options,
       })
     },
     'Ошибка отправки писем'

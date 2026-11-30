@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, File, Form, Path as PathParam, Query, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import Json
 
 from app.api.action_flags import OfferActionBuilder, RequestActionBuilder
 from app.api.dependencies import get_current_user, get_uow
@@ -37,6 +38,7 @@ from app.schemas.requests import (
     RequestDetailsSchema,
     RequestEditPayload,
     RequestEmailNotificationPayload,
+    RequestEmailOptionsPayload,
     RequestEmailNotificationResponse,
     RequestDraftEmailPreviewPayload,
     RequestEmailPreviewResponse,
@@ -822,6 +824,7 @@ async def create_request(
     id_plan: int | None = Form(default=None),
     additional_emails: list[str] | None = Form(default=None),
     hidden_contractor_ids: list[str] | None = Form(default=None),
+    email_options: Json[RequestEmailOptionsPayload] | None = Form(default=None),
     files: list[UploadFile] = File(..., max_length=1),
     source_files: list[UploadFile] = File(..., max_length=MAX_SOURCE_FILES),
     specification_confirmation: str = Form(..., max_length=8192),
@@ -864,6 +867,7 @@ async def create_request(
                 specification_confirmation=specification_confirmation,
                 additional_emails=additional_emails,
                 hidden_contractor_ids=hidden_contractor_ids,
+                email_options=email_options.to_domain() if email_options else None,
             )
     except Exception:
         if request_file_service is not None:
@@ -918,6 +922,7 @@ async def preview_draft_request_email(
             deadline_at=payload.deadline_at, normative_file_id=payload.normative_file_id,
             uploads=[(item.name, item.size_bytes) for item in payload.files],
             hidden_contractor_ids=payload.hidden_contractor_ids,
+            email_options=payload.email_options.to_domain(),
         )
     return RequestEmailPreviewResponse(data=asdict(result))
 
@@ -934,7 +939,8 @@ async def preview_request_email_notifications(
         service = _build_request_service(uow, email_notifications=EmailNotificationService(
             uow.profiles, uow.requests, uow.users, uow.files))
         result = await service.preview_request_email(
-            current_user=current_user, request_id=request_id, additional_emails=payload.additional_emails)
+            current_user=current_user, request_id=request_id, additional_emails=payload.additional_emails,
+            email_options=payload.email_options.to_domain())
     return RequestEmailPreviewResponse(data=asdict(result))
 
 
@@ -962,6 +968,7 @@ async def send_request_email_notifications(
             current_user=current_user,
             request_id=request_id,
             additional_emails=payload.additional_emails,
+            email_options=payload.email_options.to_domain(),
         )
 
     return RequestEmailNotificationResponse(

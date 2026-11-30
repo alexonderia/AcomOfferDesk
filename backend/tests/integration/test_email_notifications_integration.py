@@ -6,8 +6,8 @@ import pytest
 
 from app.core.config import settings
 from app.domain.exceptions import Conflict, Forbidden
+from app.domain.request_email import RequestEmailOptions, RequestEmailOverride
 from app.domain.permissions import PermissionCodes, get_role_permissions_map
-from app.infrastructure.email.email_attachment import EmailAttachment
 from app.repositories.profiles import ActiveContractorEmailRecipient
 from app.services.files import PreparedUpload
 from app.services.requests import RequestService
@@ -143,7 +143,7 @@ class _FakeEmailNotificationService:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    async def notify_new_request(self, *, request_id: str, additional_emails: list[str] | None, hidden_contractor_ids: list[str] | None):
+    async def notify_new_request(self, *, request_id: str, additional_emails: list[str] | None, hidden_contractor_ids: list[str] | None, email_options=None):
         self.calls.append(
             {
                 "request_id": request_id,
@@ -158,6 +158,7 @@ class _FakeEmailNotificationService:
         request_id: str,
         additional_emails: list[str],
         initiator_user_id: str | None = None,
+        email_options=None,
     ) -> None:
         self.calls.append(
             {
@@ -175,6 +176,7 @@ class _TypeErrorEmailNotificationService:
         request_id: str,
         additional_emails: list[str],
         initiator_user_id: str | None = None,
+        email_options=None,
     ) -> None:
         _ = (request_id, additional_emails, initiator_user_id)
         raise TypeError("transport bug")
@@ -374,13 +376,12 @@ async def test_manual_request_email_notification_does_not_swallow_internal_type_
 
 
 @pytest.mark.asyncio
-async def test_send_use_case_generates_verified_and_invite_email_events(monkeypatch):
+async def test_send_use_case_generates_informational_emails_for_all_recipients(monkeypatch):
     monkeypatch.setattr(settings, "reply_email_token_secret", "reply-secret")
     monkeypatch.setattr(settings, "reply_email_ttl_seconds", 1800)
-    monkeypatch.setattr(settings, "public_backend_base_url", "https://api.acom.example")
-    monkeypatch.setattr(settings, "invitation_portal_url", "https://portal.acom.example/login")
-    monkeypatch.setattr(settings, "web_base_url", "https://web.acom.example")
-    monkeypatch.setattr(settings, "email_verification_secret", "invite-test-secret")
+    monkeypatch.setattr(settings, "public_backend_base_url", None)
+    monkeypatch.setattr(settings, "invitation_portal_url", None)
+    monkeypatch.setattr(settings, "web_base_url", None)
 
     request_row = SimpleNamespace(
         id=33,
@@ -401,7 +402,6 @@ async def test_send_use_case_generates_verified_and_invite_email_events(monkeypa
         ),
         users=_FakeUsersRepoForSendUseCase(),
         email_service=_FakeOutboxEmailService(),
-        app_url="https://web.acom.example",
     )
 
     await use_case.execute(
@@ -427,16 +427,16 @@ async def test_send_use_case_generates_verified_and_invite_email_events(monkeypa
     invite_item = next(item for item in outbox if item["to_email"] == "invite@example.com")
 
     assert verified_item["reply_token"]
-    assert "/requests/33/contractor" in verified_item["text_content"]
-    assert "Перейти в систему:" in verified_item["text_content"]
+    assert "Нажмите «Ответить»" in verified_item["text_content"]
+    assert "/login" not in verified_item["text_content"]
     assert verified_item["operation_kind"] == BATCH_OPERATION_KIND_REQUEST_ADDITIONAL
     assert verified_item["operation_expected_total"] == 2
     assert invite_item["reply_token"] is None
-    # PR #53 (Keycloak→IAM): invitation no longer carries /register?token=;
-    # the email points the invited user to the portal login instead.
     assert "/register?token=" not in invite_item["text_content"]
-    assert "https://portal.acom.example/login" in invite_item["text_content"]
-    assert "Ссылка для входа:" in invite_item["text_content"]
+    assert "Нажмите «Ответить»" in invite_item["text_content"]
+    assert "приглашены" not in invite_item["text_content"]
+    assert "/login" not in invite_item["text_content"]
+    assert "презентаци" not in invite_item["text_content"]
     assert invite_item["operation_kind"] == BATCH_OPERATION_KIND_REQUEST_ADDITIONAL
     assert invite_item["operation_expected_total"] == 2
     assert verified_item["operation_id"] == invite_item["operation_id"]
@@ -466,7 +466,6 @@ async def test_send_use_case_skips_when_no_safe_recipients(monkeypatch):
         ),
         users=_FakeUsersRepoForSendUseCase(),
         email_service=outbox,
-        app_url="https://web.acom.example",
     )
 
     await use_case.execute(
@@ -505,7 +504,6 @@ async def test_send_use_case_adds_attachment_warning_when_total_size_exceeds_lim
         ),
         users=_FakeUsersRepoForSendUseCase(),
         email_service=outbox,
-        app_url="https://web.acom.example",
         file_service=_FakeFileServiceForSendUseCase(payload_by_file_name={"oversized.pdf": b"x" * (2 * 1024 * 1024)}),
     )
 
@@ -523,24 +521,10 @@ async def test_send_use_case_adds_attachment_warning_when_total_size_exceeds_lim
     assert "Вложения не добавлены" in (event["html_content"] or "")
 
 
-class _FakePresentationAttachmentService:
-    async def resolve_presentation_normative_file_id(self):
-        return 1
-
-    async def presentation_download_url(self, *, normative_file_id):
-        return "/api/v1/files/99/download"
-
-    async def load_presentation_attachment(self) -> EmailAttachment:
-        return EmailAttachment(
-            filename="onboarding.pptx",
-            content_bytes=b"presentation-bytes",
-            mime_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        )
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("include_verified", [True, False])
-async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens(monkeypatch, include_verified):
+@pytest.mark.parametrize("customized", [True, False])
+async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens(monkeypatch, include_verified, customized):
     monkeypatch.setattr(settings, "email_enabled", True)
     monkeypatch.setattr(settings, "reply_email_token_secret", "test-only-secret")
     row = SimpleNamespace(id="33", id_user="owner-33", description="Поставка <оборудования>", deadline_at=_future_dt())
@@ -559,11 +543,19 @@ async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens
     use_case = SendRequestNotificationEmailUseCase(
         request_repository=_FakeRequestRepoForSendUseCase(request_row=row, files=files),
         profile_repository=profiles, users=_FakeUsersRepoForSendUseCase(), email_service=outbox,
-        app_url="https://portal.example", file_service=_FakeFileServiceForSendUseCase({"spec.pdf": b"spec"}),
-        presentation_attachment_service=_FakePresentationAttachmentService(), notification_preferences=Preferences(),
+        file_service=_FakeFileServiceForSendUseCase({"spec.pdf": b"spec"}),
+        notification_preferences=Preferences(),
     )
     kwargs = dict(additional_emails=["REGISTERED@example.com", "invite@example.com", "invite@example.com", "hidden@example.com", "disabled@example.com"],
                   hidden_contractor_ids=["contractor-2"], include_verified_contractors=include_verified)
+    if customized:
+        kwargs['email_options'] = RequestEmailOptions(
+            excluded_emails=['invite@example.com'], overrides=[
+                RequestEmailOverride('registered@example.com', 'Custom subject', 'Custom <script> & text\n\n---\nKeep this paragraph'),
+                RequestEmailOverride('hidden@example.com', 'Hidden', 'Must not bypass hidden scope'),
+                RequestEmailOverride('disabled@example.com', 'Disabled', 'Must not bypass preferences'),
+                RequestEmailOverride('other@example.com', 'Extra', 'Must not add a recipient'),
+            ])
     # A preview must not mint a usable response token or touch the outbound adapter.
     from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
     original_create_token = ReplyTokenCodec.create_token
@@ -577,7 +569,14 @@ async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens
         attachments=[EmailPreviewAttachment("spec.pdf", 4, "/api/v1/files/7/download")], **kwargs,
     )
     assert outbox.outbox == []
-    assert [item.to_email for item in preview.messages] == ["registered@example.com", "invite@example.com"]
+    assert [item.to_email for item in preview.messages] == (['registered@example.com'] if customized else ['registered@example.com', 'invite@example.com'])
+    if customized:
+        reviewed, = preview.messages
+        assert reviewed.subject == 'Custom subject'
+        assert reviewed.body_text == kwargs['email_options'].overrides[0].body_text
+        assert '<script>' not in reviewed.html_content
+        assert '&lt;script&gt; &amp; text' in reviewed.html_content
+        assert '[Персональный код' not in reviewed.body_text
     monkeypatch.setattr(ReplyTokenCodec, "create_token", original_create_token)
     await use_case.execute(request_id=row.id, contractor_role_id=settings.contractor_role_id, **kwargs)
     assert len(outbox.outbox) == len(preview.messages)
@@ -595,7 +594,7 @@ async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens
 async def test_preview_honors_no_mail_without_loading_recipients(monkeypatch):
     monkeypatch.setattr(settings, "email_enabled", False)
     use_case = SendRequestNotificationEmailUseCase(
-        request_repository=None, profile_repository=None, users=None, email_service=None, app_url="https://portal.example")
+        request_repository=None, profile_repository=None, users=None, email_service=None)
     preview = await use_case.preview(
         request_id="draft", request_owner_user_id="owner", description=None, deadline_at=_future_dt(),
         attachments=[], additional_emails=[], hidden_contractor_ids=[], include_verified_contractors=True)
@@ -605,7 +604,7 @@ async def test_preview_honors_no_mail_without_loading_recipients(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("size", [100, 1024 * 1024, 2 * 1024 * 1024])
-async def test_preview_attachment_limits_match_sent_invitation(monkeypatch, size):
+async def test_preview_attachment_limits_match_sent_information_email(monkeypatch, size):
     monkeypatch.setattr(settings, "email_enabled", True)
     monkeypatch.setattr(send_request_notification_email_module, "MAX_EMAIL_ATTACHMENT_SIZE_MB", 1)
     row = SimpleNamespace(id="33", id_user="owner-33", description="Заявка", deadline_at=_future_dt())
@@ -613,8 +612,7 @@ async def test_preview_attachment_limits_match_sent_invitation(monkeypatch, size
     use_case = SendRequestNotificationEmailUseCase(
         request_repository=_FakeRequestRepoForSendUseCase(request_row=row, files=[SimpleNamespace(name="spec.pdf", mime_type="application/pdf")]),
         profile_repository=_FakeProfileRepoForSendUseCase([]), users=_FakeUsersRepoForSendUseCase(), email_service=outbox,
-        app_url="https://portal.example", file_service=_FakeFileServiceForSendUseCase({"spec.pdf": b"x" * size}),
-        presentation_attachment_service=_FakePresentationAttachmentService(),
+        file_service=_FakeFileServiceForSendUseCase({"spec.pdf": b"x" * size}),
     )
     kwargs = dict(additional_emails=["invite@example.com"], hidden_contractor_ids=[], include_verified_contractors=False)
     preview = await use_case.preview(
@@ -623,7 +621,9 @@ async def test_preview_attachment_limits_match_sent_invitation(monkeypatch, size
     await use_case.execute(request_id=row.id, contractor_role_id=settings.contractor_role_id, **kwargs)
     assert [item.name for item in preview.messages[0].attachments] == [item.filename for item in outbox.outbox[0]["attachments"]]
     assert preview.messages[0].html_content == outbox.outbox[0]["html_content"]
-    assert bool(preview.warnings) == (size >= 1024 * 1024)
+    assert any("Вложения не добавлены" in warning for warning in preview.warnings) == (size > 1024 * 1024)
+    assert any("Автоматическая привязка" in warning for warning in preview.warnings)
+    assert all(item.name != "onboarding.pptx" for item in preview.messages[0].attachments)
 
 
 @pytest.mark.asyncio
@@ -715,13 +715,54 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
     if allowed:
         message, = response.json()["data"]["messages"]
         assert message["to_email"] == "invite@example.com"
-        assert message["kind"] == "invitation"
+        assert message["kind"] == "request"
+        assert "Нажмите «Ответить»" in message["body_text"]
+        assert "приглашены" not in message["html_content"]
+        assert "/login" not in message["body_text"]
         assert [item["name"] for item in message["attachments"]] == (["normative.pdf", "upload.pdf"] if draft else ["spec.pdf"])
         assert ("Новая заявка" if draft else "Сохранённая заявка") in message["html_content"]
 
 
+def test_create_request_parses_email_options_from_multipart(test_client, set_current_user, set_uow, make_current_user, monkeypatch):
+    import json
+    from app.api.v1 import requests as routes
+
+    set_current_user(make_current_user(permissions={PermissionCodes.REQUESTS_CREATE}))
+    received = []
+
+    class Uow:
+        files = profiles = requests = users = None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+    class Service:
+        async def create_request(self, **kwargs):
+            received.append(kwargs)
+            return "33", [1]
+
+    async def prepare(self, upload):
+        return SimpleNamespace(original_name=upload.filename)
+
+    set_uow(Uow())
+    monkeypatch.setattr(routes, "_build_request_service", lambda *args, **kwargs: Service())
+    monkeypatch.setattr(routes.FileService, "prepare_upload", prepare)
+    options = dict(excluded_emails=[" HIDDEN@example.com "], overrides=[
+        dict(to_email=" USER@example.com ", subject="Тема", body_text="Изменённый текст")])
+    response = test_client.post("/api/v1/requests", data={
+        "id": "33", "deadline_at": _future_dt().isoformat(), "normative_file_id": "1", "initial_amount": "100",
+        "specification_confirmation": "test", "email_options": json.dumps(options),
+    }, files=[("files", ("spec.docx", b"spec")), ("source_files", ("source.docx", b"source"))])
+    assert response.status_code == 200, response.text
+    assert received[0]["email_options"].excluded_emails == ["hidden@example.com"]
+    assert received[0]["email_options"].overrides == [RequestEmailOverride("user@example.com", "Тема", "Изменённый текст")]
+
+
 @pytest.mark.asyncio
-async def test_send_use_case_additional_email_with_economist_account_gets_invitation_content(monkeypatch):
+async def test_send_use_case_additional_email_without_active_profile_gets_information_only(monkeypatch):
     monkeypatch.setattr(settings, "reply_email_token_secret", "reply-secret")
     monkeypatch.setattr(settings, "email_verification_secret", "verify-secret")
     request_row = SimpleNamespace(
@@ -739,8 +780,6 @@ async def test_send_use_case_additional_email_with_economist_account_gets_invita
         ),
         users=_FakeUsersRepoForSendUseCase(),
         email_service=outbox,
-        app_url="https://web.acom.example",
-        presentation_attachment_service=_FakePresentationAttachmentService(),
     )
 
     await use_case.execute(
@@ -754,12 +793,14 @@ async def test_send_use_case_additional_email_with_economist_account_gets_invita
     assert len(outbox.outbox) == 1
     event = outbox.outbox[0]
     assert event["to_email"] == "vendor@example.com"
-    assert "Вы приглашены к работе в системе AcomOfferDesk." in event["text_content"]
-    assert "Инструкция по получению доступа приложена к письму в виде презентации." in event["text_content"]
+    assert "Вы приглашены" not in event["text_content"]
+    assert "презентаци" not in event["text_content"]
     assert "Поступила новая заявка №50." in event["text_content"]
-    assert "Перейти в систему:" in event["text_content"]
+    assert "Нажмите «Ответить»" in event["text_content"]
+    assert "Перейти в систему:" not in event["text_content"]
     assert "invite_token=" not in event["text_content"]
     assert "/register?token=" not in event["text_content"]
-    assert event["attachments"][0].filename == "onboarding.pptx"
+    assert event["reply_token"] is None
+    assert event["attachments"] == []
 
 

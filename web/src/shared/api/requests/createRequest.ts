@@ -1,5 +1,7 @@
 ﻿import { fetchJson  } from '../client';
 
+import type { RequestEmailOptions } from './previewRequestEmails';
+
 export type CreateRequestPayload = {
   id: string;
   normative_file_id: number;
@@ -11,6 +13,7 @@ export type CreateRequestPayload = {
   specification_confirmation: string;
   additional_emails?: string[];
   hidden_contractor_ids?: string[];
+  email_options?: RequestEmailOptions;
 };
 
 export type CreateRequestResponse = {
@@ -38,6 +41,7 @@ export const createRequest = async (payload: CreateRequestPayload): Promise<Crea
   });
   payload.source_files.forEach((file) => formData.append('source_files', file, file.name));
   formData.append('specification_confirmation', payload.specification_confirmation);
+  if (payload.email_options) formData.append('email_options', JSON.stringify(payload.email_options));
 
   payload.additional_emails?.forEach((email) => {
     formData.append('additional_emails', email);

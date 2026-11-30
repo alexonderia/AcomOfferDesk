@@ -2,16 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol, TypeVar
-from urllib.parse import quote
 
 from app.core.config import settings
 from app.domain.exceptions import NotFound
+from app.domain.request_email import RequestEmailOptions
+from app.infrastructure.email.email_templates.request_email_edit import apply_request_email_edit, editable_request_email_text
 from app.infrastructure.email.email_attachment import EmailAttachment
-from app.infrastructure.email.email_templates.email_contact_blocks import contact_info_from_invitation_settings
-from app.infrastructure.email.email_templates.request_invited_contractor_email import (
-    build_request_invited_contractor_email_payload,
-)
 from app.infrastructure.email.email_templates.request_notification_email import (
     build_request_notification_email_payload,
 )
@@ -21,13 +17,11 @@ from app.repositories.profiles import ActiveContractorEmailRecipient, ProfileRep
 from app.repositories.requests import RequestRepository
 from app.repositories.users import UserRepository
 from app.services.contractor_units import ContractorUnitService
-from app.services.registration_invitations import RegistrationInvitationService
 from app.services.email_delivery_events import (
     BATCH_OPERATION_KIND_REQUEST_ADDITIONAL,
     record_email_batch_operation_state,
 )
 from app.services.files import FileService
-from app.services.normative_email_attachment import NormativeEmailAttachmentService
 from app.services.user_notification_preferences import UserNotificationPreferencesService
 from shared.email_delivery import generate_correlation_id
 
@@ -35,28 +29,10 @@ MAX_EMAIL_ATTACHMENT_SIZE_MB = 20
 _GENERIC_QUEUE_ERROR_MESSAGE = "Не удалось поставить письмо в очередь на отправку."
 
 
-class _SizedAttachment(Protocol):
-    @property
-    def size_bytes(self) -> int: ...
-
-
-_Attachment = TypeVar("_Attachment", bound=_SizedAttachment)
-
-
 def _attachment_warning(total_size: int) -> str | None:
     if total_size > MAX_EMAIL_ATTACHMENT_SIZE_MB * 1024 * 1024:
         return f"Вложения не добавлены: суммарный размер превышает {MAX_EMAIL_ATTACHMENT_SIZE_MB} МБ."
     return None
-
-
-def _with_presentation(attachments: list[_Attachment], presentation: _Attachment | None) -> list[_Attachment]:
-    if presentation is None:
-        return attachments
-    combined = [presentation, *attachments]
-    limit = MAX_EMAIL_ATTACHMENT_SIZE_MB * 1024 * 1024
-    if sum(item.size_bytes for item in combined) <= limit:
-        return combined
-    return [presentation] if presentation.size_bytes <= limit else attachments
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +51,7 @@ class RequestEmailPreviewMessage:
     html_content: str
     text_content: str
     attachments: list[EmailPreviewAttachment]
+    body_text: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,55 +83,33 @@ class SendRequestNotificationEmailUseCase:
         profile_repository: ProfileRepository,
         users: UserRepository,
         email_service: SMTPEmailService,
-        app_url: str,
         file_service: FileService | None = None,
-        presentation_attachment_service: NormativeEmailAttachmentService | None = None,
         notification_preferences: UserNotificationPreferencesService | None = None,
         after_commit_hook_registrar=None,
-        invitation_service: RegistrationInvitationService | None = None,
     ) -> None:
         self._request_repository = request_repository
         self._profile_repository = profile_repository
         self._users = users
         self._email_service = email_service
-        self._app_url = app_url.rstrip("/")
         self._file_service = file_service or FileService()
-        self._presentation_attachment_service = presentation_attachment_service
         self._notification_preferences = notification_preferences
         self._after_commit_hook_registrar = after_commit_hook_registrar
-        self._invitation_service = invitation_service or RegistrationInvitationService()
 
     def _build_payload(self, *, recipient: NotificationRecipient, request_id: str,
                        description: str | None, deadline_at: datetime,
-                       reply_token: str | None, attachment_warning: str | None,
-                       inviter_id: str):
-        if recipient.is_verified_user:
-            return build_request_notification_email_payload(
-                to_email=recipient.email, request_id=request_id, description=description,
-                deadline_at=deadline_at,
-                request_url=f"{self._app_url}/login?next={quote(f'/requests/{request_id}/contractor', safe='/')}",
-                reply_token=reply_token, attachment_warning=attachment_warning,
-            )
-        return build_request_invited_contractor_email_payload(
+                       reply_token: str | None, attachment_warning: str | None):
+        return build_request_notification_email_payload(
             to_email=recipient.email, request_id=request_id, description=description,
-            deadline_at=deadline_at,
-            portal_url=self._portal_url_for_invitee(recipient=recipient, inviter_id=inviter_id),
-            contact=contact_info_from_invitation_settings(
-                contact_name=settings.invitation_contact_name,
-                contact_email=settings.invitation_contact_email,
-                contact_phone=settings.invitation_contact_phone,
-            ),
-            attachment_warning=attachment_warning,
+            deadline_at=deadline_at, reply_token=reply_token, attachment_warning=attachment_warning,
         )
 
     async def preview(self, *, request_id: str, request_owner_user_id: str,
                       description: str | None, deadline_at: datetime,
                       attachments: list[EmailPreviewAttachment], additional_emails: list[str],
-                      hidden_contractor_ids: list[str], include_verified_contractors: bool) -> RequestEmailPreview:
+                      hidden_contractor_ids: list[str], include_verified_contractors: bool,
+                      email_options: RequestEmailOptions | None = None) -> RequestEmailPreview:
         if not settings.email_enabled:
             return RequestEmailPreview([], ["Почтовый сервис отключён. Письма не будут отправлены."])
-        if not self._app_url:
-            return RequestEmailPreview([], ["Почтовая рассылка не настроена. Письма не будут отправлены."])
         recipients = await self._build_recipients(
             request_owner_user_id=request_owner_user_id,
             active_contractors=await self._profile_repository.list_active_contractor_email_recipients(
@@ -163,39 +118,33 @@ class SendRequestNotificationEmailUseCase:
             include_verified_contractors=include_verified_contractors,
             contractor_role_id=settings.contractor_role_id,
         )
+        options = email_options or RequestEmailOptions()
+        recipients = [item for item in recipients if item.email not in options.excluded_emails]
+        overrides = {item.to_email: item for item in options.overrides}
         if not settings.reply_email_token_secret and any(item.is_verified_user for item in recipients):
             return RequestEmailPreview([], ["Почтовая рассылка не настроена. Письма не будут отправлены."])
         warning = _attachment_warning(sum(item.size_bytes for item in attachments))
         selected = [] if warning else attachments
-        presentation = None
-        if self._presentation_attachment_service is not None and any(not item.is_verified_user for item in recipients):
-            presentation_id = await self._presentation_attachment_service.resolve_presentation_normative_file_id()
-            if presentation_id is not None:
-                item = await self._presentation_attachment_service.load_presentation_attachment()
-                if item is not None:
-                    presentation = EmailPreviewAttachment(
-                        name=item.filename, size_bytes=item.size_bytes,
-                        download_url=await self._presentation_attachment_service.presentation_download_url(normative_file_id=presentation_id),
-                    )
-        invited_attachments = _with_presentation(selected, presentation)
         messages = []
         for recipient in recipients:
             payload = self._build_payload(
                 recipient=recipient, request_id=request_id, description=description, deadline_at=deadline_at,
                 reply_token="[Персональный код ответа будет добавлен при отправке]" if recipient.is_verified_user else None,
-                attachment_warning=warning, inviter_id=request_owner_user_id,
+                attachment_warning=warning,
             )
+            payload = apply_request_email_edit(payload, overrides.get(recipient.email))
             messages.append(RequestEmailPreviewMessage(
-                to_email=recipient.email, kind="registered" if recipient.is_verified_user else "invitation",
+                to_email=recipient.email, kind="request",
                 subject=payload.subject, html_content=payload.html_content, text_content=payload.text_content,
-                attachments=selected if recipient.is_verified_user else invited_attachments,
+                attachments=selected,
+                body_text=editable_request_email_text(payload),
             ))
         warnings = [warning] if warning else []
-        excluded = sorted(set(email.strip().lower() for email in additional_emails) - {item.email for item in recipients})
+        if any(not recipient.is_verified_user for recipient in recipients):
+            warnings.append("Ответы с адресов без активной карточки контрагента поступят в почтовый ящик. Автоматическая привязка таких ответов к КП недоступна.")
+        excluded = sorted(set(email.strip().lower() for email in additional_emails) - {item.email for item in recipients} - set(options.excluded_emails))
         if excluded:
             warnings.append("Не включены в рассылку с учётом доступа и почтовых настроек: " + ", ".join(excluded))
-        if presentation is not None and invited_attachments != [presentation, *selected]:
-            warnings.append("Из-за ограничения размера часть вложений не войдёт в письмо с приглашением. Проверьте список вложений каждого письма.")
         if not messages:
             warnings.append("Нет получателей для отправки с учётом области доступа, скрытых контрагентов и почтовых настроек.")
         return RequestEmailPreview(messages, warnings)
@@ -209,6 +158,7 @@ class SendRequestNotificationEmailUseCase:
         additional_emails: list[str] | None = None,
         hidden_contractor_ids: list[str] | None = None,
         include_verified_contractors: bool = True,
+        email_options: RequestEmailOptions | None = None,
     ) -> EmailBatchDispatchResult:
         if not settings.email_enabled:
             return EmailBatchDispatchResult(operation_id=None, expected_total=0, immediate_failure_count=0, first_error_message=None)
@@ -232,6 +182,9 @@ class SendRequestNotificationEmailUseCase:
             include_verified_contractors=include_verified_contractors,
             contractor_role_id=contractor_role_id,
         )
+        options = email_options or RequestEmailOptions()
+        recipients = [item for item in recipients if item.email not in options.excluded_emails]
+        overrides = {item.to_email: item for item in options.overrides}
         if not recipients:
             return EmailBatchDispatchResult(
                 operation_id=None,
@@ -252,13 +205,12 @@ class SendRequestNotificationEmailUseCase:
         token_codec = ReplyTokenCodec(secret=reply_secret) if reply_secret else None
         request_attachments, attachment_warning = await self._build_request_attachments(request_id=request_id)
         operation_id = generate_correlation_id() if initiator_user_id else None
-        inviter_id = (initiator_user_id or request.id_user or "").strip()
         immediate_failure_count = 0
         first_error_message: str | None = None
 
         for recipient in recipients:
             reply_token: str | None = None
-            if token_codec is not None and recipient.user_login is not None:
+            if token_codec is not None and recipient.is_verified_user and recipient.user_login is not None:
                 reply_token = await token_codec.create_token(
                     request_id=request_id,
                     user_id=recipient.user_login,
@@ -268,15 +220,10 @@ class SendRequestNotificationEmailUseCase:
             payload = self._build_payload(
                 recipient=recipient, request_id=request_id, description=request.description,
                 deadline_at=request.deadline_at, reply_token=reply_token,
-                attachment_warning=attachment_warning, inviter_id=inviter_id,
+                attachment_warning=attachment_warning,
             )
-            if recipient.is_verified_user:
-                attachments = request_attachments
-            else:
-                attachments = await self._build_attachments_with_presentation(
-                    request_attachments=request_attachments,
-                    attachment_warning=attachment_warning,
-                )
+            payload = apply_request_email_edit(payload, overrides.get(recipient.email))
+            attachments = request_attachments
             try:
                 await self._email_service.send_email(
                     to_email=payload.to_email,
@@ -420,25 +367,6 @@ class SendRequestNotificationEmailUseCase:
 
         return recipients
 
-    def _portal_url_for_invitee(
-        self,
-        *,
-        recipient: NotificationRecipient,
-        inviter_id: str,
-    ) -> str:
-        if recipient.user_login or not inviter_id:
-            return self._resolve_portal_url()
-        # Request notifications are not staff-authorized registration invites.
-        # Do not mint a registration URL without the persistent invite state.
-        return self._resolve_portal_url()
-
-    def _resolve_portal_url(self) -> str:
-        if settings.invitation_portal_url:
-            return settings.invitation_portal_url.rstrip("/")
-        if settings.web_base_url:
-            return f"{settings.web_base_url.rstrip('/')}/login"
-        return f"{self._app_url}/login"
-
     async def _build_request_attachments(self, *, request_id: str) -> tuple[list[EmailAttachment], str | None]:
         files = await self._request_repository.list_files_by_request_id(request_id=request_id)
         if not files:
@@ -468,18 +396,3 @@ class SendRequestNotificationEmailUseCase:
             return [], warning
 
         return attachment_items, None
-
-    async def _build_attachments_with_presentation(
-        self,
-        *,
-        request_attachments: list[EmailAttachment],
-        attachment_warning: str | None,
-    ) -> list[EmailAttachment]:
-        if self._presentation_attachment_service is None:
-            return request_attachments
-
-        presentation_attachment = await self._presentation_attachment_service.load_presentation_attachment()
-        if presentation_attachment is None:
-            return request_attachments
-
-        return _with_presentation(request_attachments, presentation_attachment)

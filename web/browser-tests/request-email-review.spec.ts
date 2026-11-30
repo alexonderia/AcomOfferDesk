@@ -6,10 +6,10 @@ const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml
 
 const emails = ['registered@example.com', 'invite@example.com'];
 const preview = {
-  messages: emails.map((to_email, index) => ({
-    to_email, kind: index ? 'invitation' : 'registered', subject: 'Новая заявка №17',
-    html_content: `<html><body><h1>${index ? 'Приглашение' : 'Новая заявка'}</h1><p>Поставка оборудования</p></body></html>`,
-    text_content: 'Поставка оборудования',
+  messages: emails.map((to_email) => ({
+    to_email, kind: 'request', subject: 'Новая заявка №17',
+    html_content: '<html><body><h1>Информация по заявке</h1><p>Поставка оборудования</p><p>Нажмите «Ответить» на это письмо и направьте ваше коммерческое предложение.</p></body></html>',
+    text_content: 'Поставка оборудования', body_text: 'Поставка оборудования\nНажмите «Ответить» на это письмо и направьте ваше коммерческое предложение.',
     attachments: [{ name: 'spec.txt', size_bytes: 12, download_url: '/api/v1/files/7/download', upload_index: null }],
   })), warnings: [],
 };
@@ -93,10 +93,18 @@ const fixture = async (page: Page, options: { draft?: boolean; noMail?: boolean;
         .toEqual(['Приложение.docx', 'Заявка на закупку 17.docx']);
       submitted.push(request.postDataJSON());
       if (failNextPreview) { status = 503; body = { detail: 'Не удалось подготовить проверку писем' }; failNextPreview = false; }
-      else body = { data: options.draft ? { ...preview, messages: preview.messages.map((message) => ({
-        ...message, attachments: (request.postDataJSON().files as { name: string; size_bytes: number }[])
-          .map((file, index) => ({ ...file, upload_index: index, download_url: null })),
-      })) } : preview };
+      else {
+        const payload = request.postDataJSON();
+        const emailOptions = payload.email_options ?? { excluded_emails: [], overrides: [] };
+        const recipients = [...new Set([...emails, ...payload.additional_emails])] as string[];
+        body = { data: { ...preview, messages: recipients.filter(email => !emailOptions.excluded_emails.includes(email)).map(email => {
+          const message = preview.messages.find(item => item.to_email === email) ?? { ...preview.messages[1], to_email: email };
+          const edit = emailOptions.overrides.find((item: { to_email: string }) => item.to_email === email);
+          return { ...message, ...(edit ? { subject: edit.subject, body_text: edit.body_text, html_content: `<html><body><p style="white-space:pre-wrap">${edit.body_text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</p></body></html>` } : {}),
+            attachments: options.draft ? (payload.files as { name: string; size_bytes: number }[])
+              .map((file, index) => ({ ...file, upload_index: index, download_url: null })) : message.attachments };
+        }) } };
+      }
     } else if ((path === '/api/v1/requests' && request.method() === 'POST') || path.endsWith('/email-notifications')) {
       sends++;
       submitted.push(options.draft ? request.postData() : request.postDataJSON());
@@ -133,9 +141,10 @@ test('additional mailing requires review, previews files, cancels safely and ret
   await expect(page.getByRole('dialog', { name: 'Предпросмотр файла' })).toContainText('Содержимое файла заявки');
   await page.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
   await dialog.getByRole('combobox', { name: 'Получатель и вариант письма' }).click();
-  await page.getByRole('option', { name: 'invite@example.com — Заявка с приглашением', exact: true }).click();
+  await page.getByRole('option', { name: 'invite@example.com — Информация по заявке', exact: true }).click();
   await expect(dialog).toContainText('Кому: invite@example.com');
-  await expect(page.frameLocator('iframe[title="Письмо для invite@example.com"]').getByRole('heading', { name: 'Приглашение' })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Письмо для invite@example.com"]').getByRole('heading', { name: 'Информация по заявке' })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Письмо для invite@example.com"]').getByText('Нажмите «Ответить»', { exact: false })).toBeVisible();
   const bounds = await dialog.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -163,7 +172,59 @@ test('additional mailing requires review, previews files, cancels safely and ret
   expect(state.sends()).toBe(2);
   state.releaseSend();
   await expect(dialog).not.toBeVisible();
-  expect(state.submitted.at(-1)).toEqual({ additional_emails: emails });
+  expect(state.submitted.at(-1)).toEqual({ additional_emails: emails, email_options: { excluded_emails: [], overrides: [] } });
+});
+
+test('mailing review edits recipients and content, retries preview and preserves changes for dispatch', async ({ page }, testInfo) => {
+  const state = await fixture(page);
+  await page.goto('/requests/17');
+  await page.getByRole('checkbox', { name: 'Дополнительная рассылка на электронную почту' }).check();
+  await page.getByRole('textbox', { name: 'Дополнительные e-mail для рассылки' }).fill(emails.join(', '));
+  await page.getByRole('button', { name: 'Проверить и отправить', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Проверка перед отправкой' });
+  const confirm = dialog.getByRole('button', { name: 'Подтвердить и отправить', exact: true });
+  await dialog.getByRole('textbox', { name: 'Добавить адреса доставки', exact: true }).fill('invalid-address');
+  await confirm.click();
+  await expect(dialog.getByText('Некорректный email: invalid-address', { exact: true })).toBeVisible();
+  expect(state.sends()).toBe(0);
+  await dialog.getByRole('textbox', { name: 'Добавить адреса доставки', exact: true }).fill('new@example.com');
+  await confirm.click();
+  await expect(confirm).toBeDisabled();
+  expect(state.sends()).toBe(0);
+  await dialog.getByRole('checkbox', { name: 'invite@example.com', exact: true }).uncheck();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'Тема письма', exact: true }).fill('Уточнённая тема');
+  await dialog.getByRole('textbox', { name: 'Текст письма', exact: true }).fill(' ');
+  await expect(dialog.getByRole('button', { name: 'Обновить предпросмотр', exact: true })).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'Текст письма', exact: true }).fill('Новый текст <без HTML>\nВторая строка');
+  await dialog.getByRole('textbox', { name: 'Добавить адреса доставки', exact: true }).fill('new@example.com');
+  state.failPreview();
+  await dialog.getByRole('button', { name: 'Обновить предпросмотр', exact: true }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Не удалось подготовить проверку писем' })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await expect(dialog.getByRole('textbox', { name: 'Тема письма', exact: true })).toHaveValue('Уточнённая тема');
+  await dialog.getByRole('button', { name: 'Обновить предпросмотр', exact: true }).click();
+  await expect(confirm).toBeEnabled();
+  await expect(dialog.getByRole('checkbox', { name: 'new@example.com', exact: true })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'invite@example.com — исключён', exact: true })).not.toBeChecked();
+  await expect(page.frameLocator('iframe[title="Письмо для registered@example.com"]').getByText('Новый текст <без HTML>', { exact: false })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'invite@example.com — исключён', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await dialog.getByRole('button', { name: 'Обновить предпросмотр', exact: true }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'invite@example.com', exact: true })).toBeChecked();
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole('textbox', { name: 'Текст письма', exact: true }).scrollIntoViewIfNeeded();
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({ path: testInfo.outputPath('email-editor.png'), animations: 'disabled' });
+  await confirm.click();
+  await expect.poll(state.sends).toBe(1);
+  expect(state.submitted.at(-1)).toEqual({ additional_emails: [...emails, 'new@example.com'], email_options: {
+    excluded_emails: [], overrides: [{ to_email: emails[0], subject: 'Уточнённая тема', body_text: 'Новый текст <без HTML>\nВторая строка' }],
+  } });
+  state.releaseSend();
+  await expect(dialog).not.toBeVisible();
 });
 
 for (const noMail of [false, true]) {
@@ -223,18 +284,30 @@ for (const noMail of [false, true]) {
     await expect(hideAppendix).not.toBeChecked();
     await expect(page.getByRole('textbox', { name: 'Номер заявки', exact: true })).toHaveValue('17');
     await check.click();
+    if (!noMail) {
+      await dialog.getByRole('checkbox', { name: 'invite@example.com', exact: true }).uncheck();
+      await dialog.getByRole('textbox', { name: 'Тема письма', exact: true }).fill('Тема письма новой заявки');
+      await expect(dialog.getByRole('button', { name: 'Подтвердить и создать заявку', exact: true })).toBeDisabled();
+      await dialog.getByRole('button', { name: 'Обновить предпросмотр', exact: true }).click();
+      await expect(dialog.getByRole('button', { name: 'Подтвердить и создать заявку', exact: true })).toBeEnabled();
+    }
     await dialog.getByRole('button', { name: 'Подтвердить и создать заявку', exact: true }).click();
     await expect.poll(state.sends).toBe(1);
     await expect(dialog.getByRole('button', { name: 'Отмена', exact: true })).toBeDisabled();
     state.releaseSend();
     await expect(page).toHaveURL(/\/requests$/);
     expect(state.specifications()).toBe(2);
-    expect(state.previews()).toBe(noMail ? 0 : 2);
+    expect(state.previews()).toBe(noMail ? 0 : 3);
     const submitted = String(state.submitted.at(-1));
     expect(submitted).toContain('name="source_files"');
     expect(submitted).toContain('name="specification_confirmation"');
     expect(submitted).toContain('fixture-confirmation');
     expect(submitted).toContain('Приложение.docx');
+    if (!noMail) {
+      expect(submitted).toContain('name="email_options"');
+      expect(submitted).toContain('"excluded_emails":["invite@example.com"]');
+      expect(submitted).toContain('Тема письма новой заявки');
+    }
   });
 }
 

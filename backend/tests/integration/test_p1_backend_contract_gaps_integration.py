@@ -602,6 +602,7 @@ class _ManualEmailNotifications:
         request_id: str,
         additional_emails: list[str],
         initiator_user_id: str | None = None,
+        email_options=None,
     ) -> None:
         self.calls.append(
             {

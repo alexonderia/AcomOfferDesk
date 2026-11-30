@@ -16,7 +16,7 @@ import { getRequestDetails } from '@shared/api/requests/getRequestDetails';
 import type { RequestDetails, RequestDetailsFile, RequestDetailsOffer } from '@shared/api/requests/getRequestDetails';
 import { getRequestEconomists } from '@shared/api/requests/getRequestEconomists';
 import { sendRequestEmailNotifications } from '@shared/api/requests/sendRequestEmailNotifications';
-import { previewRequestEmails } from '@shared/api/requests/previewRequestEmails';
+import { type RequestEmailOptions, previewRequestEmails } from '@shared/api/requests/previewRequestEmails';
 import { useRequestEmailReview } from '@features/request-email/model/useRequestEmailReview';
 import { RequestEmailReviewDialog } from '@features/request-email/ui/RequestEmailReviewDialog';
 import { markDeletedAlertViewed } from '@shared/api/offers/markDeletedAlertViewed';
@@ -692,14 +692,15 @@ export const RequestDetailsView = () => {
         }
     };
 
-    const handleConfirmEmails = async () => {
+    const handleConfirmEmails = async (emails: string[], options: RequestEmailOptions) => {
         if (!emailReview || isSendingEmails || !canSendAdditionalEmails) return;
         setIsSendingEmails(true);
 
         try {
             const response = await sendRequestEmailNotifications({
                 requestId: emailReview.snapshot.request.id,
-                additional_emails: emailReview.snapshot.emails
+                additional_emails: emails,
+                email_options: options,
             });
             setAdditionalEmails(response.data.sent_to);
             closeReview();
@@ -824,6 +825,8 @@ export const RequestDetailsView = () => {
     return (
         <Box>
             {emailReview && emailReview.snapshot.request.id === requestDetails.id ? <RequestEmailReviewDialog
+                additionalEmails={emailReview.snapshot.emails}
+                onPreview={(emails, options, signal) => previewRequestEmails({ requestId: emailReview.snapshot.request.id, additional_emails: emails, email_options: options }, signal)}
                 preview={emailReview.preview} fontStyles={emailReview.fontStyles} isPending={isSendingEmails} onCancel={closeReview} onConfirm={handleConfirmEmails}
                 summary={{ id: emailReview.snapshot.request.id, description: emailReview.snapshot.request.description,
                     deadline: emailReview.snapshot.request.deadline_at, amount: emailReview.snapshot.request.initial_amount,

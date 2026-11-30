@@ -27,7 +27,7 @@ import { z } from 'zod';
 import { useAuth } from '@app/providers/AuthProvider';
 import { checkRequestIdAvailability } from '@shared/api/requests/checkRequestIdAvailability';
 import { createRequest } from '@shared/api/requests/createRequest';
-import { previewRequestEmails } from '@shared/api/requests/previewRequestEmails';
+import { type RequestEmailOptions, previewRequestEmails } from '@shared/api/requests/previewRequestEmails';
 import { prepareRequestSpecification, type PreparedRequestSpecification } from '@shared/api/requests/prepareRequestSpecification';
 import { useRequestEmailReview } from '@features/request-email/model/useRequestEmailReview';
 import { RequestEmailReviewDialog } from '@features/request-email/ui/RequestEmailReviewDialog';
@@ -407,7 +407,18 @@ export const CreateRequestPage = () => {
     }
   };
 
-  const handleConfirmCreation = async () => {
+  const handlePreviewEmails = async (emails: string[], options: RequestEmailOptions, signal: AbortSignal) => {
+    if (!review?.snapshot.specification) throw new Error('Подготовьте спецификацию заявки');
+    const values = review.snapshot;
+    return previewRequestEmails({
+      request_id: values.requestNumber.trim(), description: values.description?.trim() || null,
+      deadline_at: `${values.deadlineAt}T23:59:59`, normative_file_id: values.normativeFileId,
+      files: [...getPublicSourceFiles(values), review.snapshot.specification.file].map(file => ({ name: file.name, size_bytes: file.size })),
+      additional_emails: emails, hidden_contractor_ids: values.hiddenContractorIds, email_options: options,
+    }, signal);
+  };
+
+  const handleConfirmCreation = async (emails: string[], options: RequestEmailOptions) => {
     if (!review?.snapshot.specification || isSubmittingRequest) return;
     const values = review.snapshot;
     setIsSubmittingRequest(true);
@@ -422,7 +433,8 @@ export const CreateRequestPage = () => {
         files: [review.snapshot.specification.file],
         source_files: values.files,
         specification_confirmation: review.snapshot.specification.confirmation,
-        additional_emails: values.additionalEmails,
+        additional_emails: emails,
+        email_options: options,
         hidden_contractor_ids: values.hiddenContractorIds,
       });
       showSuccessToast('Заявка создана');
@@ -829,6 +841,7 @@ export const CreateRequestPage = () => {
       </DialogContent>
     </Dialog>
     {review ? <RequestEmailReviewDialog
+      additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={session?.emailEnabled !== false}
       creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest} onCancel={closeReview} onConfirm={handleConfirmCreation}
       pendingHint={showSlowFileCheckHint ? 'Проверка тяжёлых файлов может занять пару минут. Пожалуйста, не закрывайте страницу.' : undefined}
       localFiles={[...getPublicSourceFiles(review.snapshot), ...(review.snapshot.specification ? [review.snapshot.specification.file] : [])]}

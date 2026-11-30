@@ -21,6 +21,7 @@ from app.repositories.user_status_periods import UserStatusPeriodRepository
 from app.repositories.users import UserRepository
 from app.infrastructure.notification_publisher import publish_process_notification_event
 from app.services.email_notifications import EmailNotificationService
+from app.domain.request_email import RequestEmailOptions
 from app.services.send_request_notification_email import EmailPreviewAttachment, RequestEmailPreview
 from app.services.normative_email_attachment import NormativeEmailAttachmentService
 from app.services.contractor_units import ContractorUnitService
@@ -360,6 +361,7 @@ class RequestService:
         specification_confirmation: str | None = None,
         additional_emails: list[str] | None = None,
         hidden_contractor_ids: list[str] | None = None,
+        email_options: RequestEmailOptions | None = None,
     ) -> tuple[str, list[int]]:
         UserPolicy.ensure_can_create_request(current_user)
         UserPolicy.ensure_can_view_normative_files(current_user)
@@ -434,6 +436,7 @@ class RequestService:
                 request_id=request.id,
                 additional_emails=normalized_additional_emails,
                 hidden_contractor_ids=normalized_hidden_contractor_ids,
+                email_options=email_options,
             )
 
         created_event = build_process_notification_event(
@@ -519,7 +522,8 @@ class RequestService:
                                     additional_emails: list[str], description: str | None = None,
                                     deadline_at: datetime | None = None, normative_file_id: int | None = None,
                                     uploads: list[tuple[str, int]] | None = None,
-                                    hidden_contractor_ids: list[str] | None = None) -> RequestEmailPreview:
+                                    hidden_contractor_ids: list[str] | None = None,
+                                    email_options: RequestEmailOptions | None = None) -> RequestEmailPreview:
         if self._email_notifications is None:
             raise Conflict("Почтовая рассылка не настроена")
         emails = self._normalize_additional_emails(additional_emails)
@@ -560,6 +564,7 @@ class RequestService:
             description=description, deadline_at=deadline_at, attachments=attachments,
             additional_emails=emails, hidden_contractor_ids=hidden_ids,
             include_verified_contractors=is_draft,
+            email_options=email_options,
         )
         if unavailable_files:
             return RequestEmailPreview(messages=result.messages, warnings=[
@@ -573,6 +578,7 @@ class RequestService:
         current_user: CurrentUser,
         request_id: str,
         additional_emails: list[str] | None,
+        email_options: RequestEmailOptions | None = None,
     ) -> RequestEmailNotificationResult:
         request = await self._ensure_can_email_request(current_user=current_user, request_id=request_id)
 
@@ -587,10 +593,12 @@ class RequestService:
             request_id=request.id,
             additional_emails=normalized_additional_emails,
             initiator_user_id=current_user.user_id,
+            email_options=email_options,
         )
         return RequestEmailNotificationResult(
             request_id=request.id,
-            sent_to=normalized_additional_emails,
+            sent_to=[email for email in normalized_additional_emails
+                     if email not in (email_options.excluded_emails if email_options else [])],
         )
 
     def _normalize_additional_emails(self, emails: list[str] | None) -> list[str]:

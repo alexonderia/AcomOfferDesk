@@ -1,6 +1,6 @@
-﻿import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { ThemeProvider } from "@mui/material/styles";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestDetailsView } from "@features/request-details/ui/RequestDetailsView";
@@ -9,10 +9,12 @@ import { updateRequestDetails } from "@shared/api/requests/updateRequestDetails"
 import { updateOfferStatus } from '@shared/api/offers/updateOfferStatus';
 import { appTheme } from "@shared/theme/appTheme";
 
+const routeState = vi.hoisted(() => ({ requestId: 17 }));
+
 vi.mock("@features/request-details/model/useRequestDetails", () => ({
   useRequestDetails: () => ({
     navigate: vi.fn(),
-    requestId: 17,
+    requestId: routeState.requestId,
   }),
 }));
 
@@ -236,9 +238,23 @@ describe("RequestDetailsView action-driven CTAs", () => {
   });
 
   beforeEach(() => {
+    routeState.requestId = 17;
     vi.mocked(getRequestDetails).mockReset();
     vi.mocked(updateRequestDetails).mockReset();
     vi.mocked(updateOfferStatus).mockReset();
+  });
+
+  it('ignores a slow response from the previous request after navigation', async () => {
+    let resolveOld!: (value: never) => void;
+    vi.mocked(getRequestDetails)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValue({ ...buildRequestDetails(), id: 18, owner_full_name: 'Новый ответственный' } as never);
+    const view = renderWithTheme();
+    routeState.requestId = 18;
+    view.rerender(<ThemeProvider theme={appTheme}><RequestDetailsView /></ThemeProvider>);
+    await waitFor(() => expect(screen.getByTestId('main-contact-name')).toHaveTextContent('Новый ответственный'));
+    await act(async () => { resolveOld(buildRequestDetails() as never); });
+    expect(screen.getByTestId('main-contact-name')).toHaveTextContent('Новый ответственный');
   });
 
   it('saves the selected deadline while the request remains under review', async () => {
@@ -441,4 +457,3 @@ describe("RequestDetailsView action-driven CTAs", () => {
     });
   });
 });
-

@@ -3,14 +3,19 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import json
+from dataclasses import asdict
 
 import aio_pika
 from aio_pika.abc import AbstractRobustConnection
 from aiormq.exceptions import AMQPConnectionError
 
-from .consumers import handle_message
-from shared.broker import EXCHANGE, QUEUE_EMAIL, RK_EMAIL
-from shared.email_delivery import email_delivery_enabled
+from .consumers import EmailResultPending, handle_message
+from .email_sender import build_email_sender
+from .result_publisher import publish_email_delivery_result
+from shared.broker import EXCHANGE, QUEUE_EMAIL, QUEUE_EMAIL_RESULTS_PENDING, RK_EMAIL
+from shared.email_delivery import EmailDeliveryResultEvent, email_delivery_enabled
+from shared.reliable_consumer import PermanentMessageError, ReliableConsumer
 
 logger = logging.getLogger(__name__)
 
@@ -39,17 +44,50 @@ async def run_worker() -> None:
         logger.info("Email delivery is disabled; the queue remains untouched")
         await asyncio.Future()
         return
+    email_sender = build_email_sender()
     rabbitmq_url = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
     connection = await _connect_with_retry(rabbitmq_url)
 
-    channel = await connection.channel()
+    channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     await channel.set_qos(prefetch_count=10)
 
     exchange = await channel.declare_exchange(EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True)
 
     email_queue = await channel.declare_queue(QUEUE_EMAIL, durable=True)
     await email_queue.bind(exchange, routing_key=RK_EMAIL)
-    await email_queue.consume(handle_message)
+    results_queue = await channel.declare_queue(QUEUE_EMAIL_RESULTS_PENDING, durable=True)
+    delivery = ReliableConsumer(channel, QUEUE_EMAIL)
+    pending_results = ReliableConsumer(channel, QUEUE_EMAIL_RESULTS_PENDING)
+    await delivery.declare()
+    await pending_results.declare()
+
+    async def consume_email(message):
+        async def handle(route, payload):
+            if route != RK_EMAIL or message.headers.get("acom-retry-attempt", 0):
+                raise PermanentMessageError("smtp_outcome_unknown")
+            try:
+                await handle_message(message, sender=email_sender)
+            except EmailResultPending as pending:
+                try:
+                    await channel.default_exchange.publish(aio_pika.Message(
+                        body=json.dumps(asdict(pending.event), ensure_ascii=False).encode("utf-8"),
+                        delivery_mode=aio_pika.DeliveryMode.PERSISTENT, content_type="application/json",
+                    ), routing_key=QUEUE_EMAIL_RESULTS_PENDING, mandatory=True)
+                except Exception as exc:
+                    raise PermanentMessageError("smtp_result_requires_review") from exc
+        await delivery.consume(message, handle)
+
+    async def consume_result(message):
+        async def handle(route, payload):
+            try:
+                event = EmailDeliveryResultEvent(**payload)
+            except TypeError as exc:
+                raise PermanentMessageError("invalid_email_result") from exc
+            await publish_email_delivery_result(event)
+        await pending_results.consume(message, handle)
+
+    await email_queue.consume(consume_email)
+    await results_queue.consume(consume_result)
     logger.info("Notifications worker is consuming email queue")
 
     try:

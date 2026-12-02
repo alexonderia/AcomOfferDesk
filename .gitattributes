@@ -3,3 +3,6 @@
 # Preserve the original checksummed backup on Windows checkouts.
 docs/archive/backups/**/*.json text eol=lf
 docs/archive/backups/**/*.sql text eol=lf
+# Test baseline hashes are computed over the original Git bytes on every platform.
+backend/tests/postgres/baseline/*.sql text eol=lf
+backend/tests/postgres/baseline/manifest.json text eol=lf

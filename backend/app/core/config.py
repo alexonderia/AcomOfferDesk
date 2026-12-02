@@ -8,6 +8,8 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shared.mail.settings import MailSettings
+
 
 def _parse_int_list(value: str | list[int] | None) -> list[int]:
     if value is None:
@@ -31,6 +33,24 @@ def _parse_str_list(value: str | list[str] | None) -> list[str]:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+
+    @property
+    def mail(self) -> MailSettings:
+        """Mail-only view; no database or IAM credentials are passed to adapters."""
+        return MailSettings.from_mapping({
+            "EMAIL_ENABLED": self.email_enabled,
+            "EMAIL_ADDRESS": self.email_address,
+            "EMAIL_FROM_NAME": self.email_from_name,
+            "EMAIL_APP_PASSWORD": self.email_app_password,
+            "SMTP_HOST": self.smtp_host,
+            "SMTP_PORT": self.smtp_port,
+            "SMTP_SECURITY": self.smtp_security,
+            "IMAP_HOST": self.imap_host,
+            "IMAP_PORT": self.imap_port,
+            "IMAP_USERNAME": self.imap_username,
+            "IMAP_PASSWORD": self.imap_password,
+            "IMAP_MAILBOX": self.imap_mailbox,
+        })
 
     app_env: str = Field(default="development", validation_alias=AliasChoices("APP_ENV", "ENVIRONMENT"))
     database_url: str = Field(..., validation_alias="DATABASE_URL")
@@ -207,7 +227,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _normalize(self) -> "Settings":
-        if self.email_enabled and not all((self.email_address, self.email_app_password, self.smtp_host, self.email_verification_secret)):
+        if self.email_enabled and not (self.mail.smtp.is_configured and self.email_verification_secret):
             raise ValueError("Email configuration is required when EMAIL_ENABLED=true")
         self.app_env = self.app_env.strip().lower() or "development"
         self.superadmin_role_id = 1

@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.domain.permissions import PermissionCodes
 from app.repositories.offers import OfferRepository
 from app.repositories.requests import RequestRepository
-from app.services import users as module
+from app.services import user_status as module
 from app.services.requests import RequestService
 
 
@@ -170,4 +170,3 @@ async def test_blocking_contractor_rejects_active_accepted_offers_and_preserves_
     for hook in hooks:
         await hook()
     assert {event.offer_id for event in published if event.event_type == "offer.status_changed"} == {1, 2}
-

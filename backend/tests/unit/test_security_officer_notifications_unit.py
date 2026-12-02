@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -81,6 +82,7 @@ class _ProfilesRepo:
 class _Uow:
     def __init__(self, repo: _Repo) -> None:
         self.notifications = repo
+        self.background_work = SimpleNamespace(claim_event=AsyncMock(return_value=True))
         self.users = _UsersRepo()
         self.profiles = _ProfilesRepo()
         self.requests = None

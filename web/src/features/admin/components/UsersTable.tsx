@@ -1,84 +1,34 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Alert,
-  Box,
-  Button,
-  ButtonBase,
-  Checkbox,
-  Collapse,
-  Dialog,
-  DialogContent,
-  Divider,
-  FormControlLabel,
-  FormGroup,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography
-} from '@mui/material';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import { UserPasswordResetButton } from '@shared/components/UserPasswordResetButton';
-import { alpha, useTheme } from '@mui/material/styles';
-import { MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { textFieldAutocompleteProps, useLiveValidatedForm } from '@shared/lib/forms';
-import { z } from 'zod';
-import type { UserListItem } from '@entities/user';
-import { UnavailabilityManagementSection, UnavailabilityPeriodEditor, hasPeriodOverlapByDate } from '@entities/unavailability';
-import { updateUserStatus } from '@shared/api/users/updateUserStatus';
-import { updateUserRole } from '@shared/api/users/updateUserRole';
-import { updateManualContractor } from '@shared/api/users/updateManualContractor';
-import { getUserHierarchy, type UserHierarchy } from '@shared/api/users/getUserHierarchy';
-import { getUserHierarchyUnitsTree } from '@shared/api/users/getUserHierarchyUnitsTree';
-import type { UnitNode } from '@shared/api/units';
-import { EmployeeCardDialog } from './EmployeeCardDialog';
-import { TableTemplate, type TableTemplateColumn } from '@shared/components/TableTemplate';
-import { ROLE } from '@shared/constants/roles';
-import {
-  buildManualContractorDraft,
-  buildManualContractorPayload,
-  type ManualContractorDraft,
-  type ManualContractorFieldErrors,
-  validateManualContractorPayload,
-} from '@shared/lib/manualContractorEditing';
-import { formatRuPhone } from '@shared/lib/phone';
-import { StatusPill as BaseStatusPill } from '@shared/ui/StatusPill';
-import { useSystemToasts } from '@shared/ui/toasts';
-import {
-  UserStatusPill,
-  InfoRow,
-  SourceSection,
-  dialogPaperSx,
-  dialogContentSx,
-  normalizeUserStatus,
-  userStatusLabelByValue,
-  userStatusMemoText,
-  EmailWithVerifiedMark,
-  formatPhoneForView,
-} from './UserCardPrimitives';
-import {
-  getSubordinateProfile,
-  setSubordinateUnavailabilityPeriod,
-  type SubordinateProfile
-} from '@shared/api/users/getSubordinateProfile';
-import {
-  getDepartmentDelegations,
-  updateDepartmentDelegations,
-  type UserDepartmentDelegations,
-} from '@shared/api/users/getDepartmentDelegations';
-import {
-  getContractorDelegations,
-  updateContractorDelegations,
-  type UserContractorDelegations,
-} from '@shared/api/users/getContractorDelegations';
-import { useAuth } from '@app/providers/AuthProvider';
-import { hasPermission } from '@shared/auth/permissions';
-import {
-  getIndividuallyGrantedAccessCodes,
-  permissionSourceLabel,
-  withIndividualGrant,
-} from '../model/delegationAccess';
+import { useUserDelegations } from "../model/useUserDelegations";
+﻿import { zodResolver } from "@hookform/resolvers/zod";
+import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, Dialog, DialogContent, Divider, FormControlLabel, FormGroup, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import { UserPasswordResetButton } from "@shared/components/UserPasswordResetButton";
+import { alpha, useTheme } from "@mui/material/styles";
+import { MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { textFieldAutocompleteProps, useLiveValidatedForm } from "@shared/lib/forms";
+import { z } from "zod";
+import type { UserListItem } from "@entities/user";
+import { UnavailabilityManagementSection, UnavailabilityPeriodEditor, hasPeriodOverlapByDate } from "@entities/unavailability";
+import { updateUserStatus } from "@shared/api/users/updateUserStatus";
+import { updateUserRole } from "@shared/api/users/updateUserRole";
+import { updateManualContractor } from "@shared/api/users/updateManualContractor";
+import { getUserHierarchy, type UserHierarchy } from "@shared/api/users/getUserHierarchy";
+import { getUserHierarchyUnitsTree } from "@shared/api/users/getUserHierarchyUnitsTree";
+import type { UnitNode } from "@shared/api/units";
+import { EmployeeCardDialog } from "./EmployeeCardDialog";
+import { TableTemplate, type TableTemplateColumn } from "@shared/components/TableTemplate";
+import { ROLE } from "@shared/constants/roles";
+import { buildManualContractorDraft, buildManualContractorPayload, type ManualContractorDraft, type ManualContractorFieldErrors, validateManualContractorPayload } from "@shared/lib/manualContractorEditing";
+import { formatRuPhone } from "@shared/lib/phone";
+import { StatusPill as BaseStatusPill } from "@shared/ui/StatusPill";
+import { useSystemToasts } from "@shared/ui/toasts";
+import { UserStatusPill, InfoRow, SourceSection, dialogPaperSx, dialogContentSx, normalizeUserStatus, userStatusLabelByValue, userStatusMemoText, EmailWithVerifiedMark, formatPhoneForView } from "./UserCardPrimitives";
+import { getSubordinateProfile, setSubordinateUnavailabilityPeriod, type SubordinateProfile } from "@shared/api/users/getSubordinateProfile";
+
+
+import { useAuth } from "@app/providers/AuthProvider";
+import { hasPermission } from "@shared/auth/permissions";
+import { permissionSourceLabel } from "../model/delegationAccess";
 
 const statusSchema = z.object({
   user_status: z.enum(['review', 'active', 'inactive', 'blacklist'])
@@ -694,18 +644,19 @@ export const UsersTable = ({
   const [manualContractorError, setManualContractorError] = useState<string | null>(null);
   const [manualContractorSuccess, setManualContractorSuccess] = useState<string | null>(null);
   const [isUpdatingManualContractor, setIsUpdatingManualContractor] = useState(false);
-  const [departmentDelegations, setDepartmentDelegations] = useState<UserDepartmentDelegations | null>(null);
-  const [departmentDelegationsError, setDepartmentDelegationsError] = useState<string | null>(null);
-  const [isLoadingDepartmentDelegations, setIsLoadingDepartmentDelegations] = useState(false);
-  const [isSavingDepartmentDelegations, setIsSavingDepartmentDelegations] = useState(false);
-  const [contractorDelegations, setContractorDelegations] = useState<UserContractorDelegations | null>(null);
-  const [contractorDelegationsError, setContractorDelegationsError] = useState<string | null>(null);
-  const [isLoadingContractorDelegations, setIsLoadingContractorDelegations] = useState(false);
-  const [isSavingContractorDelegations, setIsSavingContractorDelegations] = useState(false);
+
+
+
+
+
+
+
+
   const { session } = useAuth();
+  const { departmentDelegations, isLoadingDepartmentDelegations, isSavingDepartmentDelegations, contractorDelegations, contractorDelegationsError, isLoadingContractorDelegations, isSavingContractorDelegations, handleDelegationToggle, handleSaveDepartmentDelegations, handleContractorDelegationToggle, handleSaveContractorDelegations, shouldLoadDepartmentDelegations, shouldLoadContractorDelegations } = useUserDelegations(selectedUser, isContractorsTab, session?.roleId);
   const canViewEmailVerification = hasPermission(session, 'users.registration.approve');
-  const { showSystemToast, showErrorToast } = useSystemToasts();
-  const lastDelegationToastRef = useRef<string | null>(null);
+  const { showSystemToast } = useSystemToasts();
+
 
   const {
     register,
@@ -802,100 +753,13 @@ export const UsersTable = ({
     setManualContractorDraft((prev) => ({ ...prev, [field]: value }));
   };
 
-  const shouldLoadDepartmentDelegations = Boolean(
-    selectedUser
-    && !isContractorsTab
-    && (
-      session?.roleId === ROLE.SUPERADMIN
-      || session?.roleId === ROLE.ADMIN
-      || session?.roleId === ROLE.PROJECT_MANAGER
-    ),
-  );
 
-  useEffect(() => {
-    if (!shouldLoadDepartmentDelegations || !selectedUser) {
-      setDepartmentDelegations(null);
-      setDepartmentDelegationsError(null);
-      setIsLoadingDepartmentDelegations(false);
-      return;
-    }
 
-    let isCancelled = false;
-    setIsLoadingDepartmentDelegations(true);
-    setDepartmentDelegationsError(null);
-    void getDepartmentDelegations(selectedUser.user_id)
-      .then((result) => {
-        if (!isCancelled) {
-          setDepartmentDelegations(result);
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          const message = error instanceof Error ? error.message : '';
-          setDepartmentDelegations(null);
-          if (message.includes('403') || message.toLowerCase().includes('forbidden')) {
-            setDepartmentDelegationsError(null);
-            return;
-          }
-          setDepartmentDelegationsError(error instanceof Error ? error.message : 'Не удалось загрузить доступы');
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsLoadingDepartmentDelegations(false);
-        }
-      });
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [selectedUser?.user_id, shouldLoadDepartmentDelegations]);
 
-  const shouldLoadContractorDelegations = Boolean(
-    selectedUser
-    && !isContractorsTab
-    && selectedUser.role_id === ROLE.LEAD_ECONOMIST
-    && (
-      session?.roleId === ROLE.SUPERADMIN
-      || session?.roleId === ROLE.ADMIN
-    ),
-  );
 
-  useEffect(() => {
-    if (!shouldLoadContractorDelegations || !selectedUser) {
-      setContractorDelegations(null);
-      setContractorDelegationsError(null);
-      setIsLoadingContractorDelegations(false);
-      return;
-    }
 
-    let isCancelled = false;
-    setIsLoadingContractorDelegations(true);
-    setContractorDelegationsError(null);
-    void getContractorDelegations(selectedUser.user_id)
-      .then((result) => {
-        if (!isCancelled) {
-          setContractorDelegations(result);
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          setContractorDelegations(null);
-          setContractorDelegationsError(
-            error instanceof Error ? error.message : 'Не удалось загрузить доступы к контрагентам'
-          );
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsLoadingContractorDelegations(false);
-        }
-      });
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [selectedUser?.user_id, shouldLoadContractorDelegations]);
 
   const rows: UserRow[] = useMemo(
     () =>
@@ -932,29 +796,7 @@ export const UsersTable = ({
     }));
   }, [departmentDelegations]);
 
-  useEffect(() => {
-    const warningMessage = departmentDelegations?.warning ?? null;
-    const errorMessage = departmentDelegationsError;
-    const nextMessage = errorMessage || warningMessage;
 
-    if (!nextMessage) {
-      lastDelegationToastRef.current = null;
-      return;
-    }
-    if (lastDelegationToastRef.current === nextMessage) {
-      return;
-    }
-
-    if (errorMessage) {
-      showErrorToast(errorMessage);
-    } else if (warningMessage) {
-      showSystemToast({
-        severity: 'warning',
-        message: warningMessage,
-      });
-    }
-    lastDelegationToastRef.current = nextMessage;
-  }, [departmentDelegations?.warning, departmentDelegationsError, showErrorToast, showSystemToast]);
 
   const canEditUserStatus = (userId: string) => {
     const user = users.find((item) => item.user_id === userId);
@@ -1092,98 +934,13 @@ export const UsersTable = ({
     }
   };
 
-  const handleDelegationToggle = (code: string, enabled: boolean) => {
-    setDepartmentDelegations((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return {
-        ...prev,
-        accesses: prev.accesses.map((item) =>
-          item.code === code
-            ? withIndividualGrant(item, enabled)
-            : item
-        ),
-      };
-    });
-  };
 
-  const handleSaveDepartmentDelegations = async () => {
-    if (!selectedUser || !departmentDelegations) {
-      return;
-    }
-    if (!departmentDelegations.canManage) {
-      return;
-    }
 
-    setIsSavingDepartmentDelegations(true);
-    setDepartmentDelegationsError(null);
-    try {
-      const nextState = await updateDepartmentDelegations(
-        selectedUser.user_id,
-        getIndividuallyGrantedAccessCodes(departmentDelegations.accesses)
-      );
-      setDepartmentDelegations(nextState);
-      showSystemToast({
-        severity: 'success',
-        message: 'Дополнительные доступы обновлены.',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось сохранить доступы';
-      setDepartmentDelegationsError(message);
-      if (selectedUser) {
-        void getDepartmentDelegations(selectedUser.user_id)
-          .then((state) => setDepartmentDelegations(state))
-          .catch(() => undefined);
-      }
-    } finally {
-      setIsSavingDepartmentDelegations(false);
-    }
-  };
 
-  const handleContractorDelegationToggle = (code: string, enabled: boolean) => {
-    setContractorDelegations((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return {
-        ...prev,
-        accesses: prev.accesses.map((item) =>
-          item.code === code
-            ? withIndividualGrant(item, enabled)
-            : item
-        ),
-      };
-    });
-  };
 
-  const handleSaveContractorDelegations = async () => {
-    if (!selectedUser || !contractorDelegations || !contractorDelegations.canManage) {
-      return;
-    }
 
-    setIsSavingContractorDelegations(true);
-    setContractorDelegationsError(null);
-    try {
-      const nextState = await updateContractorDelegations(
-        selectedUser.user_id,
-        getIndividuallyGrantedAccessCodes(contractorDelegations.accesses)
-      );
-      setContractorDelegations(nextState);
-      showSystemToast({
-        severity: 'success',
-        message: 'Доступ к контрагентам обновлён.',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось сохранить доступы';
-      setContractorDelegationsError(message);
-      void getContractorDelegations(selectedUser.user_id)
-        .then((state) => setContractorDelegations(state))
-        .catch(() => undefined);
-    } finally {
-      setIsSavingContractorDelegations(false);
-    }
-  };
+
+
 
   const openUserDetails = (clickedUser: UserListItem) => {
     setSelectedUser(clickedUser);
@@ -2053,5 +1810,3 @@ export const UsersTable = ({
     </>
   );
 };
-
-

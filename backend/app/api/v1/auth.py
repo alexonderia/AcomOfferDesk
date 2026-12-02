@@ -44,7 +44,7 @@ from app.services.account_recovery import AccountRecoveryService, GENERIC_RECOVE
 from app.services.email_verification import FIRST_ACCESS_PURPOSE, EmailVerificationService
 from app.services.unit_hierarchy import UnitHierarchyService
 from app.services.units import UnitService
-from app.services.users import UserRegistrationService
+from app.services.user_registration import UserRegistrationService
 
 
 router = APIRouter()

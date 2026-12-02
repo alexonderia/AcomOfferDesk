@@ -28,7 +28,7 @@ async def test_no_mail_operations_do_not_touch_broker_smtp_recipients_or_files(m
     smtp = SMTPEmailService(smtp_host='', smtp_port=465, username='', password='', from_address='', from_name='')
     await smtp.send_email('recipient@example.com', 'subject', 'text')
     sensitive = SensitiveEmailService(smtp_host='', smtp_port=465, smtp_security='auto', username='', password='', from_address='', from_name='')
-    monkeypatch.setattr(sensitive, '_send_sync', lambda *args: (_ for _ in ()).throw(AssertionError('SMTP must not be called')))
+    monkeypatch.setattr(sensitive._transport, 'send', AsyncMock(side_effect=AssertionError('SMTP must not be called')))
     await sensitive.send_email(to_email='recipient@example.com', subject='subject', text_content='text', html_content='text')
     use_case = SendRequestNotificationEmailUseCase(request_repository=object(), profile_repository=object(), users=object(), email_service=smtp, file_service=object())
     result = await use_case.execute(request_id='request', contractor_role_id=3)

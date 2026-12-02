@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from typing import Any
+from uuid import uuid4
 
 from fastapi import WebSocket
 
@@ -156,6 +158,32 @@ def _normalize_chat_event(event: OutboundEnvelope) -> OutboundEnvelope:
 class UnifiedRealtimeRuntime:
     def __init__(self, *, manager: WebSocketConnectionManager | None = None) -> None:
         self.manager = manager or WebSocketConnectionManager()
+        self._origin = uuid4().hex
+        self._seen: OrderedDict[tuple[str, str, str], None] = OrderedDict()
+        self.pubsub = RabbitMQRealtimePubSub(url=settings.rabbitmq_url, exchange_name="notifications.realtime")
+
+    async def start(self) -> None:
+        await self.pubsub.start(handler=self._handle_pubsub_payload)
+
+    async def stop(self) -> None:
+        await self.pubsub.close()
+
+    def _remember(self, user_id: str, event: OutboundEnvelope) -> bool:
+        key = (user_id, event.type, event.event_id)
+        if key in self._seen:
+            return False
+        self._seen[key] = None
+        if len(self._seen) > 10000:
+            self._seen.popitem(last=False)
+        return True
+
+    async def _handle_pubsub_payload(self, payload: dict[str, Any]) -> None:
+        if payload.get("origin") == self._origin:
+            return
+        user_id = str(payload["user_id"])
+        event = OutboundEnvelope.model_validate(payload["event"])
+        if self._remember(user_id, event):
+            await self.manager.send_to_user(user_id=user_id, event=event)
 
     async def connect(self, *, websocket: WebSocket, user_id: str) -> str:
         return await self.manager.connect(websocket=websocket, user_id=user_id)
@@ -164,10 +192,20 @@ class UnifiedRealtimeRuntime:
         await self.manager.disconnect(connection_id=connection_id)
 
     async def send_to_user(self, *, user_id: str, event: OutboundEnvelope) -> bool:
-        return await self.manager.send_to_user(user_id=user_id, event=event)
+        if not self._remember(user_id, event):
+            return False
+        delivered = await self.manager.send_to_user(user_id=user_id, event=event)
+        published = await self.pubsub.publish({
+            "origin": self._origin, "user_id": user_id, "event": event.model_dump(mode="json"),
+        })
+        return delivered or published
 
     async def broadcast_to_users(self, *, user_ids: set[str], event: OutboundEnvelope) -> set[str]:
-        return await self.manager.broadcast_to_users(user_ids=user_ids, event=event)
+        delivered = set()
+        for user_id in user_ids:
+            if await self.send_to_user(user_id=user_id, event=event):
+                delivered.add(user_id)
+        return delivered
 
 
 def set_chat_runtime(runtime: ChatRealtimeRuntime) -> None:

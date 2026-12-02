@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -88,6 +90,7 @@ class _FakeNotificationsRepo:
 class _FakeUow:
     def __init__(self, repo: _FakeNotificationsRepo) -> None:
         self.notifications = repo
+        self.background_work = SimpleNamespace(claim_event=AsyncMock(return_value=True), lock_key=AsyncMock())
 
     async def __aenter__(self):
         return self
@@ -172,7 +175,7 @@ async def test_aggregated_delivery_events_finalize_single_summary_notification(m
     repo = _FakeNotificationsRepo()
     runtime = _FakeRealtimeRuntime()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo))
-    monkeypatch.setattr("app.realtime.runtime.get_unified_realtime_runtime", lambda: runtime)
+    monkeypatch.setattr("app.core.notification_delivery.get_notification_sender", lambda: runtime.send_to_user)
     handler = module.EmailDeliveryEventHandler()
 
     await module.record_email_batch_operation_state(
@@ -232,7 +235,7 @@ async def test_record_batch_state_finalizes_when_all_queue_attempts_fail(monkeyp
     repo = _FakeNotificationsRepo()
     runtime = _FakeRealtimeRuntime()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo))
-    monkeypatch.setattr("app.realtime.runtime.get_unified_realtime_runtime", lambda: runtime)
+    monkeypatch.setattr("app.core.notification_delivery.get_notification_sender", lambda: runtime.send_to_user)
 
     await module.record_email_batch_operation_state(
         recipient_user_id="initiator-2",
@@ -260,7 +263,7 @@ async def test_finalize_removes_orphan_tracking_duplicate(monkeypatch):
     repo = _FakeNotificationsRepo()
     runtime = _FakeRealtimeRuntime()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo))
-    monkeypatch.setattr("app.realtime.runtime.get_unified_realtime_runtime", lambda: runtime)
+    monkeypatch.setattr("app.core.notification_delivery.get_notification_sender", lambda: runtime.send_to_user)
     handler = module.EmailDeliveryEventHandler()
 
     orphan = UserNotification(

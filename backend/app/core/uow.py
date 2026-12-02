@@ -7,6 +7,8 @@ from typing import Awaitable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.chats import ChatRepository
+from app.repositories.background_work import BackgroundWorkRepository
+from shared.process_notifications import ProcessNotificationEvent
 from app.infrastructure.db import SessionLocal
 from app.repositories.files import FileRepository
 from app.repositories.messages import MessageRepository
@@ -48,6 +50,8 @@ class UnitOfWork:
         self.economy_plans: EconomyPlanRepository | None = None
         self.units: UnitRepository | None = None
         self._after_commit_hooks: list[Callable[[], Awaitable[None]]] = []
+        self.background_work: BackgroundWorkRepository | None = None
+        self._process_events: list[ProcessNotificationEvent] = []
 
     async def __aenter__(self) -> "UnitOfWork":
         self.session = self._session_factory()
@@ -68,6 +72,8 @@ class UnitOfWork:
         self.user_notification_preferences = UserNotificationPreferenceRepository(self.session)
         self.economy_plans = EconomyPlanRepository(self.session)
         self.units = UnitRepository(self.session)
+        self.background_work = BackgroundWorkRepository(self.session)
+        self._process_events = []
         self._after_commit_hooks = []
         return self
 
@@ -78,6 +84,8 @@ class UnitOfWork:
             if exc:
                 await self.session.rollback()
             else:
+                if self._process_events:
+                    await self.background_work.record_events(self._process_events)
                 await self.session.commit()
                 for hook in self._after_commit_hooks:
                     try:
@@ -86,7 +94,14 @@ class UnitOfWork:
                         logger.exception("After-commit hook failed")
         finally:
             await self.session.close()
+            self.session = None
             self._after_commit_hooks = []
+            self._process_events = []
+
+    def record_process_event(self, event: ProcessNotificationEvent) -> None:
+        if self.session is None:
+            raise RuntimeError("Process events require an active UnitOfWork")
+        self._process_events.append(event)
 
     def add_after_commit_hook(self, hook: Callable[[], Awaitable[None]]) -> None:
         self._after_commit_hooks.append(hook)

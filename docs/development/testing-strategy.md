@@ -13,6 +13,26 @@
 
 Python-команды выполняются в окружении проекта с установленными зависимостями. Указывайте `PYTHONPATH` для соответствующего пакета, поскольку backend и IAM запускаются раздельно.
 
+Backend dev-окружение и CI устанавливают `python -m pip install -r backend/requirements-dev.txt`.
+SQLite-драйвер и версии pytest задаются здесь вместе, а не наследуются от окружения IAM.
+
+Изолированные PostgreSQL/RabbitMQ-регрессии: `python scripts/test-postgres.py --with-broker`
+из Python-окружения проекта. Runner создаёт временные контейнеры с отдельными случайными
+именами, паролями и localhost ports и удаляет их после завершения. Он не использует runtime env,
+сеть `project_net` или существующие БД. Входная схема закреплена commit и SHA-256 в
+`backend/tests/postgres/baseline/manifest.json`; поверх неё применяются все rollout SQL-миграции.
+Проверяются triggers/chat scope, атомарность outbox/inbox, конкуренция dispatcher, повтор после
+сбоя, rollback файлов, поколения blob, push после commit и доставка между realtime runtime.
+Этот job включён в CI. Без runner PostgreSQL-тесты пропускаются, а не обращаются к runtime БД.
+RabbitMQ закреплён digest образа 3.13.7, соответствующего текущему runtime `3-management`.
+Для проверки обновления доступны `ACOM_TEST_RABBITMQ_IMAGE` и `ACOM_TEST_POSTGRES_IMAGE`.
+
+`python scripts/check_architecture.py` проверяет направления импортов и eager import cycles.
+Frontend unit tests ограничены четырьмя workers для предсказуемой нагрузки на память и CPU.
+Единственный Vite/Vitest config — `web/vite.config.ts`. TypeScript сохраняет служебные
+declarations и build info в `web/node_modules/.cache/vite-config`; сгенерированный JS рядом
+с исходником не должен перекрывать TypeScript-конфигурацию.
+
 Для проверок IAM и file guard установите также `iam/requirements-dev.txt` и
 `file_guard/requirements.txt`. Backend tests задают `EMAIL_ENABLED=true`, если
 значение не передано через окружение; отдельные no-mail tests явно переключают

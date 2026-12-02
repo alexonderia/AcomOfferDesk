@@ -130,7 +130,7 @@ async def test_password_reset_without_password_uses_first_access(monkeypatch) ->
     monkeypatch.setattr(auth, "IamClient", Client)
     monkeypatch.setattr("app.services.account_recovery.IamClient", Client)
     monkeypatch.setattr("app.services.email_verification.IamClient", Client)
-    monkeypatch.setattr("app.services.email_verification.SMTPEmailService.send_email", _fake_send)
+    monkeypatch.setattr("app.services.email_verification.QueuedEmailSender.send_email", _fake_send)
     monkeypatch.setattr("app.core.config.settings.web_base_url", "https://web.example")
     from app.services.email_verification import EmailVerificationService
 

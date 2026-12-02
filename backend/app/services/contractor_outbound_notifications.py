@@ -6,7 +6,8 @@ from typing import Literal
 from app.core.config import settings
 from app.core.uow import UnitOfWork
 from app.infrastructure.email.email_templates.contractor_event_email import build_contractor_event_email_payload
-from app.infrastructure.email.smtp_email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 from app.services.contractor_units import ContractorUnitService
 from app.services.user_notification_preferences import UserNotificationPreferencesService
 from shared.normalization import normalize_optional_str as _normalize_optional_str
@@ -28,15 +29,8 @@ logger = logging.getLogger(__name__)
 RequestEventKind = Literal["status_changed", "deadline_changed", "files_changed"]
 
 
-def _build_email_service() -> SMTPEmailService:
-    return SMTPEmailService(
-        smtp_host=settings.smtp_host,
-        smtp_port=settings.smtp_port,
-        username=settings.email_address,
-        password=settings.email_app_password,
-        from_address=settings.email_address,
-        from_name=settings.email_from_name,
-    )
+def _build_email_service() -> QueuedEmailSender:
+    return build_queued_email_sender()
 
 
 def _resolve_action_url(*, request_id: str | None = None, offer_id: int | None = None) -> str | None:

@@ -160,16 +160,17 @@ IAM-роль. События `typing.start/stop` требуют права от�
 - `chat.typing.started` / `chat.typing.stopped`:
   - `data.chat_id`, `data.user_id`.
 
-## Пайплайн Процессных Уведомлений
+## Пайплайн процессных уведомлений
 
-Пайплайн (publish-after-commit, без outbox):
+`Business Service` → `UnitOfWork.record_process_event` → одна транзакция бизнес-данных и
+`notification_outbox` → dispatcher → RabbitMQ → одна транзакция `notification_inbox` и
+`user_notifications` → push после commit.
 
-`Business Service` -> `DB commit succeeded` -> `notification_publisher.publish_process_notification_event()` -> `RabbitMQ` -> `ProcessNotificationConsumerRuntime` -> `ProcessNotificationEventHandler` -> `NotificationService` -> `user_notifications`.
-
-Важно:
-- Нет `notification_outbox`.
-- Нет Redis.
-- Нет миграции БД для dedupe.
+Миграция `V1.0.10__durable_background_work.sql` добавляет outbox, inbox и задачи очистки storage.
+Dispatcher работает в backend workers; `FOR UPDATE SKIP LOCKED` распределяет события.
+Обрыв после подтверждения брокера может повторить событие. Inbox атомарно фиксирует тип события
+и его `dedupe_key` (либо `event_id`); откат обработчика откатывает receipt. Исторические проверки
+уведомлений по payload сохраняются.
 
 ## Контракты RabbitMQ
 
@@ -212,43 +213,40 @@ Exchange / queue / routing keys:
 - `actor_user_id`, `entity_type/entity_id`, `request_id/offer_id/chat_id/message_id`, `dedupe_key` — опциональны.
 - `payload` по умолчанию `{}`.
 
-## Publish-After-Commit
+## Транзакция и публикация
 
-`UnitOfWork` поддерживает after-commit hooks (`add_after_commit_hook`).
+Штатные HTTP/WebSocket entrypoints передают сервисам `process_event_recorder` из UnitOfWork.
+События сохраняются перед commit вместе с ресурсом. Старый callback API остаётся для прямых
+вызовов с явно переданными adapters; штатный recorder исключает двойную публикацию.
 
-Бизнес-сервисы планируют процессные события в этот hook:
-- `OfferService.create_offer` -> `offer.created`
-- `OfferService.create_message` -> `message.created`
-- `RequestService.update_request` (смена статуса) -> `request.status_changed`
+Dispatcher публикует persistent messages с publisher confirms и обязательной маршрутизацией.
+Ошибки оставляют событие в БД; backoff растёт до часа. После 20 ошибок выставляется `failed_at`.
+Хранится код класса ошибки без технического текста. Повтор после сбоя сохраняет `event_id`.
 
-Поведение:
-- Если commit в БД падает -> событие не публикуется.
-- Если commit в БД успешен, но публикация в RabbitMQ окончательно провалилась -> бизнес-операция остается успешной, ошибка только логируется.
+## Consumers и повторы
 
-## Поведение Publisher
+Process, delivery-result и delayed consumers используют `shared/reliable_consumer.py`.
+Успех завершается ACK. Временные ошибки идут в соседние durable очереди `.retry.1`, `.retry.2`,
+`.retry.3` с задержками 5, 30 и 120 секунд. Некорректные сообщения и исчерпанные повторы идут
+в `.failed`. Исходный ACK следует за подтверждением копии; если её публикация не удалась,
+исходное сообщение возвращается для доставки. Header сохраняет исходный business routing key.
+Существующие exchange/queue/routing keys и arguments основных очередей сохраняются.
+При недоступности брокера на старте consumer повторяет подключение.
 
-Реализация: `backend/app/infrastructure/notification_publisher.py`.
+Delivery receipts используют routing key, recipient и correlation ID. Агрегация одной почтовой
+операции и регистрация tracker сериализуются общим advisory lock.
 
-Для process events:
-- использует текущий стиль подключения/конфига RabbitMQ;
-- публикует через `notification.process`;
-- делает retry с backoff (100ms / 300ms / 1000ms);
-- при финальной ошибке пишет структурированный лог с `event_id`, `event_type`, `entity_id`;
-- не логирует секреты.
+SMTP-отправка и публикация результата разделены. Если SMTP-результат известен, но его публикация
+не удалась, worker сохраняет результат в `notify.email.results.pending`. Повтор этой очереди
+публикует результат без новой SMTP-отправки. Неопределённый исход и повторная доставка исходной
+SMTP-задачи идут в `.failed` для разбора. Однократную SMTP-доставку этот механизм не обещает.
 
-## Process Consumer
+## Push между workers
 
-Реализация: `backend/app/infrastructure/process_notification_consumer.py`.
-
-Паттерн повторяет `email_delivery_consumer`:
-- устойчивое соединение;
-- durable exchange/queue binding;
-- `prefetch_count=20`;
-- `message.process(requeue=False)`;
-- невалидный payload пропускается с warning;
-- ошибки handler логируются без падения runtime-loop.
-
-Запуск/остановка подключены в `backend/app/main.py` рядом с `EmailDeliveryConsumerRuntime`.
+Общая фабрика передаёт NotificationService after-commit registrar. Rollback не создаёт push.
+Sender регистрируется в `main.py`; сервис не импортирует runtime. FANOUT exchange
+`notifications.realtime` доставляет событие каждому worker. Origin и стабильный ID подавляют
+повторы. Offline/reconnect восстанавливает состояние через API из БД. Чат сохраняет свой pub/sub.
 
 ## Правила Обработки Событий
 
@@ -332,14 +330,79 @@ Dedupe реализован best-effort через JSON-ключи в payload:
 - процессные сигналы не теряются среди технического UI-feedback;
 - UX предсказуем: локальные действия сверху, кросс-страничные события справа снизу.
 
-## Операционное Ограничение (Без Outbox)
+## Эксплуатация фоновых задач
 
-Так как outbox нет:
-- если commit в БД успешен и все retry публикации исчерпаны, событие может быть потеряно.
-- Redis для межинстансовой координации в текущей реализации не используется.
-- multi-instance/high-load улучшения (outbox/Redis) вынесены в future backlog и не входят в текущую поставку.
+`python -m app.scripts.background_work status` внутри backend показывает pending/failed counts
+и `oldest_created_at`. После устранения причины оператор явно возвращает одну failed-задачу:
 
-Этот случай логируется в `notification_publisher` с идентификаторами события.
+```bash
+python -m app.scripts.background_work retry-failed --event-id <event_id>
+python -m app.scripts.background_work retry-failed --storage-task-id <task_id>
+```
+
+Наблюдать нужно за backlog, возрастом старейшего события и очередями `.failed`.
+Успешные outbox и inbox receipts сохраняются. Автоматическая очистка не выполняется;
+политику хранения следует вводить отдельно с учётом срока повторной доставки.
+
+Транзакционная гарантия outbox относится к process events. Существующие callbacks внешних
+email-рассылок и постановки delayed email сохраняют отдельные контракты и пока не получают
+эту гарантию. Парольные письма продолжают использовать выделенный adapter.
+Rollout описан в [плане рефакторинга](refactoring-plan.md).
+
+## Структура почтовых адаптеров
+
+Подготовительный рефакторинг 2026-12-02 сохраняет парольную аутентификацию и существующие
+RabbitMQ payload/routing keys. OAuth2 и XOAUTH2 пока не реализованы.
+
+- `shared/mail/settings.py` — почтовые настройки без зависимости от backend. Backend получает
+  их через `settings.mail`, worker использует тот же parser для своего окружения. Признаки
+  `smtp_configured`/`imap_configured` в панели состояния используют эти настройки.
+- `shared/mail/auth.py` — отдельные interfaces `SmtpAuthenticator` и `ImapAuthenticator`;
+  `PasswordAuthenticator` реализует текущий вход. Методы синхронные: они вызываются в I/O thread
+  после TLS и до операций с почтой. Будущая авторизация подключается через эти interfaces и фабрики,
+  без изменения бизнес-use cases. Ошибка выбранного adapter не вызывает другой способ входа.
+- `shared/mail/smtp.py` — общий `SmtpTransport` для worker и прямой отправки чувствительных писем.
+  Он выполняет одну попытку, освобождает соединение и передаёт ошибки владельцу сценария.
+  Блокирующие SMTP операции выполняются вне event loop; автоматические повторы в transport отсутствуют.
+- `backend/app/infrastructure/email/factory.py` собирает queue sender, sensitive sender и IMAP adapter.
+  `QueuedEmailSender` публикует задания и не принимает SMTP credentials. Старые imports и constructor
+  `SMTPEmailService` оставлены как compatibility facade; штатные callers используют фабрику.
+- `notifications_worker.app.email_sender.build_email_sender` собирает настройки и transport один раз
+  на runtime, принимает подменяемый authenticator/transport и сохраняет последовательные SMTP attempts.
+  Внутрипроцессные dedup/cooldown и классификация результатов остаются в worker, а не в transport.
+- Чувствительные письма сохраняют прямую отправку. IMAP adapter принимает `ImapAuthenticator`;
+  правила привязки ответов, проверки вложений и текущий алгоритм polling не изменены.
+
+`SMTP_SECURITY` сохраняет `auto`, `ssl`, `starttls`, `plain`; worker понимает прежний alias `none`.
+Для нестандартного порта в режиме `auto` сохранён прежний fallback каждого caller: worker — plain,
+sensitive sender — STARTTLS. На 465 используется SSL, на 587 — STARTTLS.
+В режиме `EMAIL_ENABLED=false` внешние почтовые операции не выполняются и credentials необязательны.
+Новые OAuth env flags, зависимости Microsoft и изменения схемы в этом проходе не добавлялись.
+
+## Требование следующего этапа: OAuth2 для SMTP/IMAP Exchange Online
+
+Зафиксировано 2026-12-02. Это требование к следующей реализации, а не описание готовой
+возможности: текущие SMTP/IMAP adapters используют парольный вход через выделенные interfaces.
+
+- Предусмотреть явно выбираемую аутентификацию отдельно для SMTP и IMAP: пароль для
+  совместимых серверов либо OAuth2 через SASL XOAUTH2. Ошибка OAuth не включает парольный fallback.
+- Получение и обновление access tokens принадлежат общему почтовому auth adapter;
+  им пользуются отправка в `notifications_worker`, получение ответов и выделенная отправка
+  чувствительных писем. OAuth почты не заменяет IAM identity пользователей Acom.
+- Для серверного Exchange Online рассмотреть app-only client credentials, если tenant допускает
+  этот сценарий. Требуются регистрация приложения в Entra, admin consent, необходимые SMTP/IMAP
+  application permissions и права к конкретному ящику. Delegated flow рассматривается отдельно;
+  его permissions и жизненный цикл credentials отличаются от app-only.
+- Секреты и сертификаты берутся из защищённой конфигурации окружения; токены не передаются через
+  RabbitMQ, не сохраняются в бизнес-БД и не логируются. Если выбран delegated flow, постоянное
+  хранение refresh credentials требует отдельного защищённого хранилища вне бизнес-БД.
+- Изменение auth adapter не требует новых таблиц; режим `EMAIL_ENABLED=false` сохраняет
+  [контракт без почты](../operations/no-mail-accounts.md) и не требует OAuth credentials.
+- Проверки следующего этапа должны покрывать SMTP и IMAP XOAUTH2, получение нового токена
+  по истечении срока, конкурентные запросы токена, отказ доступа к ящику и режим без почты.
+  Live-проверка требует выделенного Exchange Online ящика и настройки tenant.
+
+Протокол и настройка доступа: [Microsoft: OAuth для SMTP/IMAP](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth).
 
 ## TODO
 

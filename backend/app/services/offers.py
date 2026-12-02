@@ -6,7 +6,25 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Awaitable, Callable
 
+from app.domain.message_receipts import resolve_message_type, resolve_message_status, build_read_by
 from app.core.config import settings
+from app.domain.offer_models import (
+    ContractorInfo,
+    ContractorRequestView,
+    ExistingAttachmentFileInput,
+    ExistingOfferPreview,
+    ManualContractorCreateInput,
+    ManualOfferCreateResult,
+    ManualOfferEligibleContractor,
+    OfferMessageAckResult,
+    OfferMessageItem,
+    OfferMessageMutationResult,
+    OfferMessageReader,
+    OfferWorkspace,
+    OfferWorkspaceOffer,
+    OfferWorkspaceRequest,
+    UploadedMessageAttachment,
+)
 from app.domain.amounts import validate_amount
 from app.domain.contractor_validation import validate_inn, validate_optional_email, validate_ru_phone
 from app.domain.authorization import has_permission, require_permission
@@ -29,8 +47,9 @@ from app.services.department_scope import DepartmentScopeService
 from app.services.contractor_units import ContractorUnitService
 from app.services.staff_access_scope import StaffAccessScopeService
 from app.services.notifications import NotificationService
-from app.services.users import ManualContractorDuplicateItem, ManualContractorService
-from app.services.requests import RequestFileItem, format_offer_status, format_request_status
+from app.domain.user_models import ManualContractorDuplicateItem
+from app.services.manual_contractors import ManualContractorService
+from app.domain.request_models import RequestFileItem, format_offer_status, format_request_status
 from app.infrastructure.delayed_notification_publisher import schedule_unread_chat_email_notification
 from app.services.contractor_outbound_notifications import notify_contractor_offer_updated
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
@@ -50,162 +69,34 @@ EDITABLE_OFFER_STATUSES = {"submitted", "accepted", "rejected", "deleted"}
 MAX_CHAT_MESSAGE_LENGTH = 3000
 
 
-@dataclass(frozen=True)
-class ExistingAttachmentFileInput:
-    file_id: int
 
 
-@dataclass(frozen=True)
-class UploadedMessageAttachment:
-    file_id: int
-    path: str
-    name: str
 
 
-@dataclass(frozen=True)
-class ContractorInfo:
-    user_id: str
-    full_name: str | None
-    phone: str | None
-    mail: str | None
-    company_name: str | None
-    inn: str | None
-    company_phone: str | None
-    company_mail: str | None
-    address: str | None
-    note: str | None
-    status: str | None = None
 
 
-@dataclass(frozen=True)
-class ExistingOfferPreview:
-    offer_id: int
-    status: str
-    status_label: str
-    files: list[RequestFileItem]
 
 
-@dataclass(frozen=True)
-class ContractorRequestView:
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    deadline_at: datetime
-    owner_user_id: str
-    owner_full_name: str | None
-    files: list[RequestFileItem]
-    existing_offer: ExistingOfferPreview | None
-    latest_offer_id: int | None
 
 
-@dataclass(frozen=True)
-class OfferWorkspaceRequest:
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    initial_amount: float | None
-    final_amount: float | None
-    deadline_at: datetime
-    owner_user_id: str
-    owner_full_name: str | None
-    owner_phone: str | None
-    owner_mail: str | None
-    created_at: datetime
-    updated_at: datetime
-    closed_at: datetime | None
-    files: list[RequestFileItem] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class OfferWorkspaceOffer:
-    offer_id: int
-    owner_user_id: str
-    status: str
-    status_label: str
-    offer_amount: float | None
-    created_at: datetime
-    updated_at: datetime
-    files: list[RequestFileItem] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class OfferWorkspace:
-    request: OfferWorkspaceRequest
-    offer: OfferWorkspaceOffer
-    offers: list[OfferWorkspaceOffer]
-    contractor: ContractorInfo
 
 
-@dataclass(frozen=True)
-class OfferMessageItem:
-    id: int
-    user_id: str
-    user_full_name: str | None
-    text: str
-    type: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
-    read_by: list["OfferMessageReader"] = field(default_factory=list)
-    attachments: list[RequestFileItem] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class OfferMessageReader:
-    user_id: str
-    user_full_name: str | None
-    read_at: datetime
 
 
-@dataclass(frozen=True)
-class OfferMessageMutationResult:
-    offer_id: int
-    chat_id: int
-    request_id: str
-    message_id: int
 
 
-@dataclass(frozen=True)
-class OfferMessageAckResult:
-    offer_id: int
-    chat_id: int
-    updated_message_ids: list[int]
-    last_read_message_id: int | None = None
-
-    @property
-    def updated_count(self) -> int:
-        return len(self.updated_message_ids)
 
 
-@dataclass(frozen=True)
-class ManualContractorCreateInput:
-    company_name: str
-    inn: str
-    company_phone: str
-    company_mail: str | None
-    address: str | None
-    note: str | None = None
 
 
-@dataclass(frozen=True)
-class ManualOfferCreateResult:
-    offer_id: int
-    request_id: str
-    contractor_user_id: str
-    contractor_created: bool
 
 
-@dataclass(frozen=True)
-class ManualOfferEligibleContractor:
-    user_id: str
-    full_name: str | None
-    company_name: str | None
-    mail: str | None
-    company_mail: str | None
-    can_select: bool
-    disabled_reason: str | None
 
 
 class OfferService:
@@ -225,6 +116,7 @@ class OfferService:
         notifications: NotificationService | None = None,
         after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
         process_event_publisher: Callable[[ProcessNotificationEvent], Awaitable[bool]] | None = None,
+        process_event_recorder: Callable[[ProcessNotificationEvent], None] | None = None,
     ):
         self._requests = requests
         self._offers = offers
@@ -240,6 +132,7 @@ class OfferService:
         self._notifications = notifications
         self._after_commit_hook_registrar = after_commit_hook_registrar
         self._process_event_publisher = process_event_publisher or publish_process_notification_event
+        self._process_event_recorder = process_event_recorder
         self._department_scope = DepartmentScopeService(users)
         self._staff_scope = StaffAccessScopeService(users)
 
@@ -249,6 +142,9 @@ class OfferService:
         return ContractorUnitService(users=self._users, units=self._units)
 
     def _schedule_process_notification_event(self, event: ProcessNotificationEvent) -> bool:
+        if self._process_event_recorder is not None:
+            self._process_event_recorder(event)
+            return True
         if self._after_commit_hook_registrar is None:
             return False
         self._after_commit_hook_registrar(
@@ -562,7 +458,8 @@ class OfferService:
 
 
     async def _create_manual_contractor(self, *, current_user: CurrentUser, contractor_data: ManualContractorCreateInput) -> tuple[str, bool]:
-        from app.services.users import ManualContractorService, ManualContractorCreateInput as SharedContractorInput
+        from app.services.manual_contractors import ManualContractorService
+        from app.domain.user_models import ManualContractorCreateInput as SharedContractorInput
 
         service = ManualContractorService(self._users, self._profiles, self._company_contacts, self._user_auth_accounts, self._units)
         data = SharedContractorInput(
@@ -1803,78 +1700,14 @@ class OfferService:
         )
 
     def _resolve_message_type(self, *, has_text: bool, has_attachments: bool) -> str:
-        if has_text and has_attachments:
-            return "mixed"
-        if has_attachments:
-            return "file"
-        return "text"
+        return resolve_message_type(has_text=has_text, has_attachments=has_attachments)
 
     def _validate_offer_amount(self, value: float | None) -> None:
         if value is not None:
             validate_amount(value)
 
-    def _resolve_message_status(
-        self,
-        *,
-        message_user_id: str,
-        current_user_id: str,
-        active_participant_user_ids: Sequence[str],
-        receipts_by_user: dict[str, MessageReceiptRow],
-    ) -> str:
-        if message_user_id != current_user_id:
-            current_user_receipt = receipts_by_user.get(current_user_id)
-            if current_user_receipt is None:
-                return "send"
-            if current_user_receipt.read_at is not None:
-                return "read"
-            if current_user_receipt.delivered_at is not None:
-                return "received"
-            return "send"
+    def _resolve_message_status(self, *, message_user_id: str, current_user_id: str, active_participant_user_ids: Sequence[str], receipts_by_user: dict[str, MessageReceiptRow]) -> str:
+        return resolve_message_status(message_user_id=message_user_id, current_user_id=current_user_id, active_participant_user_ids=active_participant_user_ids, receipts_by_user=receipts_by_user)
 
-        recipient_ids = [user_id for user_id in active_participant_user_ids if user_id != current_user_id]
-        if not recipient_ids:
-            return "read"
-        if any(
-            receipts_by_user.get(user_id) and receipts_by_user[user_id].read_at is not None
-            for user_id in recipient_ids
-        ):
-            return "read"
-        if any(
-            receipts_by_user.get(user_id) and receipts_by_user[user_id].delivered_at is not None
-            for user_id in recipient_ids
-        ):
-            return "received"
-        return "send"
-
-    def _build_read_by(
-        self,
-        *,
-        message_user_id: str,
-        current_user_id: str,
-        active_participant_user_ids: Sequence[str],
-        receipts_by_user: dict[str, MessageReceiptRow],
-        full_name_by_user_id: dict[str, str | None],
-    ) -> list[OfferMessageReader]:
-        if message_user_id != current_user_id:
-            return []
-
-        readers: list[OfferMessageReader] = []
-        for user_id in active_participant_user_ids:
-            if user_id == current_user_id:
-                continue
-            receipt = receipts_by_user.get(user_id)
-            if receipt is None or receipt.read_at is None:
-                continue
-            read_at = receipt.read_at
-            if not isinstance(read_at, datetime):
-                continue
-            readers.append(
-                OfferMessageReader(
-                    user_id=user_id,
-                    user_full_name=full_name_by_user_id.get(user_id),
-                    read_at=read_at,
-                )
-            )
-
-        readers.sort(key=lambda item: item.read_at)
-        return readers
+    def _build_read_by(self, *, message_user_id: str, current_user_id: str, active_participant_user_ids: Sequence[str], receipts_by_user: dict[str, MessageReceiptRow], full_name_by_user_id: dict[str, str | None]) -> list[OfferMessageReader]:
+        return build_read_by(message_user_id=message_user_id, current_user_id=current_user_id, active_participant_user_ids=active_participant_user_ids, receipts_by_user=receipts_by_user, full_name_by_user_id=full_name_by_user_id)

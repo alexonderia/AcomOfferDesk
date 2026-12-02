@@ -12,7 +12,7 @@ from app.infrastructure.email.email_templates.request_notification_email import 
     build_request_notification_email_payload,
 )
 from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
-from app.infrastructure.email_service import SMTPEmailService
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 from app.repositories.profiles import ActiveContractorEmailRecipient, ProfileRepository
 from app.repositories.requests import RequestRepository
 from app.repositories.users import UserRepository
@@ -82,7 +82,7 @@ class SendRequestNotificationEmailUseCase:
         request_repository: RequestRepository,
         profile_repository: ProfileRepository,
         users: UserRepository,
-        email_service: SMTPEmailService,
+        email_service: QueuedEmailSender,
         file_service: FileService | None = None,
         notification_preferences: UserNotificationPreferencesService | None = None,
         after_commit_hook_registrar=None,

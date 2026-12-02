@@ -96,9 +96,8 @@ async def test_consumer_handles_valid_email_payload_and_uses_no_requeue(monkeypa
     assert published_events[0].operation_id == "op-1"
     assert published_events[0].operation_kind == "request.additional_email"
     assert published_events[0].operation_expected_total == 2
-    assert message.process_requeue_args == [False]
-    assert message.process_enter_count == 1
-    assert message.process_exit_count == 1
+    # ACK/retry is owned by ReliableConsumer, outside the SMTP delivery function.
+    assert message.process_enter_count == 0
 
 
 @pytest.mark.asyncio
@@ -109,9 +108,11 @@ async def test_consumer_ignores_invalid_json_payload(monkeypatch):
     monkeypatch.setattr(worker_consumers, "send_email", _must_not_send_email)
     message = _FakeIncomingMessage(body=b"{invalid-json", routing_key=RK_EMAIL)
 
-    await worker_consumers.handle_message(message)
+    from shared.reliable_consumer import PermanentMessageError
+    with pytest.raises(PermanentMessageError):
+        await worker_consumers.handle_message(message)
 
-    assert message.process_requeue_args == [False]
+    assert message.process_requeue_args == []
 
 
 @pytest.mark.asyncio
@@ -122,9 +123,11 @@ async def test_consumer_ignores_non_dict_payload(monkeypatch):
     monkeypatch.setattr(worker_consumers, "send_email", _must_not_send_email)
     message = _FakeIncomingMessage(body=json.dumps(["not", "an", "object"]).encode("utf-8"), routing_key=RK_EMAIL)
 
-    await worker_consumers.handle_message(message)
+    from shared.reliable_consumer import PermanentMessageError
+    with pytest.raises(PermanentMessageError):
+        await worker_consumers.handle_message(message)
 
-    assert message.process_requeue_args == [False]
+    assert message.process_requeue_args == []
 
 
 @pytest.mark.asyncio

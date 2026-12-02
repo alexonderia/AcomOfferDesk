@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -40,6 +41,7 @@ class _FakeNotificationsRepo:
 class _FakeProcessUow:
     def __init__(self, repo: _FakeNotificationsRepo) -> None:
         self.notifications = repo
+        self.background_work = SimpleNamespace(claim_event=AsyncMock(return_value=True))
         self.requests = SimpleNamespace(get_by_id=self._get_request_by_id)
         self.chats = SimpleNamespace(list_active_participant_user_ids=self._list_chat_participants)
         self.users = SimpleNamespace(
@@ -141,12 +143,14 @@ async def test_publish_event_then_consume_creates_one_notification_and_dedupes(m
 
 
 @pytest.mark.asyncio
-async def test_consumer_handler_handles_invalid_payload_without_crash(monkeypatch):
+async def test_consumer_handler_rejects_invalid_payload_for_quarantine(monkeypatch):
     repo = _FakeNotificationsRepo()
     monkeypatch.setattr(process_events_module, "UnitOfWork", lambda: _FakeProcessUow(repo))
     handler = process_events_module.ProcessNotificationEventHandler()
 
-    await handler.handle(payload={"invalid": True})
+    from shared.reliable_consumer import PermanentMessageError
+    with pytest.raises(PermanentMessageError):
+        await handler.handle(payload={"invalid": True})
 
     assert repo.created == []
 

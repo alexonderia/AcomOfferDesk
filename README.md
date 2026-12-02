@@ -12,8 +12,8 @@ AcomOfferDesk — внутренняя платформа для работы с
 
 ## Деплой на VPS (ветка `test`)
 
-- Push в **`test`** запускает GitHub Actions **Deploy to VPS** (`.github/workflows/deploy.yml`).
-- На сервере checkout выравнивается с удалённой веткой: **`git reset --hard upstream/test`** (без ручного merge при локальных правках на диске).
+- Успешный CI для текущего commit **`test`** запускает GitHub Actions **Deploy to VPS** (`.github/workflows/deploy.yml`). Ручной deploy также требует успешного CI.
+- На сервер развёртывается проверенный SHA; изменение `test` после проверки останавливает устаревший rollout.
 - Перед подъёмом приложения workflow **синхронизирует Flyway-миграции** с каталога репозитория **`deploy/order_database/flyway/sql`** в **`/opt/order_database/flyway/sql`**, делает **`pg_dump`** бэкап и выполняет **`flyway migrate`**. Источник правды по SQL по-прежнему — репозиторий **[alexonderia/order_database](https://github.com/alexonderia/order_database)**; снимок в этом репо нужно обновлять при добавлении новых **`V*.sql`** (см. [docs/operations/order-database-vps.md](docs/operations/order-database-vps.md)).
 - Команды **`docker compose`** в деплое используют **`--env-file backend/.env`** и **`APP_RUNTIME_ENV_FILE`**.
 
@@ -95,4 +95,3 @@ CI workflow: `.github/workflows/ci.yml`
 Manual e2e smoke workflow: `.github/workflows/e2e-smoke.yml` (`workflow_dispatch`).
 Manual release smoke workflow: `.github/workflows/release-smoke.yml` (`workflow_dispatch`, optional e2e).
 Manual workflows use IAM credentials supplied through `E2E_*_USERNAME`/`E2E_*_PASSWORD` secrets.
-

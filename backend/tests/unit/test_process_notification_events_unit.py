@@ -1,7 +1,8 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -185,6 +186,7 @@ class _FakeUow:
                 "target-1": module.settings.contractor_role_id,
             }
         self.notifications = repo
+        self.background_work = SimpleNamespace(claim_event=AsyncMock(return_value=True))
         self.requests = _FakeRequestsRepo(
             owner_id=owner_id,
             visible_contractors_by_request=visible_contractors_by_request,
@@ -292,12 +294,14 @@ async def test_handler_dedupe_skips_duplicate_event(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_handler_ignores_invalid_event_payload(monkeypatch):
+async def test_handler_rejects_invalid_event_payload_for_quarantine(monkeypatch):
     repo = _FakeNotificationsRepo()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo))
     handler = module.ProcessNotificationEventHandler()
 
-    await handler.handle(payload={"event_type": "offer.created"})
+    from shared.reliable_consumer import PermanentMessageError
+    with pytest.raises(PermanentMessageError):
+        await handler.handle(payload={"event_type": "offer.created"})
 
     assert repo.created == []
 
@@ -307,7 +311,7 @@ async def test_handler_offer_created_sends_realtime_created_event(monkeypatch):
     repo = _FakeNotificationsRepo()
     runtime = _FakeRealtimeRuntime()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, owner_id="owner-2"))
-    monkeypatch.setattr("app.realtime.runtime.get_unified_realtime_runtime", lambda: runtime)
+    monkeypatch.setattr("app.core.notification_delivery.get_notification_sender", lambda: runtime.send_to_user)
     handler = module.ProcessNotificationEventHandler()
 
     event = build_process_notification_event(

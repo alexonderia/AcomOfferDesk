@@ -105,6 +105,7 @@ test('hierarchy navigation and review deadline survive save and reload with isol
       business_access: true, email_enabled: false,
       permissions: ['requests.read', 'requests.update', 'units.read', 'users.read'],
     } };
+    else if (pathname === '/api/v1/requests/17/source-files') body = { files: [] };
     else if (pathname === '/api/v1/requests/17') {
       if (request.method() === 'PATCH') {
         saved = request.postDataJSON();

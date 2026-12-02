@@ -10,6 +10,7 @@
 ## Разработка и проверка
 
 - [Руководство разработчика](development/developer-guide.md)
+- [План рефакторинга и порядок внедрения](development/refactoring-plan.md)
 - [Backend: слои, данные, ошибки и логирование](development/backend-guidelines.md)
 - [Frontend: компоненты, состояние, типы и UI](development/frontend-guidelines.md)
 - [Жизненный цикл заявок и КП](development/request-offer-lifecycle.md)

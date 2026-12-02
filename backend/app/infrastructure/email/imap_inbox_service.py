@@ -11,6 +11,8 @@ from email.policy import default
 
 import anyio
 
+from shared.mail.auth import ImapAuthenticator, PasswordAuthenticator
+
 from app.infrastructure.email.email_attachment_parser import EmailAttachmentParser, ParsedEmailAttachment
 
 logger = logging.getLogger("gunicorn.error")
@@ -33,16 +35,16 @@ class IMAPInboxService:
         *,
         host: str,
         port: int,
-        username: str,
-        password: str,
+        username: str = "",
+        password: str = "",
+        authenticator: ImapAuthenticator | None = None,
         mailbox: str = "INBOX",
         attachment_parser: EmailAttachmentParser | None = None,
         poll_limit: int = 20,
     ) -> None:
         self._host = host
         self._port = port
-        self._username = username
-        self._password = password
+        self._authenticator = authenticator if authenticator is not None else PasswordAuthenticator(username, password)
         self._mailbox = mailbox
         self._attachment_parser = attachment_parser or EmailAttachmentParser()
         self._poll_limit = max(1, poll_limit)
@@ -80,7 +82,7 @@ class IMAPInboxService:
         conn: imaplib.IMAP4_SSL | None = None
         try:
             conn = imaplib.IMAP4_SSL(self._host, self._port)
-            conn.login(self._username, self._password)
+            self._authenticator.authenticate_imap(conn)
             conn.select(self._mailbox)
             logger.info("IMAP mailbox selected: mailbox=%s", self._mailbox)
             all_status, all_data = conn.uid("search", None, "ALL")
@@ -111,11 +113,11 @@ class IMAPInboxService:
             return emails
         except (socket.gaierror, TimeoutError, OSError, imaplib.IMAP4.error) as exc:
             logger.warning(
-                "IMAP polling skipped due to connection error: host=%s port=%s mailbox=%s error=%s",
+                "IMAP polling skipped due to connection error: host=%s port=%s mailbox=%s code=%s",
                 self._host,
                 self._port,
                 self._mailbox,
-                exc,
+                type(exc).__name__,
             )
             return []
         finally:

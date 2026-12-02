@@ -7,6 +7,7 @@ from email.utils import parseaddr
 from app.core.config import settings
 from app.core.uow import UnitOfWork
 from app.infrastructure.email.imap_inbox_service import IMAPInboxService, InboxEmail
+from app.infrastructure.email.factory import build_imap_inbox_service
 from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
 from app.repositories.messages import (
     AUTO_EMAIL_OFFER_CREATED_TEXT,
@@ -41,21 +42,10 @@ class ProcessRequestReplyUseCase:
 
     @classmethod
     def from_settings(cls) -> "ProcessRequestReplyUseCase":
-        if not settings.imap_host:
-            raise ValueError("IMAP host is not configured")
-        if not settings.imap_username or not settings.imap_password:
-            raise ValueError("IMAP credentials are not configured")
         if not settings.reply_email_token_secret:
             raise ValueError("Reply token secret is not configured")
 
-        inbox_service = IMAPInboxService(
-            host=settings.imap_host,
-            port=settings.imap_port,
-            username=settings.imap_username,
-            password=settings.imap_password,
-            mailbox=settings.imap_mailbox,
-            poll_limit=settings.request_mailbox_poll_limit,
-        )
+        inbox_service = build_imap_inbox_service()
         token_codec = ReplyTokenCodec(secret=settings.reply_email_token_secret)
         return cls(
             inbox_service=inbox_service,

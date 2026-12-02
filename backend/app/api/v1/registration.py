@@ -11,7 +11,7 @@ from app.domain.policies import UserPolicy
 from app.infrastructure.email.email_templates.contractor_invitation_email import (
     build_contractor_invitation_email_payload,
 )
-from app.infrastructure.email.smtp_email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
 from app.schemas.registration import (
     RegistrationInspectResponse,
     RegistrationInviteRequest,
@@ -50,14 +50,7 @@ async def create_registration_invitation(
         contact_phone=settings.invitation_contact_phone,
         contact_text=settings.invitation_contact_text,
     )
-    await SMTPEmailService(
-        smtp_host=settings.smtp_host,
-        smtp_port=settings.smtp_port,
-        username=settings.email_address,
-        password=settings.email_app_password,
-        from_address=settings.email_address,
-        from_name=settings.email_from_name,
-    ).send_email(
+    await build_queued_email_sender().send_email(
         to_email=email_payload.to_email,
         subject=email_payload.subject,
         text_content=email_payload.text_content,

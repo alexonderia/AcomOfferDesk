@@ -399,6 +399,7 @@ def test_allowed_roles_can_create_request(test_client, monkeypatch, set_current_
         specification_confirmation,
         additional_emails,
         hidden_contractor_ids,
+        email_options=None,
     ):
         _ = (self, request_id, deadline_at, description, initial_amount, id_plan, normative_file_id, files, additional_emails, hidden_contractor_ids)
         UserPolicy.ensure_can_create_request(current_user)
@@ -468,6 +469,7 @@ def test_forbidden_roles_cannot_create_request(test_client, monkeypatch, set_cur
         specification_confirmation,
         additional_emails,
         hidden_contractor_ids,
+        email_options=None,
     ):
         _ = (self, request_id, deadline_at, description, initial_amount, id_plan, normative_file_id, files, additional_emails, hidden_contractor_ids)
         UserPolicy.ensure_can_create_request(current_user)

@@ -4,6 +4,12 @@
 
 It connects to RabbitMQ, binds the durable queue `notify.email` to exchange `app.events` with routing key `email.send`, and delivers messages through SMTP. Delivery results are published back as `email.delivery.succeeded` or `email.delivery.failed` events.
 
+Mail settings, authentication interfaces and SMTP transport are shared with the backend in
+`shared/mail`. `build_email_sender` constructs dependencies once per runtime and preserves serial
+SMTP attempts while network I/O runs outside the event loop. Password authentication is the only
+implemented mechanism. Adapter ownership and the future OAuth requirement are documented in
+[the notification contract](../docs/development/notification-service.md#структура-почтовых-адаптеров).
+
 ## Runtime
 
 ```text

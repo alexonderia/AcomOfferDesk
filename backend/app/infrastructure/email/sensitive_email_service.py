@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import smtplib
-import ssl
+from collections.abc import Callable
 from email.message import EmailMessage
 from email.utils import formataddr
 
-import anyio
-
 from app.core.config import settings
+from shared.mail.settings import SmtpSettings
+from shared.mail.smtp import MailTransport, SmtpTransport
 
 
 class SensitiveEmailDeliveryError(RuntimeError):
@@ -20,21 +19,23 @@ class SensitiveEmailService:
     def __init__(
         self,
         *,
-        smtp_host: str,
-        smtp_port: int,
-        smtp_security: str,
-        username: str,
-        password: str,
+        smtp_host: str = "",
+        smtp_port: int = 465,
+        smtp_security: str = "auto",
+        username: str = "",
+        password: str = "",
         from_address: str,
         from_name: str,
+        transport: MailTransport | None = None,
+        enabled: bool | Callable[[], bool] | None = None,
     ) -> None:
-        self._smtp_host = smtp_host
-        self._smtp_port = smtp_port
-        self._smtp_security = smtp_security
-        self._username = username
-        self._password = password
         self._from_address = from_address
         self._from_name = from_name
+        self._enabled = enabled if enabled is not None else lambda: settings.email_enabled
+        self._transport = transport if transport is not None else SmtpTransport(
+            SmtpSettings(smtp_host, smtp_port, smtp_security, username, password),
+            auto_fallback="starttls",
+        )
 
     async def send_email(
         self,
@@ -44,26 +45,21 @@ class SensitiveEmailService:
         text_content: str,
         html_content: str,
     ) -> None:
-        if not settings.email_enabled:
+        if not (self._enabled() if callable(self._enabled) else self._enabled):
             return
         try:
-            await anyio.to_thread.run_sync(
-                self._send_sync,
-                to_email,
-                subject,
-                text_content,
-                html_content,
-            )
+            message = self._build_message(to_email, subject, text_content, html_content)
+            await self._transport.send(message, from_address=self._from_address, to_addresses=[to_email])
         except Exception:
             raise SensitiveEmailDeliveryError("Sensitive email delivery failed") from None
 
-    def _send_sync(
+    def _build_message(
         self,
         to_email: str,
         subject: str,
         text_content: str,
         html_content: str,
-    ) -> None:
+    ) -> EmailMessage:
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = formataddr((self._from_name, self._from_address))
@@ -71,23 +67,4 @@ class SensitiveEmailService:
         message.set_content(text_content, subtype="plain", charset="utf-8")
         message.add_alternative(html_content, subtype="html", charset="utf-8")
 
-        mode = self._smtp_security.strip().lower()
-        if mode == "auto":
-            mode = "ssl" if self._smtp_port == 465 else "starttls"
-        context = ssl.create_default_context()
-        if mode == "ssl":
-            smtp = smtplib.SMTP_SSL(
-                self._smtp_host,
-                self._smtp_port,
-                timeout=20,
-                context=context,
-            )
-        else:
-            smtp = smtplib.SMTP(self._smtp_host, self._smtp_port, timeout=20)
-        with smtp:
-            if mode == "starttls":
-                smtp.ehlo()
-                smtp.starttls(context=context)
-                smtp.ehlo()
-            smtp.login(self._username, self._password)
-            smtp.send_message(message, from_addr=self._from_address, to_addrs=[to_email])
+        return message

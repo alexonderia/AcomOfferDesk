@@ -466,7 +466,7 @@ def test_request_email_verification_uses_fake_transport_and_deduplicates_repeat_
         )
 
     monkeypatch.setattr(
-        email_verification_service.SMTPEmailService,
+        email_verification_service.QueuedEmailSender,
         "send_email",
         _fake_send_email,
     )
@@ -518,7 +518,7 @@ def test_request_email_verification_rejects_email_used_by_another_profile(
         outbox.append(args)
 
     monkeypatch.setattr(
-        email_verification_service.SMTPEmailService,
+        email_verification_service.QueuedEmailSender,
         "send_email",
         _fake_send_email,
     )

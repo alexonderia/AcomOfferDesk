@@ -16,7 +16,7 @@ async def publish_email_delivery_result(event: EmailDeliveryResultEvent) -> None
     rabbitmq_url = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
     connection = await aio_pika.connect_robust(rabbitmq_url)
     try:
-        channel = await connection.channel()
+        channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
         exchange = await channel.declare_exchange(EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True)
         payload = {
             "event_type": event.event_type,
@@ -39,7 +39,5 @@ async def publish_email_delivery_result(event: EmailDeliveryResultEvent) -> None
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
         )
         await exchange.publish(message, routing_key=event.event_type)
-    except Exception:
-        logger.exception("Failed to publish email delivery result event")
     finally:
         await connection.close()

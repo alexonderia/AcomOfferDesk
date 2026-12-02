@@ -1,13 +1,28 @@
 from __future__ import annotations
 
-import re
 from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Awaitable, Callable
 
+from app.services.plan_reporting import PlanReportingService
 from app.core.config import settings
+from app.domain.plan_models import (
+    PlanDashboardData,
+    PlanDashboardSummary,
+    PlanDelegateCandidate,
+    PlanNodeActions,
+    PlanOption,
+    PlanRequestStats,
+    PlanTreeNode,
+    format_month_period,
+    month_bounds_for_date,
+    normalize_amount,
+    normalize_plan_name,
+    parse_month_period,
+    percent,
+)
 from app.domain.amounts import validate_amount
 from app.domain.authorization import has_permission
 from app.domain.permissions import PermissionCodes
@@ -23,138 +38,32 @@ from app.services.staff_access_scope import StaffAccessScopeService
 from app.services.unit_hierarchy import UnitHierarchyService
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
 
-MONTH_PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
-def parse_month_period(value: str) -> tuple[date, date]:
-    normalized = value.strip()
-    if not MONTH_PERIOD_RE.match(normalized):
-        raise Conflict("Period must be in YYYY-MM format")
-    year = int(normalized[:4])
-    month = int(normalized[5:7])
-    period_start = date(year, month, 1)
-    period_end = date(year, month, monthrange(year, month)[1])
-    return period_start, period_end
 
 
-def format_month_period(period_start: date) -> str:
-    return period_start.strftime("%Y-%m")
 
 
-def month_bounds_for_date(value: date) -> tuple[date, date]:
-    month_start = date(value.year, value.month, 1)
-    month_end = date(value.year, value.month, monthrange(value.year, value.month)[1])
-    return month_start, month_end
 
 
-def normalize_amount(value: Decimal | float | int | str) -> Decimal:
-    decimal_value = validate_amount(value)
-    return decimal_value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def normalize_plan_name(value: str) -> str:
-    normalized = value.strip()
-    if not normalized:
-        raise Conflict("Plan name is required")
-    return normalized
 
 
-def percent(value: Decimal, total: Decimal) -> Decimal:
-    if total == 0:
-        return Decimal("0.00")
-    return ((value / total) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-@dataclass(frozen=True)
-class PlanNodeActions:
-    create_child_plan: bool
-    create_subplan: bool
-    delegate_plan: bool
-    edit_plan: bool
-    delete_child_plan: bool
-    activate_plan: bool
-    close_plan: bool
-    view_plan: bool = True
 
 
-@dataclass
-class PlanTreeNode:
-    plan_id: int
-    plan_name: str
-    id_parent_plan: int | None
-    user_id: str
-    user_name: str
-    user_role: str
-    parent_user_id_snapshot: str | None
-    period_start: date
-    period_end: date
-    plan_amount: Decimal
-    delegated_amount: Decimal
-    personal_plan_amount: Decimal
-    unallocated_amount: Decimal
-    fact_amount_self: Decimal
-    fact_amount_subtree: Decimal
-    period_fact_amount: Decimal
-    period_progress_percent: Decimal
-    in_progress_requests_count: int
-    remaining_amount: Decimal
-    progress_percent: Decimal
-    available_actions: PlanNodeActions
-    children: list["PlanTreeNode"] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class PlanDashboardSummary:
-    total_plan_amount: Decimal
-    total_fact_amount: Decimal
-    total_period_fact_amount: Decimal
-    total_remaining_amount: Decimal
-    total_progress_percent: Decimal
-    total_period_progress_percent: Decimal
 
 
-@dataclass(frozen=True)
-class PlanDashboardData:
-    period: str
-    period_start: date
-    period_end: date
-    can_create_root_plan: bool
-    root_plan_exists: bool
-    summary: PlanDashboardSummary
-    request_stats: "PlanRequestStats"
-    tree: PlanTreeNode | None
-    trees: list[PlanTreeNode] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class PlanDelegateCandidate:
-    user_id: str
-    full_name: str | None
-    role_name: str
-    has_plan_for_period: bool
-    existing_plan_id: int | None
 
 
-@dataclass(frozen=True)
-class PlanOption:
-    plan_id: int
-    plan_name: str
-    user_id: str
-    user_name: str
-    user_role: str
-    period_start: date
-    period_end: date
-    is_closed: bool
 
 
-@dataclass(frozen=True)
-class PlanRequestStats:
-    total_requests: int
-    distributed_requests: int
-    unallocated_requests: int
-    request_fact_amount: Decimal
-    unallocated_amount: Decimal
-    completion_percent: Decimal
 
 
 class PlanService:
@@ -165,17 +74,23 @@ class PlanService:
         requests: RequestRepository,
         after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
         process_event_publisher: Callable[[ProcessNotificationEvent], Awaitable[bool]] | None = None,
+        process_event_recorder: Callable[[ProcessNotificationEvent], None] | None = None,
     ):
         self._plans = plans
+        self._reporting = PlanReportingService(plans, requests)
         self._users = users
         self._requests = requests
         self._after_commit_hook_registrar = after_commit_hook_registrar
         self._process_event_publisher = process_event_publisher or publish_process_notification_event
+        self._process_event_recorder = process_event_recorder
         self._department_scope = DepartmentScopeService(users)
         self._staff_scope = StaffAccessScopeService(users)
         self._hierarchy = UnitHierarchyService(users)
 
     def _schedule_process_notification_event(self, event: ProcessNotificationEvent) -> bool:
+        if self._process_event_recorder is not None:
+            self._process_event_recorder(event)
+            return True
         if self._after_commit_hook_registrar is None:
             return False
         self._after_commit_hook_registrar(
@@ -1007,131 +922,20 @@ class PlanService:
             for subordinate in subordinates
         ]
 
-    async def _summary_from_tree(
-        self,
-        tree: PlanTreeNode,
-        *,
-        period_start: date,
-        period_end: date,
-    ) -> PlanDashboardSummary:
-        return await self._summary_from_trees([tree], period_start=period_start, period_end=period_end)
+    async def _summary_from_tree(self, tree: PlanTreeNode, *, period_start: date, period_end: date) -> PlanDashboardSummary:
+        return await self._reporting._summary_from_tree(tree=tree, period_start=period_start, period_end=period_end)
 
-    async def _summary_from_trees(
-        self,
-        trees: list[PlanTreeNode],
-        *,
-        period_start: date,
-        period_end: date,
-    ) -> PlanDashboardSummary:
-        if not trees:
-            return PlanDashboardSummary(
-                total_plan_amount=Decimal("0.00"),
-                total_fact_amount=Decimal("0.00"),
-                total_period_fact_amount=Decimal("0.00"),
-                total_remaining_amount=Decimal("0.00"),
-                total_progress_percent=Decimal("0.00"),
-                total_period_progress_percent=Decimal("0.00"),
-            )
-        total_plan_amount = sum((tree.plan_amount for tree in trees), Decimal("0.00")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        total_fact_amount = sum((tree.fact_amount_subtree for tree in trees), Decimal("0.00")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        total_remaining_amount = sum((tree.remaining_amount for tree in trees), Decimal("0.00")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        total_progress_percent = percent(total_fact_amount, total_plan_amount)
-        tree_plan_ids = self._collect_tree_plan_ids(trees)
-        period_fact_by_plan_id = await self._plans.aggregate_closed_request_facts_by_plan_ids(
-            plan_ids=tree_plan_ids,
-            period_start=period_start,
-            period_end=period_end,
-        )
-        total_period_fact_amount = sum(period_fact_by_plan_id.values(), Decimal("0.00")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        total_period_progress_percent = percent(total_period_fact_amount, total_plan_amount)
-        return PlanDashboardSummary(
-            total_plan_amount=total_plan_amount,
-            total_fact_amount=total_fact_amount,
-            total_period_fact_amount=total_period_fact_amount,
-            total_remaining_amount=total_remaining_amount,
-            total_progress_percent=total_progress_percent,
-            total_period_progress_percent=total_period_progress_percent,
-        )
+    async def _summary_from_trees(self, trees: list[PlanTreeNode], *, period_start: date, period_end: date) -> PlanDashboardSummary:
+        return await self._reporting._summary_from_trees(trees=trees, period_start=period_start, period_end=period_end)
 
     def _collect_tree_plan_ids(self, trees: list[PlanTreeNode]) -> list[int]:
-        plan_ids: set[int] = set()
-        stack = list(trees)
-        while stack:
-            node = stack.pop()
-            plan_ids.add(node.plan_id)
-            stack.extend(node.children)
-        return list(plan_ids)
+        return self._reporting._collect_tree_plan_ids(trees=trees)
 
     def _collect_tree_owner_ids(self, trees: list[PlanTreeNode]) -> list[str]:
-        owner_ids: set[str] = set()
-        stack = list(trees)
-        while stack:
-            node = stack.pop()
-            owner_ids.add(node.user_id)
-            stack.extend(node.children)
-        return list(owner_ids)
+        return self._reporting._collect_tree_owner_ids(trees=trees)
 
-    async def _request_stats_from_trees(
-        self,
-        *,
-        trees: list[PlanTreeNode],
-        period_start: date,
-        period_end: date,
-        total_scope_to_tree_plan_ids: bool = False,
-        total_plan_ids: list[int] | None = None,
-        distributed_plan_ids: list[int] | None = None,
-        total_owner_ids: list[str] | None = None,
-        distributed_owner_ids: list[str] | None = None,
-    ) -> PlanRequestStats:
-        if not trees:
-            return PlanRequestStats(
-                total_requests=0,
-                distributed_requests=0,
-                unallocated_requests=0,
-                request_fact_amount=Decimal("0.00"),
-                unallocated_amount=Decimal("0.00"),
-                completion_percent=Decimal("0.00"),
-            )
-        plan_ids = total_plan_ids or self._collect_tree_plan_ids(trees)
-        effective_distributed_plan_ids = distributed_plan_ids if distributed_plan_ids is not None else plan_ids
-        owner_ids: set[str] = set()
-        stack = list(trees)
-        while stack:
-            node = stack.pop()
-            owner_ids.add(node.user_id)
-            stack.extend(node.children)
-        aggregated = await self._requests.aggregate_plan_request_stats(
-            owner_ids=list(owner_ids),
-            total_plan_ids=plan_ids,
-            distributed_plan_ids=effective_distributed_plan_ids,
-            total_scope_to_plan_ids=total_scope_to_tree_plan_ids,
-            total_owner_ids=total_owner_ids,
-            distributed_owner_ids=distributed_owner_ids,
-            period_start=period_start,
-            period_end=period_end,
-        )
-        plan_total = sum((tree.plan_amount for tree in trees), Decimal("0.00"))
-        completion_percent = percent(aggregated.request_fact_amount, plan_total)
-        return PlanRequestStats(
-            total_requests=aggregated.total_requests,
-            distributed_requests=aggregated.distributed_requests,
-            unallocated_requests=aggregated.unallocated_requests,
-            request_fact_amount=aggregated.request_fact_amount,
-            unallocated_amount=aggregated.unallocated_amount,
-            completion_percent=completion_percent,
-        )
+    async def _request_stats_from_trees(self, *, trees: list[PlanTreeNode], period_start: date, period_end: date, total_scope_to_tree_plan_ids: bool=False, total_plan_ids: list[int] | None=None, distributed_plan_ids: list[int] | None=None, total_owner_ids: list[str] | None=None, distributed_owner_ids: list[str] | None=None) -> PlanRequestStats:
+        return await self._reporting._request_stats_from_trees(trees=trees, period_start=period_start, period_end=period_end, total_scope_to_tree_plan_ids=total_scope_to_tree_plan_ids, total_plan_ids=total_plan_ids, distributed_plan_ids=distributed_plan_ids, total_owner_ids=total_owner_ids, distributed_owner_ids=distributed_owner_ids)
 
     async def _build_trees_for_roots(
         self,

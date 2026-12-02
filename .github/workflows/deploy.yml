@@ -1,23 +1,66 @@
 name: Deploy to VPS
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches:
       - test
   workflow_dispatch:
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-test
   cancel-in-progress: false
 
 jobs:
+  verified-revision:
+    name: Verify tested revision
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - name: Require successful CI for current test revision
+        id: revision
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            if (context.eventName === 'workflow_dispatch' && context.ref !== 'refs/heads/test') {
+              throw new Error('Manual deploy is allowed only from test');
+            }
+            const {data: ref} = await github.rest.git.getRef({...repo, ref: 'heads/test'});
+            const sha = context.payload.workflow_run?.head_sha ?? context.sha;
+            if (!/^[a-f0-9]{40}$/.test(sha) || sha !== ref.object.sha) {
+              throw new Error('Deployment revision is no longer the head of test');
+            }
+            const {data} = await github.rest.actions.listWorkflowRuns({
+              ...repo, workflow_id: 'ci.yml', branch: 'test', event: 'push', head_sha: sha, per_page: 100
+            });
+            const latest = data.workflow_runs.filter(run => run.head_repository?.full_name === `${repo.owner}/${repo.repo}`)
+              .sort((a, b) => b.id - a.id)[0];
+            if (!latest || latest.status !== 'completed' || latest.conclusion !== 'success') {
+              throw new Error('The latest CI run for this revision must succeed');
+            }
+            core.setOutput('sha', sha);
+
   deploy:
     name: Deploy
+    needs: verified-revision
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.0
+        env:
+          DEPLOY_SHA: ${{ needs.verified-revision.outputs.sha }}
         with:
+          envs: DEPLOY_SHA
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
@@ -73,26 +116,25 @@ jobs:
                   -e "FLYWAY_URL=jdbc:postgresql://order-database-postgres:5432/${ORDER_DB_NAME}" \
                   flyway "$@")
               }
-              if ! run_flyway migrate; then
-                echo "FLYWAY_MIGRATE: migrate failed — repair checksums for already-applied scripts, then retry once"
-                run_flyway repair
-                run_flyway migrate
-              fi
+              run_flyway validate
+              run_flyway migrate
             }
 
             cd /opt/acome-offer-desk
-            # Concurrent fetch (CI + manual) can corrupt refs/remotes/upstream/*:
-            # "cannot lock ref ... is at <sha> but expected <old-sha>".
-            git remote prune upstream 2>/dev/null || true
-            if ! git fetch upstream test dev 2>/dev/null; then
-              git update-ref -d refs/remotes/upstream/test 2>/dev/null || true
-              git update-ref -d refs/remotes/upstream/dev 2>/dev/null || true
-              git fetch upstream refs/heads/test:refs/remotes/upstream/test refs/heads/dev:refs/remotes/upstream/dev
-            fi
+            case "$DEPLOY_SHA" in
+              *[!a-f0-9]*|'') echo "Invalid deployment SHA" >&2; exit 1 ;;
+            esac
+            [ "${#DEPLOY_SHA}" -eq 40 ] || exit 1
+            git fetch upstream refs/heads/test:refs/remotes/upstream/test
+            [ "$(git rev-parse upstream/test)" = "$DEPLOY_SHA" ] || {
+              echo "test changed after CI verification; refusing stale deploy" >&2
+              exit 1
+            }
             git checkout test
             # Совпадать с удалённой веткой целиком: иначе git pull падает, если на сервере
             # остались локальные правки отслеживаемых файлов (например ручной scp поверх checkout).
-            git reset --hard upstream/test
+            git reset --hard "$DEPLOY_SHA"
+            echo "DEPLOY_REVISION: $DEPLOY_SHA"
 
             ORDER_DB_DIR=/opt/order_database
             APP_ENV_FILE=/opt/acome-offer-desk/backend/.env
@@ -105,6 +147,40 @@ jobs:
 
             if [ ! -f "$COMPOSE_ENV_FILE" ]; then
               fail_order_db_prerequisite "$COMPOSE_ENV_FILE is missing; docker compose cannot load runtime env."
+            fi
+
+            ensure_runtime_flag() {
+              local key="$1" value="$2"
+              if grep -q "^${key}=" "$APP_ENV_FILE" 2>/dev/null; then
+                sed -i "s/^${key}=.*/${key}=${value}/" "$APP_ENV_FILE"
+              else
+                echo "${key}=${value}" >>"$APP_ENV_FILE"
+              fi
+            }
+            # Preserve broker data when adopting the new persistent volume declaration.
+            if docker inspect rabbitmq >/dev/null 2>&1; then
+              broker_mount_type="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/rabbitmq"}}{{.Type}}{{end}}{{end}}' rabbitmq)"
+              broker_volume="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/rabbitmq"}}{{.Name}}{{end}}{{end}}' rabbitmq)"
+              if [ "$broker_mount_type" != "volume" ] || [ -z "$broker_volume" ]; then
+                fail_order_db_prerequisite "Existing RabbitMQ data requires an explicit volume migration."
+              fi
+              configured_broker_volume="$(sed -n 's/^RABBITMQ_DATA_VOLUME=//p' "$APP_ENV_FILE" | head -n 1)"
+              if [ -n "$configured_broker_volume" ] && [ "$configured_broker_volume" != "$broker_volume" ]; then
+                fail_order_db_prerequisite "Configured RabbitMQ volume differs from the running broker."
+              fi
+              broker_hostname="$(docker inspect --format '{{.Config.Hostname}}' rabbitmq)"
+              configured_broker_hostname="$(sed -n 's/^RABBITMQ_HOSTNAME=//p' "$APP_ENV_FILE" | head -n 1)"
+              if [ -z "$broker_hostname" ] || { [ -n "$configured_broker_hostname" ] && [ "$configured_broker_hostname" != "$broker_hostname" ]; }; then
+                fail_order_db_prerequisite "Configured RabbitMQ hostname differs from the running broker."
+              fi
+              broker_node_override="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' rabbitmq | sed -n 's/^RABBITMQ_NODENAME=//p' | head -n 1)"
+              broker_longname="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' rabbitmq | sed -n 's/^RABBITMQ_USE_LONGNAME=//p' | head -n 1)"
+              if { [ -n "$broker_node_override" ] && [ "$broker_node_override" != "rabbit@$broker_hostname" ]; } || [ "$broker_longname" = "true" ]; then
+                fail_order_db_prerequisite "Nonstandard RabbitMQ node identity requires explicit migration configuration."
+              fi
+              ensure_runtime_flag RABBITMQ_DATA_VOLUME "$broker_volume"
+              ensure_runtime_flag RABBITMQ_DATA_VOLUME_EXTERNAL true
+              ensure_runtime_flag RABBITMQ_HOSTNAME "$broker_hostname"
             fi
 
             # Validate runtime selection before migrations or container changes.
@@ -146,19 +222,12 @@ jobs:
             require_order_db_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'user_auth_accounts';" "1"
             require_order_db_sql "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'requests' AND column_name = 'id_plan';" "1"
             require_order_db_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('economy_plans', 'economy_plan_request_facts');" "2"
+            require_order_db_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('notification_outbox', 'notification_inbox', 'storage_deletion_tasks');" "3"
 
             if [ ! -f "$APP_ENV_FILE" ] || ! grep -q '^DATABASE_URL=.*@order-database-postgres:5432/' "$APP_ENV_FILE"; then
               fail_order_db_prerequisite "backend/.env is not wired to order-database-postgres:5432."
             fi
 
-            ensure_runtime_flag() {
-              local key="$1" value="$2"
-              if grep -q "^${key}=" "$APP_ENV_FILE" 2>/dev/null; then
-                sed -i "s/^${key}=.*/${key}=${value}/" "$APP_ENV_FILE"
-              else
-                echo "${key}=${value}" >>"$APP_ENV_FILE"
-              fi
-            }
             ensure_runtime_flag FILE_GUARD_ENABLED true
 
             # Infra: no --force-recreate — Docker can return "No such container" mid-recreate

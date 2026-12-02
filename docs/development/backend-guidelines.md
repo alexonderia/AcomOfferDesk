@@ -101,6 +101,17 @@ backend/app/
 - `backend/app/api/v1/requests.py`, `offers.py`, `users.py`, `plans.py`, `contractors.py`, `normative_files.py`, `notifications.py`, `dashboard.py`, `feedback.py`, and `ws.py` are the current route groups.
 - `backend/app/api/action_flags.py` computes backend-owned action flags for response payloads.
 - `backend/app/domain/permissions.py` is the canonical permission matrix.
+- User use cases live in `user_registration`, `user_queries`, `manual_contractors`, `user_roles`,
+  `user_managers`, `user_status`, and `user_self`; `services/users.py` preserves public imports.
+- Pure view contracts live in `domain/user_models.py`, `request_models.py`, `offer_models.py`,
+  and `plan_models.py`. `domain/message_receipts.py` owns receipt formatting;
+  `PlanReportingService` owns aggregate plan queries and summaries.
+- `FileDownloadService` owns file authorization; routes only construct it and serialize content.
+- Process events use `UnitOfWork.record_process_event` and the outbox. `notification_factory`
+  supplies after-commit push registration. See [notification delivery](notification-service.md).
+- Mail adapters are composed in `infrastructure/email/factory.py`. Queue publishing uses
+  `QueuedEmailSender`; SMTP transport/authentication and mail-only settings live in `shared/mail`.
+  Inject transport/authentication at that boundary; see [mail adapter ownership](notification-service.md#структура-почтовых-адаптеров).
 
 ### Do
 

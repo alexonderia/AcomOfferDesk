@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, File, Form, Path as PathParam, Query, UploadFile
 from pydantic import ValidationError
@@ -44,7 +44,7 @@ from app.schemas.users import (
 )
 from app.services.chat_realtime import ChatRealtimeService, build_offer_service
 from app.services.files import FileService, PreparedUpload
-from app.services.offers import ManualContractorCreateInput
+from app.domain.offer_models import ManualContractorCreateInput
 
 router = APIRouter()
 

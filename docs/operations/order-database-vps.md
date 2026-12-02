@@ -9,7 +9,7 @@
 - [Окружения](environments.md)
 - [Чек-лист релиза](../release/release-checklist.md)
 
-Источник схемы и init: репозиторий **[alexonderia/order_database](https://github.com/alexonderia/order_database)**, ветка **`main`**.  
+Источник схемы и init: репозиторий **[alexonderia/order_database](https://github.com/alexonderia/order_database)**, ветка **`main`**.
 Команды Flyway и профиль `tools`: **[order_database/docs/flyway.md](https://github.com/alexonderia/order_database/blob/main/docs/flyway.md)**.
 
 ## Зачем этот документ
@@ -19,7 +19,7 @@
 ## Требования
 
 - Docker и **Compose v2** на хосте.
-- Внешняя сеть **`project_net`** (как у основного `docker-compose.yml` приложения):  
+- Внешняя сеть **`project_net`** (как у основного `docker-compose.yml` приложения):
   `docker network create project_net`
 - Для **приватного** `order_database`: переменная **`GITHUB_TOKEN`** или **`GH_TOKEN`** (PAT с правом **`repo`**). Публичный URL `.../archive/refs/heads/main.tar.gz` без токена для приватного репо даёт **404**.
 
@@ -47,6 +47,21 @@ ssh root@VPS "export GITHUB_TOKEN='$TOKEN'; bash /root/install-order-database-vp
 После пересоздания **`backend`** вручную всегда пересоздавайте **`gateway`**, иначе возможен **502** на API (см. **[vps-troubleshooting.md](vps-troubleshooting.md)**).
 
 ## Связь с GitHub Actions deploy
+
+Deploy начинается после успешного CI для текущего commit ветки `test`. Ручной запуск также
+проверяет CI. Workflow передаёт проверенный SHA на VPS; сервер повторно сверяет его с `test`
+и останавливает устаревший rollout. Определение `workflow_run` должно попасть в default branch
+репозитория, чтобы GitHub запускал автоматический deploy.
+
+После backup выполняются `flyway validate` и `flyway migrate`. Ошибка останавливает rollout;
+автоматический `repair` отключён. Оператор сначала устанавливает причину расхождения и
+сверяет применённые SQL с историей. `repair` допускается только отдельным осознанным действием,
+после проверки и backup; исходные применённые миграции не переписываются.
+
+`V1.0.10__durable_background_work.sql` добавляет `notification_outbox`, `notification_inbox`
+и `storage_deletion_tasks`. Старые backend/worker процессы следует остановить до переключения
+на новую обработку. Миграция тестируется на изолированной БД, рабочие данные агентом не меняются.
+Новый SQL-снимок необходимо синхронизировать с владельцем `order_database` перед выпуском.
 
 Workflow **`.github/workflows/deploy.yml`** (триггер: push в ветку **`test`**) **выполняет Flyway migrate** для уже установленного на VPS `order_database`, если выполнены предварительные условия ниже.
 
@@ -106,7 +121,7 @@ Workflow **`.github/workflows/deploy.yml`** (триггер: push в ветку 
 **Исправление без пересоздания тома Postgres** (данные сохраняются):
 
 1. Синхронизировать **`flyway/sql`** (и при необходимости **`flyway/conf/flyway.conf`**) с актуальным **`main`** репозитория **`alexonderia/order_database`**. Для приватного репо — **`GITHUB_TOKEN`** / **`GH_TOKEN`** и tarball через GitHub API, как в **`install-order-database-vps.sh`**.
-2. В **`/opt/order_database`:**  
+2. В **`/opt/order_database`:**
    `docker compose --profile tools run --rm flyway migrate`
 3. Проверка: в БД есть таблица **`user_auth_accounts`**; в **`flyway_schema_history`** появляются версии после baseline (например **`1.0.1`**).
 

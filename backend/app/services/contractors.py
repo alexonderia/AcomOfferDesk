@@ -17,7 +17,8 @@ from app.repositories.users import UserRepository
 from app.repositories.user_auth_accounts import UserAuthAccountRepository
 from app.infrastructure.iam_client import IamClient
 from app.services.contractor_units import ContractorRootUnitBindingsState, ContractorUnitService
-from app.services.users import UserStatusService, UserStatusUpdateResult
+from app.services.user_status import UserStatusService
+from app.domain.user_models import UserStatusUpdateResult
 
 
 @dataclass(frozen=True, slots=True)

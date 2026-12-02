@@ -143,6 +143,7 @@ class RegistrationSubmitService:
         await AccountRecoveryService(self._uow).request_recovery(identifier=normalized_login)
         schedule_registration_review_required_notification(
             after_commit_hook_registrar=getattr(self._uow, "add_after_commit_hook", None),
+            process_event_recorder=getattr(self._uow, "record_process_event", None),
             user_id=normalized_login,
             actor_user_id=claims.inviter_id,
             role_id=role_id,

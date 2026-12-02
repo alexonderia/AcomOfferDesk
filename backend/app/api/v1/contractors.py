@@ -36,7 +36,7 @@ from app.services.contractor_invitations import ContractorInvitationService
 from app.services.contractors import ContractorService
 from app.services.normative_email_attachment import NormativeEmailAttachmentService
 from app.services.registration_invitations import RegistrationInvitationService
-from app.services.users import UserStatusService
+from app.services.user_factory import build_user_status_service
 from app.services.user_password_reset import resolve_password_reset_scope
 
 router = APIRouter()
@@ -169,15 +169,7 @@ async def update_contractor_status(
 ) -> ContractorStatusUpdateResponse:
     async with uow:
         contractor_service = ContractorService(uow.users, uow.profiles, uow.units)
-        status_service = UserStatusService(
-            uow.users,
-            uow.profiles,
-            uow.user_auth_accounts,
-            requests=uow.requests,
-            offers=uow.offers,
-            user_contact_channels=uow.user_contact_channels,
-            after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
-        )
+        status_service = build_user_status_service(uow)
         result = await contractor_service.update_contractor_status(
             current_user=current_user,
             contractor_id=contractor_id,

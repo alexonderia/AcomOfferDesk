@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import asyncio
 import hashlib
 import logging
 import mimetypes
@@ -9,10 +10,14 @@ import smtplib
 import ssl
 import time
 from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
 from email.message import EmailMessage
 from email.utils import formataddr
 
 from shared.email_delivery import email_delivery_enabled
+from shared.mail.auth import SmtpAuthenticator
+from shared.mail.settings import MailSettings
+from shared.mail.smtp import MailTransport, SmtpTransport
 
 logger = logging.getLogger(__name__)
 
@@ -102,26 +107,14 @@ def _format_recipient_log(payload: dict) -> str:
     return f'"{to_email}" - "внешний получатель"'
 
 
-def _resolve_smtp_security_mode(smtp_port: int) -> str:
-    mode = os.getenv("SMTP_SECURITY", "auto").strip().lower()
-    if mode not in {"auto", "ssl", "starttls", "none"}:
-        logger.warning("Unknown SMTP_SECURITY=%r, fallback to auto", mode)
-        mode = "auto"
-
-    if mode == "auto":
-        return "ssl" if smtp_port == 465 else "starttls" if smtp_port == 587 else "none"
-    return mode
-
-
-async def send_email(payload: dict) -> EmailSendResult:
-    if not email_delivery_enabled():
+async def send_email(
+    payload: dict, *, mail: MailSettings | None = None, transport: MailTransport | None = None,
+) -> EmailSendResult:
+    if not (email_delivery_enabled() if mail is None else mail.enabled):
         return EmailSendResult(False, "EMAIL_DISABLED", "Почтовый сервис отключён")
-    smtp_host = os.getenv("SMTP_HOST")
-    smtp_port = int(os.getenv("SMTP_PORT", "465"))
-    username = os.getenv("EMAIL_ADDRESS")
-    password = os.getenv("EMAIL_APP_PASSWORD")
+    mail = MailSettings.from_mapping() if mail is None else mail
 
-    if not smtp_host or not username or not password:
+    if transport is None and not mail.smtp.is_configured:
         logger.warning("SMTP env vars are not configured. Skip email delivery")
         return EmailSendResult(
             success=False,
@@ -181,8 +174,8 @@ async def send_email(payload: dict) -> EmailSendResult:
         )
     _recent_payloads_until[payload_fingerprint] = now_mono + _DEDUP_TTL_SECONDS
 
-    from_address = str(payload.get("from_address") or username)
-    from_name = str(payload.get("from_name") or os.getenv("EMAIL_FROM_NAME", "AcomOfferDesk"))
+    from_address = str(payload.get("from_address") or mail.from_address)
+    from_name = str(payload.get("from_name") or mail.from_name)
 
     message = EmailMessage()
     message["Subject"] = subject
@@ -213,21 +206,9 @@ async def send_email(payload: dict) -> EmailSendResult:
             maintype, subtype = "application", "octet-stream"
         message.add_attachment(content_bytes, maintype=maintype, subtype=subtype, filename=filename)
 
-    context = ssl.create_default_context()
-    smtp_security = _resolve_smtp_security_mode(smtp_port)
     try:
-        if smtp_security == "ssl":
-            smtp = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=20, context=context)
-        else:
-            smtp = smtplib.SMTP(smtp_host, smtp_port, timeout=20)
-
-        with smtp:
-            if smtp_security == "starttls":
-                smtp.ehlo()
-                smtp.starttls(context=context)
-                smtp.ehlo()
-            smtp.login(username, password)
-            smtp.send_message(message, from_addr=from_address, to_addrs=[to_email])
+        active_transport = SmtpTransport(mail.smtp) if transport is None else transport
+        await active_transport.send(message, from_address=from_address, to_addresses=[to_email])
         logger.info("Email sent to %s", _format_recipient_log(payload))
         return EmailSendResult(success=True)
     except smtplib.SMTPDataError as exc:
@@ -244,17 +225,36 @@ async def send_email(payload: dict) -> EmailSendResult:
                 safe_error_message="Письмо отклонено почтовым сервером. Попробуйте позже.",
             )
         _recent_payloads_until.pop(payload_fingerprint, None)
-        logger.exception("Failed to send email to %s", _format_recipient_log(payload))
+        logger.error("Email delivery failed: code=%s recipient=%s", type(exc).__name__, _format_recipient_log(payload))
         return EmailSendResult(
             success=False,
             safe_error_code="SMTP_DATA_ERROR",
             safe_error_message="Не удалось отправить письмо. Проверьте настройки почты.",
         )
-    except (smtplib.SMTPException, ssl.SSLError, OSError):
+    except (smtplib.SMTPException, ssl.SSLError, OSError) as exc:
         _recent_payloads_until.pop(payload_fingerprint, None)
-        logger.exception("Failed to send email to %s", _format_recipient_log(payload))
+        logger.error("Email delivery failed: code=%s recipient=%s", type(exc).__name__, _format_recipient_log(payload))
         return EmailSendResult(
             success=False,
             safe_error_code="SMTP_DELIVERY_ERROR",
             safe_error_message="Не удалось отправить письмо. Проверьте настройки почты.",
         )
+
+
+def build_email_sender(
+    *, mail: MailSettings | None = None, authenticator: SmtpAuthenticator | None = None,
+    transport: MailTransport | None = None,
+) -> Callable[[dict], Awaitable[EmailSendResult]]:
+    """Build runtime dependencies once; delivery never receives credentials from RabbitMQ."""
+    mail = MailSettings.from_mapping() if mail is None else mail
+    if transport is None and (mail.smtp.is_configured or authenticator is not None):
+        transport = SmtpTransport(mail.smtp, authenticator=authenticator)
+    lock = asyncio.Lock()
+
+    async def deliver(payload: dict) -> EmailSendResult:
+        # SMTP previously blocked this loop. Keep serial attempts and dedup/cooldown
+        # ownership while allowing broker heartbeats during the shared threaded I/O.
+        async with lock:
+            return await send_email(payload, mail=mail, transport=transport)
+
+    return deliver

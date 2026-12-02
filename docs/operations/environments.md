@@ -4,6 +4,19 @@
 
 Основной stack запускается из `docker-compose.yml` с нужным overlay:
 
+RabbitMQ использует постоянный том `rabbitmq_data`. Новое окружение создаёт
+`acomofferdesk_rabbitmq_data`. Перед обновлением существующего окружения нужно сохранить имя
+тома, уже подключённого к `/var/lib/rabbitmq`, и указать его в private compose env как
+`RABBITMQ_DATA_VOLUME=<существующий_том>`, `RABBITMQ_DATA_VOLUME_EXTERNAL=true`.
+Также сохраняется прежний `.Config.Hostname` как `RABBITMQ_HOSTNAME`; новое окружение использует
+стабильный `rabbitmq`. Имя узла определяет каталог данных RabbitMQ, поэтому при смене контейнера
+его следует сохранять вместе с томом ([контракт RabbitMQ](https://www.rabbitmq.com/docs/configure)).
+Deploy preflight делает это автоматически для существующего volume mount и отказывается
+подменять другой явно заданный том, hostname или bind mount. Нестандартный nodename/longname
+требует отдельной конфигурации и останавливает автоматический rollout. При ручном rollout настройки задаются
+до `compose up`; не удаляйте старый контейнер до определения имени тома. Замена тома требует
+отдельного переноса данных. Обычный rollout не очищает очереди и не использует `down -v`.
+
 ```powershell
 docker compose --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml config --quiet
 docker compose --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml up -d --build

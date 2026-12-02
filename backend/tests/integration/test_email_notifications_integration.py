@@ -661,7 +661,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
     test_client, set_current_user, set_uow, make_current_user, monkeypatch, draft, allowed,
 ):
     from app.services.files import FileService
-    from app.infrastructure.email.smtp_email_service import SMTPEmailService
+    from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 
     monkeypatch.setattr(settings, "email_enabled", True)
     monkeypatch.setattr(settings, "web_base_url", "https://portal.example")
@@ -704,7 +704,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
         raise AssertionError("Preview must not send mail")
 
     monkeypatch.setattr(FileService, "read_bytes", read_bytes)
-    monkeypatch.setattr(SMTPEmailService, "send_email", no_delivery)
+    monkeypatch.setattr(QueuedEmailSender, "send_email", no_delivery)
     set_uow(Uow())
     payload = {"additional_emails": [" INVITE@example.com ", "invite@example.com"]}
     if draft:

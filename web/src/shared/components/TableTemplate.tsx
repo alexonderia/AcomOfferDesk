@@ -1,77 +1,57 @@
-﻿import { ChangeEvent, MouseEvent as ReactMouseEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DragIndicatorRounded from '@mui/icons-material/DragIndicatorRounded';
-import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
-import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded';
-import FilterAltRounded from '@mui/icons-material/FilterAltRounded';
-import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded';
-import NavigateBeforeRounded from '@mui/icons-material/NavigateBeforeRounded';
-import NavigateNextRounded from '@mui/icons-material/NavigateNextRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
-import UnfoldMoreRounded from '@mui/icons-material/UnfoldMoreRounded';
-import WindowRounded from '@mui/icons-material/WindowRounded';
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Divider from '@mui/material/Divider';
-import InputBase from '@mui/material/InputBase';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Popover from '@mui/material/Popover';
-import Select from '@mui/material/Select';
-import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
-import Typography from '@mui/material/Typography';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormGroup from '@mui/material/FormGroup';
-import Button from '@mui/material/Button';
-import { alpha, useTheme } from '@mui/material/styles';
-import { ActionButton } from '@shared/components/ActionButton';
-import { useIsMobileViewport } from '@shared/lib/responsive';
+import type { TableUiScale, ColumnResizeState, SortDirection, DataViewMode, TableTemplateFilterOption, TableTemplateColumn, TableTemplateProps } from "./tableTemplate/types";
+import { alignToFlex, normalizeSearch, getColumnMinWidth, isStretchableColumnWidth, valueToText, valueToDisplay, getSearchTextByColumn, getFilterTextByColumn, getSortValueByColumn, getColumnSignature, getContactFieldLabel, compareSortValues, resolveDefaultColumnWidths, moveColumnOrder, getPaginationItems, MIN_COLUMN_WIDTH } from "./tableTemplate/model";
+export type { TableTemplateColumn, TableTemplateFilterOption, TableTemplateProps } from './tableTemplate/types';
+﻿import { ChangeEvent, MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import AddRounded from "@mui/icons-material/AddRounded";
+import DragIndicatorRounded from "@mui/icons-material/DragIndicatorRounded";
+import ArrowDownwardRounded from "@mui/icons-material/ArrowDownwardRounded";
+import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
+import FilterAltRounded from "@mui/icons-material/FilterAltRounded";
+import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
+import NavigateBeforeRounded from "@mui/icons-material/NavigateBeforeRounded";
+import NavigateNextRounded from "@mui/icons-material/NavigateNextRounded";
+import SearchRounded from "@mui/icons-material/SearchRounded";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import TableRowsRounded from "@mui/icons-material/TableRowsRounded";
+import UnfoldMoreRounded from "@mui/icons-material/UnfoldMoreRounded";
+import WindowRounded from "@mui/icons-material/WindowRounded";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import Divider from "@mui/material/Divider";
+import InputBase from "@mui/material/InputBase";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Popover from "@mui/material/Popover";
+import Select from "@mui/material/Select";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import Typography from "@mui/material/Typography";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormGroup from "@mui/material/FormGroup";
+import Button from "@mui/material/Button";
+import { alpha, useTheme } from "@mui/material/styles";
+import { ActionButton } from "@shared/components/ActionButton";
+import { useIsMobileViewport } from "@shared/lib/responsive";
 
-type CellAlign = 'left' | 'center' | 'right';
 
-type TableUiScale = {
-  toolbarGap: number;
-  searchWidth: number;
-  searchHeight: number;
-  controlRadius: number;
-  headerHeight: number;
-  rowHeight: number;
-  footerHeight: number;
-  pagerButtonSize: number;
-  rowsPerPageWidth: number;
-  fontSize: number;
-  iconSize: number;
-  rowGap: string;
-  gridColumnGap: number;
-  rowPaddingX: number;
-  cellPaddingX: number;
-};
 
-type ColumnResizeState = {
-  index: number;
-  startX: number;
-  initialWidths: number[];
-};
 
-const DEFAULT_COLUMN_WIDTH = 160;
-const FR_COLUMN_WIDTH_UNIT = 150;
-const MIN_COLUMN_WIDTH = 120;
-const MIN_NARROW_COLUMN_WIDTH = 40;
-type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right';
-type ColumnFilterKind = 'select' | 'none';
-type SortDirection = 'asc' | 'desc';
-type DataViewMode = 'table' | 'cards';
 
-export type TableTemplateFilterOption = {
-  label: string;
-  value: string;
-};
 
-import { themeTokens } from '@shared/theme/tokens';
+
+
+
+
+
+
+
+
+
+
+
+
+import { themeTokens } from "@shared/theme/tokens";
 
 const tableUiScale: TableUiScale = {
   toolbarGap: 12,
@@ -91,306 +71,43 @@ const tableUiScale: TableUiScale = {
   cellPaddingX: 0.75,
 };
 
-export type TableTemplateColumn<T> = {
-  id: string;
-  header: string;
-  field?: keyof T;
-  width?: string;
-  minWidth?: number;
-  align?: CellAlign;
-  filterKind?: ColumnFilterKind;
-  filterOptions?: TableTemplateFilterOption[];
-  getFilterValue?: (row: T) => string;
-  sortable?: boolean;
-  getSortValue?: (row: T) => unknown;
-  renderCell?: (row: T) => ReactNode;
-  renderValue?: (value: unknown, row: T) => ReactNode;
-  getSearchValue?: (row: T) => string;
-};
 
-export type TableTemplateProps<T> = {
-  columns: TableTemplateColumn<T>[];
-  rows: T[];
-  isLoading?: boolean;
-  statusContent?: ReactNode;
-  onRowClick?: (row: T) => void;
-  getCardPrimaryText?: (row: T) => ReactNode;
-  getCardSecondaryText?: (row: T) => ReactNode;
-  renderCard?: (row: T, rowIndex: number) => ReactNode;
-  cardExcludedColumnIds?: string[];
-  getRowId?: (row: T, index: number) => string | number;
-  showSearch?: boolean;
-  searchPlaceholder?: string;
-  addButtonLabel?: string;
-  onAddClick?: () => void;
-  showAddAction?: boolean;
-  onSettingsClick?: () => void;
-  showViewToggle?: boolean;
-  defaultViewMode?: DataViewMode;
-  lockViewMode?: DataViewMode;
-  showSettingsAction?: boolean;
-  rowsPerPageOptions?: number[];
-  defaultRowsPerPage?: number;
-  noRowsLabel?: string;
-  noSearchResultsLabel?: string;
-  minTableWidth?: number;
-  onSearchChange?: (value: string) => void;
-  resizableColumns?: boolean;
-  cardExpansionControl?: {
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-    openLabel?: string;
-    closeLabel?: string;
-  };
-  toolbarBetweenSearchAndActions?: ReactNode;
-  toolbarBeforeAddActions?: ReactNode;
-  reorderableColumns?: boolean;
-  defaultColumnOrder?: string[];
-  initialVisibleColumnIds?: string[];
-  visibleColumnIds?: string[];
-  onVisibleColumnIdsChange?: (columnIds: string[]) => void;
-};
 
-function alignToFlex(align: CellAlign | undefined) {
-  if (align === 'center') {
-    return 'center';
-  }
 
-  if (align === 'right') {
-    return 'flex-end';
-  }
 
-  return 'flex-start';
-}
 
-function normalizeSearch(value: string) {
-  return value.trim().toLocaleLowerCase();
-}
 
-function getColumnMinWidth<T>(column: TableTemplateColumn<T>) {
-  if (typeof column.minWidth === 'number' && Number.isFinite(column.minWidth)) {
-    return Math.max(MIN_NARROW_COLUMN_WIDTH, column.minWidth);
-  }
 
-  return MIN_COLUMN_WIDTH;
-}
 
-function parseColumnWidth(width: string | undefined, columnMinWidth: number) {
-  if (!width) {
-    return DEFAULT_COLUMN_WIDTH;
-  }
 
-  const normalized = width.trim().toLocaleLowerCase();
 
-  if (normalized.endsWith('px')) {
-    const parsed = Number.parseFloat(normalized.replace('px', ''));
-    return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed) : DEFAULT_COLUMN_WIDTH;
-  }
 
-  if (normalized.endsWith('fr')) {
-    const parsed = Number.parseFloat(normalized.replace('fr', ''));
-    return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed * FR_COLUMN_WIDTH_UNIT) : DEFAULT_COLUMN_WIDTH;
-  }
 
-  const parsed = Number.parseFloat(normalized);
-  return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed) : DEFAULT_COLUMN_WIDTH;
-}
 
-function isStretchableColumnWidth(width: string | undefined) {
-  if (!width) {
-    return true;
-  }
 
-  return width.trim().toLocaleLowerCase().endsWith('fr');
-}
 
-function valueToText(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '';
-  }
 
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-    return String(value);
-  }
 
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
 
-  if (Array.isArray(value)) {
-    return value.map(valueToText).join(' ');
-  }
 
-  if (typeof value === 'object') {
-    return Object.values(value as Record<string, unknown>).map(valueToText).join(' ');
-  }
 
-  return '';
-}
 
-function valueToDisplay(value: unknown) {
-  const text = valueToText(value).trim();
-  return text.length > 0 ? text : '-';
-}
 
-function getSearchTextByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getSearchValue) {
-    return column.getSearchValue(row);
-  }
 
-  if (column.field) {
-    return valueToText(row[column.field]);
-  }
 
-  return '';
-}
 
-function getFilterTextByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getFilterValue) {
-    return column.getFilterValue(row);
-  }
 
-  return getSearchTextByColumn(column, row);
-}
 
-function getSortValueByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getSortValue) {
-    return column.getSortValue(row);
-  }
 
-  if (column.field) {
-    const rawValue = row[column.field];
 
-    if (
-      typeof rawValue === 'string' ||
-      typeof rawValue === 'number' ||
-      typeof rawValue === 'boolean' ||
-      rawValue instanceof Date ||
-      rawValue === null ||
-      rawValue === undefined
-    ) {
-      return rawValue;
-    }
 
-    return valueToText(rawValue);
-  }
 
-  return getSearchTextByColumn(column, row);
-}
 
-function getColumnSignature<T>(column: TableTemplateColumn<T>) {
-  return `${column.id} ${column.header}`.toLocaleLowerCase();
-}
 
-function getContactFieldLabel<T>(column: TableTemplateColumn<T>) {
-  const signature = getColumnSignature(column);
-  const id = column.id.toLocaleLowerCase();
-  if (id.includes('phone') || signature.includes('phone')) {
-    return 'Телефон';
-  }
-  if (id.includes('email') || signature.includes('email') || signature.includes('mail')) {
-    return 'Почта';
-  }
-  return column.header;
-}
 
-function compareSortValues(left: unknown, right: unknown) {
-  if (left === right) {
-    return 0;
-  }
-  if (left === null || left === undefined) {
-    return -1;
-  }
-  if (right === null || right === undefined) {
-    return 1;
-  }
-  if (left instanceof Date && right instanceof Date) {
-    return left.getTime() - right.getTime();
-  }
-  if (typeof left === 'number' && typeof right === 'number') {
-    return left - right;
-  }
-  if (typeof left === 'boolean' && typeof right === 'boolean') {
-    return Number(left) - Number(right);
-  }
-  return String(left).localeCompare(String(right), 'ru', { sensitivity: 'base', numeric: true });
-}
 
-function getColumnContentWeight<T>(column: TableTemplateColumn<T>, rows: T[]) {
-  const headerLength = column.header.trim().length;
-  const valuesLength = rows.reduce((maxLength, row) => {
-    const value = getSearchTextByColumn(column, row);
-    return Math.max(maxLength, value.trim().length);
-  }, 0);
-  const totalLength = Math.max(headerLength, valuesLength);
-  return Math.max(8, Math.min(40, totalLength));
-}
 
-function resolveDefaultColumnWidths<T>(
-  columns: TableTemplateColumn<T>[],
-  rows: T[],
-  minTableContentWidth: number
-) {
-  const columnMinWidths = columns.map((column) => getColumnMinWidth(column));
-  const explicitWidths = columns.map((column, index) => (column.width ? parseColumnWidth(column.width, columnMinWidths[index]) : null));
-  const explicitTotal = explicitWidths.reduce<number>((total, width) => total + (width ?? 0), 0);
 
-  const autoColumnIndexes = explicitWidths
-    .map((width, index) => ({ width, index }))
-    .filter((item) => item.width === null)
-    .map((item) => item.index);
-
-  if (autoColumnIndexes.length === 0) {
-    return explicitWidths.map((width, index) => width ?? Math.max(DEFAULT_COLUMN_WIDTH, columnMinWidths[index]));
-  }
-
-  const autoWeights = autoColumnIndexes.map((index) => getColumnContentWeight(columns[index], rows));
-  const totalWeight = autoWeights.reduce<number>((sum, weight) => sum + weight, 0);
-  const minAutoTotal = autoColumnIndexes.reduce<number>((sum, index) => sum + columnMinWidths[index], 0);
-  const availableForAuto = Math.max(minAutoTotal, minTableContentWidth - explicitTotal);
-
-  return columns.map((column, index) => {
-    const explicitWidth = explicitWidths[index];
-    if (explicitWidth !== null) {
-      return explicitWidth;
-    }
-    const autoIndex = autoColumnIndexes.indexOf(index);
-    const weight = autoWeights[autoIndex];
-    const proportionalWidth = (availableForAuto * weight) / totalWeight;
-    return Math.max(getColumnMinWidth(column), proportionalWidth);
-  });
-}
-
-function moveColumnOrder(columnIds: string[], fromId: string, toId: string) {
-  if (fromId === toId) {
-    return columnIds;
-  }
-  const next = [...columnIds];
-  const fromIndex = next.indexOf(fromId);
-  const toIndex = next.indexOf(toId);
-  if (fromIndex === -1 || toIndex === -1) {
-    return columnIds;
-  }
-  next.splice(fromIndex, 1);
-  next.splice(toIndex, 0, fromId);
-  return next;
-}
-
-function getPaginationItems(currentPage: number, totalPages: number): PaginationItem[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, index) => index + 1);
-  }
-
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis-right', totalPages];
-  }
-
-  if (currentPage >= totalPages - 3) {
-    return [1, 'ellipsis-left', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-  }
-
-  return [1, 'ellipsis-left', currentPage - 1, currentPage, currentPage + 1, 'ellipsis-right', totalPages];
-}
 
 export function TableTemplate<T>({
   columns,

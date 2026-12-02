@@ -7,7 +7,7 @@ import pytest
 from app.core.config import settings
 from app.domain.exceptions import Forbidden
 from app.domain.permissions import PermissionCodes
-from app.services import users as users_module
+from app.services import user_status as users_module
 from app.services.contractors import ContractorService
 from app.services.users import ManualContractorService, ManualContractorUpdateInput, UserRegistrationService, UserStatusService
 

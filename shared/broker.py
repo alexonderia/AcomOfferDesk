@@ -1,6 +1,7 @@
 EXCHANGE = "app.events"
 
 QUEUE_EMAIL = "notify.email"
+QUEUE_EMAIL_RESULTS_PENDING = "notify.email.results.pending"
 QUEUE_EMAIL_DELIVERY = "notify.email.delivery"
 QUEUE_NOTIFY_PROCESS = "notify.process"
 

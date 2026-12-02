@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
@@ -9,6 +9,7 @@ from app.core.uow import UnitOfWork
 from app.repositories.notifications import NotificationRepository
 from app.services.contractor_units import ContractorUnitService
 from app.services.notifications import NotificationService
+from app.services.notification_factory import build_notification_service
 from shared.normalization import as_optional_int as _as_optional_int
 from shared.normalization import normalize_optional_str as _normalize_optional_str
 from shared.notification_copy import (
@@ -29,7 +30,8 @@ from shared.notification_copy import (
     request_status_changed_body,
     request_status_changed_title,
 )
-from shared.process_notifications import ProcessNotificationEvent
+from shared.process_notifications import PROCESS_EVENT_TYPES, ProcessNotificationEvent
+from shared.reliable_consumer import PermanentMessageError
 
 logger = logging.getLogger(__name__)
 
@@ -121,15 +123,19 @@ class ProcessNotificationEventHandler:
         try:
             event = ProcessNotificationEvent.parse(payload)
         except ValueError as exc:
-            logger.warning("Skip invalid process notification event payload: %s", exc)
-            return
+            raise PermanentMessageError("invalid process event") from exc
+        if event.event_type not in PROCESS_EVENT_TYPES:
+            raise PermanentMessageError("unsupported process event type")
 
         async with UnitOfWork() as uow:
+            event_key = f"{event.event_type}:{event.dedupe_key or event.event_id}"
+            if not await uow.background_work.claim_event(consumer="notification.process", event_key=event_key):
+                return
             notifications_repo = uow.notifications
             if notifications_repo is None:
                 logger.warning("Notifications repository is unavailable in UnitOfWork")
                 return
-            service = NotificationService(notifications_repo)
+            service = build_notification_service(uow)
             await self._dispatch(uow=uow, service=service, repo=notifications_repo, event=event)
 
     async def _dispatch(

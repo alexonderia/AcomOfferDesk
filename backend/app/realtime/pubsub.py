@@ -80,10 +80,10 @@ class RabbitMQRealtimePubSub:
         except asyncio.CancelledError:
             raise
 
-    async def publish(self, payload: dict) -> None:
+    async def publish(self, payload: dict) -> bool:
         if self._exchange is None:
             logger.warning("Skipping remote realtime publish because RabbitMQ pubsub is unavailable")
-            return
+            return False
 
         message = aio_pika.Message(
             body=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -91,6 +91,7 @@ class RabbitMQRealtimePubSub:
             delivery_mode=aio_pika.DeliveryMode.NOT_PERSISTENT,
         )
         await self._exchange.publish(message, routing_key="")
+        return True
 
     async def close(self) -> None:
         self._stopping = True

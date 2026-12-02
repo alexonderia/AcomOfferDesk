@@ -70,16 +70,13 @@ from app.schemas.users import (
 )
 from app.api.v1.units import _unit_node_schema
 from app.schemas.units import UnitTreeData, UnitTreeResponse
-from app.services.users import (
-    ManualContractorCreateInput,
-    ManualContractorService,
-    ManualContractorUpdateInput,
-    UserManagerService,
-    UserQueryService,
-    UserRoleService,
-    UserSelfService,
-    UserStatusService,
-)
+from app.domain.user_models import ManualContractorCreateInput, ManualContractorUpdateInput
+from app.services.manual_contractors import ManualContractorService
+from app.services.user_managers import UserManagerService
+from app.services.user_queries import UserQueryService
+from app.services.user_roles import UserRoleService
+from app.services.user_self import UserSelfService
+from app.services.user_factory import build_user_status_service
 from app.services.account_recovery import AccountRecoveryService
 from app.schemas.users import UserPasswordResetRequest, UserProfileViewData, UserProfileViewResponse
 from app.services.user_profile_view import get_user_profile_view
@@ -966,21 +963,7 @@ async def update_user_status(
         target_user = await uow.users.get_by_id(user_id)
         if target_user is not None and target_user.id_role == settings.contractor_role_id:
             raise Forbidden("Статус контрагента изменяется только через /contractors/{contractor_id}/status")
-        service = UserStatusService(
-            uow.users,
-            uow.profiles,
-            uow.user_auth_accounts,
-            units=uow.units,
-            requests=uow.requests,
-            offers=uow.offers,
-            user_contact_channels=uow.user_contact_channels,
-            notification_preferences=UserNotificationPreferencesService(
-                uow.user_contact_channels,
-                uow.user_notification_preferences,
-                profiles=uow.profiles,
-            ),
-            after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
-        )
+        service = build_user_status_service(uow)
         result = await service.update_statuses(
             current_user=current_user,
             user_id=user_id,
@@ -1066,4 +1049,3 @@ async def update_user_manager(
     return UserManagerUpdateResponse(
         data=UserManagerUpdateData(user_id=result.user_id, manager_user_id=result.manager_user_id),
     )
-

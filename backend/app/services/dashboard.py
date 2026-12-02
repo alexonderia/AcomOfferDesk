@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,7 +15,7 @@ from app.repositories.users import UserRepository
 from app.services.department_scope import DepartmentScopeService
 from app.services.staff_access_scope import StaffAccessScopeService
 from app.services.unit_hierarchy import UnitHierarchyService
-from app.services.requests import format_request_owner_warning, format_request_status
+from app.domain.request_models import format_request_owner_warning, format_request_status
 
 
 @dataclass(frozen=True)

@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.csrf import csrf_protection
+from app.core.notification_delivery import set_notification_sender
 from app.core.request_id import RequestIdMiddleware
 from app.api.v1 import router as v1_router
 from app.api.v1.auth import iam_bff_router
@@ -29,6 +30,7 @@ from app.realtime.runtime import (
     set_unified_realtime_runtime,
 )
 from app.services.files import FileService
+from app.services.background_work import BackgroundWorkRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +190,11 @@ async def lifespan(_: FastAPI):
     unified_realtime_runtime = UnifiedRealtimeRuntime(manager=realtime_runtime.manager)
     set_chat_runtime(realtime_runtime)
     set_unified_realtime_runtime(unified_realtime_runtime)
+    set_notification_sender(unified_realtime_runtime.send_to_user)
     await realtime_runtime.start()
+    await unified_realtime_runtime.start()
+    background_work_runtime = BackgroundWorkRuntime()
+    await background_work_runtime.start()
     email_delivery_runtime = EmailDeliveryConsumerRuntime()
     process_notification_runtime = ProcessNotificationConsumerRuntime()
     delayed_notification_runtime = DelayedNotificationConsumerRuntime()
@@ -221,6 +227,9 @@ async def lifespan(_: FastAPI):
         await email_delivery_runtime.stop()
         await process_notification_runtime.stop()
         await delayed_notification_runtime.stop()
+        await background_work_runtime.stop()
+        await unified_realtime_runtime.stop()
+        set_notification_sender(None)
         await realtime_runtime.stop()
         if is_leader:
             leader_lock.release()

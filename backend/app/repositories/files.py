@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.orm_models import File, MessageFile, NormativeFile, OfferFile, RequestFile, RequestHiddenFile, StorageObject
+from app.models.background_work import StorageDeletionTask
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +109,41 @@ class FileRepository:
         stmt = select(func.count(File.id)).where(File.id_storage_object == storage_object_id)
         result = await self._session.execute(stmt)
         return int(result.scalar_one())
+
+    async def schedule_storage_deletion(self, *, storage_object_id: int) -> None:
+        blob = await self.get_storage_object(storage_object_id=storage_object_id)
+        await self._session.execute(pg_insert(StorageDeletionTask).values(
+            storage_object_id=storage_object_id, storage_bucket=blob.storage_bucket,
+            storage_key=blob.storage_key, content_sha256=blob.content_sha256,
+        ).on_conflict_do_nothing())
+
+    async def next_storage_deletion(self) -> StorageDeletionTask | None:
+        result = await self._session.execute(select(StorageDeletionTask).where(
+            StorageDeletionTask.available_at <= func.now(), StorageDeletionTask.failed_at.is_(None),
+        ).order_by(StorageDeletionTask.available_at, StorageDeletionTask.id)
+          .limit(1))
+        return result.scalar_one_or_none()
+
+    async def lock_storage_deletion(self, *, task_id: int) -> StorageDeletionTask | None:
+        result = await self._session.execute(select(StorageDeletionTask).where(
+            StorageDeletionTask.id == task_id,
+            StorageDeletionTask.available_at <= func.now(), StorageDeletionTask.failed_at.is_(None),
+        ).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        return result.scalar_one_or_none()
+
+    async def get_storage_object(self, *, storage_object_id: int) -> StorageObject | None:
+        return await self._session.get(StorageObject, storage_object_id)
+
+    async def cancel_storage_deletion(self, *, task_id: int) -> None:
+        await self._session.execute(delete(StorageDeletionTask).where(
+            StorageDeletionTask.id == task_id,
+        ))
+
+    async def is_storage_deletion_scheduled(self, *, blob: StorageObject) -> bool:
+        return bool(await self._session.scalar(select(func.count()).select_from(StorageDeletionTask).where(
+            StorageDeletionTask.storage_bucket == blob.storage_bucket,
+            StorageDeletionTask.storage_key == blob.storage_key,
+        )))
 
     async def create(self, *, storage_object_id: int, original_name: str) -> File:
         db_file = File(id_storage_object=storage_object_id, original_name=original_name)

@@ -14,7 +14,8 @@ from app.domain.permissions import PermissionCodes
 from app.infrastructure.email.email_templates.contractor_invitation_email import (
     build_contractor_invitation_email_payload,
 )
-from app.infrastructure.email.smtp_email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 from app.infrastructure.iam_client import IamClient
 from app.services.registration_invitations import RegistrationInvitationService
 from app.services.email_delivery_events import (
@@ -49,21 +50,14 @@ class ContractorInvitationService:
     def __init__(
         self,
         *,
-        email_service: SMTPEmailService | None = None,
+        email_service: QueuedEmailSender | None = None,
         attachment_service: NormativeEmailAttachmentService,
         invitation_service: RegistrationInvitationService | None = None,
         uow: UnitOfWork | None = None,
         iam_client: IamClient | None = None,
         after_commit_hook_registrar=None,
     ) -> None:
-        self._email_service = email_service or SMTPEmailService(
-            smtp_host=settings.smtp_host,
-            smtp_port=settings.smtp_port,
-            username=settings.email_address,
-            password=settings.email_app_password,
-            from_address=settings.email_address,
-            from_name=settings.email_from_name,
-        )
+        self._email_service = email_service or build_queued_email_sender()
         self._attachment_service = attachment_service
         self._invitation_service = invitation_service
         self._uow = uow

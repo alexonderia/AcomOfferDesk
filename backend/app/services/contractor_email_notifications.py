@@ -8,7 +8,8 @@ from app.infrastructure.email.email_templates.contractor_status_email import (
     build_contractor_access_opened_email_payload,
     build_contractor_review_email_payload,
 )
-from app.infrastructure.email.smtp_email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 
 
 def _build_authorization_link() -> str | None:
@@ -20,15 +21,8 @@ def _build_authorization_link() -> str | None:
     return f"{base_url}/login?next={next_path}"
 
 
-def _build_email_service() -> SMTPEmailService:
-    return SMTPEmailService(
-        smtp_host=settings.smtp_host,
-        smtp_port=settings.smtp_port,
-        username=settings.email_address,
-        password=settings.email_app_password,
-        from_address=settings.email_address,
-        from_name=settings.email_from_name,
-    )
+def _build_email_service() -> QueuedEmailSender:
+    return build_queued_email_sender()
 
 
 async def notify_registration_completed_email(

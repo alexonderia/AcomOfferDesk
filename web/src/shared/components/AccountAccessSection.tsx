@@ -1,7 +1,6 @@
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { Box, ClickAwayListener, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useState, type ReactNode } from 'react';
-import { sectionTitleSx } from '@shared/theme/sectionTitleSx';
 
 export const AccountAccessSection = ({ children, emailEnabled = false }: {
   children?: ReactNode;
@@ -13,11 +12,11 @@ export const AccountAccessSection = ({ children, emailEnabled = false }: {
       component="section"
       role="group"
       aria-label="Данные для входа"
-      spacing={2}
-      sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: { xs: 1.5, sm: 2 }, backgroundColor: 'background.paper', minWidth: 0 }}
+      spacing={1.5}
+      sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5, backgroundColor: 'background.paper', minWidth: 0 }}
     >
       <Stack direction="row" spacing={0.5} alignItems="center">
-        <Typography sx={sectionTitleSx}>Данные для входа</Typography>
+        <Typography variant="body2" fontWeight={600}>Данные для входа</Typography>
         <ClickAwayListener onClickAway={() => setInfoOpen(false)}>
           <Box component="span" sx={{ display: 'inline-flex' }}>
           <Tooltip

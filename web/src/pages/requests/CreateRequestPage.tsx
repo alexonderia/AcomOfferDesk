@@ -7,8 +7,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogContent,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -49,7 +47,7 @@ import {
   mergeUniqueFiles,
 } from '@shared/lib/files';
 import { useSystemToasts } from '@shared/ui/toasts';
-import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
+import { AppDialog } from '@shared/components/AppDialog';
 
 const normalizeAmountValue = (value: string) => value.trim().replace(',', '.');
 const isValidAmountValue = (value: string) => {
@@ -480,22 +478,15 @@ export const CreateRequestPage = () => {
 
   return (
     <>
-    <Dialog
-      open
-      onClose={() => { if (!isSubmittingRequest && !isLoadingReview) navigate('/requests'); }}
-      fullWidth
-      maxWidth="sm"
-      PaperProps={{
-        sx: dialogPaperSx,
-      }}
-    >
-      <DialogContent sx={dialogContentSx}>
-        <Box component="form" onSubmit={handleSubmit(handleSubmitForm)}>
+    <AppDialog open title="Новая заявка" isPending={isSubmittingRequest || isLoadingReview}
+      onClose={() => navigate('/requests')} actions={<>
+        <Button onClick={() => navigate('/requests')} disabled={isSubmittingRequest || isLoadingReview}>Отмена</Button>
+        <Button variant="contained" type="submit" form="create-request-form" disabled={isSubmittingRequest || isLoadingReview || isSubmitBlocked}>
+          {isLoadingReview ? 'Подготовка проверки...' : 'Проверить и создать заявку'}
+        </Button>
+      </>}>
+        <Box component="form" id="create-request-form" onSubmit={handleSubmit(handleSubmitForm)}>
           <Stack spacing={2}>
-            <Typography variant="h5" fontWeight={600} lineHeight={1}>
-              Новая заявка
-            </Typography>
-
             <Stack spacing={1}>
               <Typography variant="subtitle1" fontWeight={600}>
                 <RequiredFieldLabel label="Номер заявки" isValid={isRequestNumberAvailable && !errors.requestNumber} />
@@ -849,20 +840,11 @@ export const CreateRequestPage = () => {
               />
             </ToggleSection>
 
-            <Button
-              variant="contained"
-              fullWidth
-              type="submit"
-              disabled={isSubmittingRequest || isLoadingReview || isSubmitBlocked}
-              sx={{ borderRadius: 1, textTransform: 'none', py: 1.25, fontSize: 18, fontWeight: 700, boxShadow: 'none' }}
-            >
-              {isLoadingReview ? 'Подготовка проверки...' : 'Проверить и создать заявку'}
-            </Button>
+
 
           </Stack>
         </Box>
-      </DialogContent>
-    </Dialog>
+    </AppDialog>
     {review ? <RequestEmailReviewDialog
       key={review.persistence?.id} editorKey={review.persistence?.editorKey} restored={review.restored}
       persistenceWarning={persistenceWarning} restoreError={restoreError} onRetryRestore={retryRestore}

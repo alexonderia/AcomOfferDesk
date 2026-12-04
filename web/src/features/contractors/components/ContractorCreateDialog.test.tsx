@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ContractorCreateDialog } from './ContractorCreateDialog';
 import { getManualContractorDuplicates } from '@shared/api/users/getManualContractorDuplicates';
@@ -15,6 +15,22 @@ vi.mock('@shared/ui/toasts', () => ({
     })
 }));
 describe('ContractorCreateDialog', () => {
+    it('keeps optional values when collapsed and reveals validation errors inside them', async () => {
+        render(<ContractorCreateDialog open onClose={vi.fn()} onCreated={vi.fn()}/>);
+        const section = screen.getByRole('button', { name: /Дополнительные сведения/ });
+        expect(section).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(section);
+        const address = screen.getByRole('textbox', { name: 'Адрес' });
+        fireEvent.change(address, { target: { value: 'Адрес для проверки' } });
+        fireEvent.click(section);
+        fireEvent.click(section);
+        expect(address).toHaveValue('Адрес для проверки');
+        fireEvent.change(address, { target: { value: 'x'.repeat(257) } });
+        await waitFor(() => expect(screen.getByText('Не более 256 символов')).toBeVisible());
+        fireEvent.click(section);
+        expect(section).toHaveAttribute('aria-expanded', 'true');
+        expect(address).toBeVisible();
+    });
     it('updates filled labels after duplicate selection and clears optional placeholders', async () => {
         vi.mocked(getManualContractorDuplicates).mockResolvedValue([{
                 userId: 'beton', companyName: 'ООО Бетон', inn: '7707083893',

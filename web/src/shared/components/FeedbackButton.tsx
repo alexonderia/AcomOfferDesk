@@ -3,8 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Box,
   Button,
-  Dialog,
-  DialogContent,
   Stack,
   Tooltip,
   Typography
@@ -19,7 +17,7 @@ import { createFeedback } from '@shared/api/feedback/createFeedback';
 import { ActionButton } from '@shared/components/ActionButton';
 import { blurActiveElement } from '@shared/lib/dom/blurActiveElement';
 import { useSystemToasts } from '@shared/ui/toasts';
-import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
+import { AppDialog } from '@shared/components/AppDialog';
 
 const schema = z.object({
   text: z.string().trim().min(1, 'Введите текст обратной связи').max(3000, 'Максимум 3000 символов')
@@ -146,14 +144,12 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
           Обратная связь
         </Button>
       )}
-      <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm" PaperProps={{ sx: dialogPaperSx }}>
-        <DialogContent sx={dialogContentSx}>
-          <Box component="form" onSubmit={handleSubmit(onSubmit)}>
+      <AppDialog open={open} onClose={handleClose} title="Обратная связь по сервису" isPending={isSubmitting} actions={<>
+        <Button onClick={handleClose} disabled={isSubmitting}>Отмена</Button>
+        <Button type="submit" form="feedback-form" variant="contained" disabled={isSubmitting}>{isSubmitting ? 'Отправляем...' : 'Отправить'}</Button>
+      </>}>
+          <Box component="form" id="feedback-form" onSubmit={handleSubmit(onSubmit)}>
             <Stack spacing={2}>
-              <Typography variant="h5" fontWeight={600} lineHeight={1}>
-                Обратная связь по сервису
-              </Typography>
-
               <ValidatedTextField
                 label={<RequiredFieldLabel label="Ваш отзыв" isValid={schema.shape.text.safeParse(watch('text')).success} />}
                 fieldName="text"
@@ -172,29 +168,10 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
                 }}
               />
 
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                <Button
-                  variant="outlined"
-                  onClick={handleClose}
-                  disabled={isSubmitting}
-                  sx={{ borderRadius: 1, textTransform: 'none', py: 1.1 }}
-                >
-                  Отмена
-                </Button>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  fullWidth
-                  disabled={isSubmitting}
-                  sx={{ borderRadius: 1, textTransform: 'none', py: 1.1, fontSize: 16, fontWeight: 700, boxShadow: 'none' }}
-                >
-                  Отправить
-                </Button>
-              </Stack>
+
             </Stack>
           </Box>
-        </DialogContent>
-      </Dialog>
+      </AppDialog>
     </>
   );
 };

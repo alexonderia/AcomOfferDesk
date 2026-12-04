@@ -68,6 +68,7 @@ export const UnavailabilityPeriodEditor = ({
         inputProps={{ 'aria-required': true }}
         select
         {...statusField}
+        value={statusValue}
         error={Boolean(statusError)}
         helperText={statusError}
         InputProps={{

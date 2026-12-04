@@ -34,6 +34,7 @@ describe('password change inside the profile', () => {
     render(<ThemeProvider theme={appTheme}><ProfileButton /></ThemeProvider>);
     expect(screen.queryByLabelText(/^Текущий пароль\s*\*?$/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Профиль' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Пароль.*Изменение пароля/ }));
     const form = await screen.findByRole('form', { name: 'Изменение пароля' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(within(screen.getByRole('dialog')).getByRole('form', { name: 'Изменение пароля' })).toBe(form);
@@ -44,6 +45,7 @@ describe('password change inside the profile', () => {
     fireEvent.change(within(form).getByLabelText(/^Текущий пароль\s*\*?$/), { target: { value: 'private draft' } });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     fireEvent.click(await screen.findByRole('button', { name: 'Профиль' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Пароль.*Изменение пароля/ }));
     expect(await screen.findByLabelText(/^Текущий пароль\s*\*?$/)).toHaveValue('');
     expect(screen.getByLabelText(/^Текущий пароль\s*\*?$/)).toHaveAttribute('type', 'password');
   });

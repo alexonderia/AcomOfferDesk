@@ -6,8 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogContent,
   MenuItem,
   Select,
   Stack,
@@ -23,7 +21,7 @@ import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewT
 import { RequiredFieldLabel } from '@shared/components/forms/RequiredFieldLabel';
 import { useLiveFieldVisibility, textFieldAutocompleteProps } from '@shared/lib/forms';
 import { formatRuPhone, isValidRuPhone } from '@shared/lib/phone';
-import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
+import { AppDialog } from '@shared/components/AppDialog';
 import { useToastMessageEffect } from '@shared/ui/toasts';
 import { ManualContractorDuplicatePanel } from '@features/contractors/components/ManualContractorDuplicatePanel';
 import type { ManualContractorDuplicate } from '@shared/api/users/getManualContractorDuplicates';
@@ -310,21 +308,12 @@ export const CreateManualOfferDialog = ({ open, requestId, onClose, onCreated }:
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={handleClose}
-      maxWidth={contractorMode === 'new' ? 'md' : 'sm'}
-      fullWidth
-      PaperProps={{
-        sx: dialogPaperSx
-      }}
-    >
-      <DialogContent sx={dialogContentSx}>
+    <AppDialog open={open} title="Ручное внесение КП" onClose={handleClose} isPending={isSubmitting}
+      maxWidth={contractorMode === 'new' ? 'md' : 'sm'} actions={<>
+        <Button onClick={handleClose} disabled={isSubmitting}>Отмена</Button>
+        <Button variant="contained" onClick={() => void handleSubmit()} disabled={!canSubmit}>{isSubmitting ? 'Создание...' : 'Создать КП'}</Button>
+      </>}>
         <Stack spacing={1.5}>
-          <Typography variant="h5" fontWeight={600} lineHeight={1}>
-            Ручное внесение КП
-          </Typography>
-
           <Stack spacing={0.75}>
             <Typography variant="subtitle1" fontWeight={600}>
               Контрагент
@@ -550,16 +539,8 @@ export const CreateManualOfferDialog = ({ open, requestId, onClose, onCreated }:
               </Box>
             ) : null}
           </Stack>
-          <Stack direction="row" spacing={1} justifyContent="flex-end">
-            <Button variant="outlined" onClick={handleClose} disabled={isSubmitting}>
-              Отмена
-            </Button>
-            <Button variant="contained" onClick={() => void handleSubmit()} disabled={!canSubmit}>
-              {isSubmitting ? 'Создание...' : 'Создать КП'}
-            </Button>
-          </Stack>
+
         </Stack>
-      </DialogContent>
-    </Dialog>
+    </AppDialog>
   );
 };

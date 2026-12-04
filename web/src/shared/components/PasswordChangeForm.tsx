@@ -5,7 +5,7 @@ import { changePassword } from '@shared/api/auth/changePassword';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { PasswordTextField } from './forms/PasswordTextField';
 
-export const PasswordChangeForm = () => {
+export const PasswordChangeForm = ({ showHeading = true }: { showHeading?: boolean }) => {
   const { logout } = useAuth();
   const { showSuccessToast } = useSystemToasts();
   const [current, setCurrent] = useState('');
@@ -41,9 +41,9 @@ export const PasswordChangeForm = () => {
     }
   };
   return (
-    <Stack component="form" aria-label="Изменение пароля" spacing={2} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <Typography component="h3" variant="h5" fontWeight={600}>Изменение пароля</Typography>
-      <Typography color="text.secondary">Подтвердите текущий пароль. После сохранения потребуется повторный вход.</Typography>
+    <Stack component="form" aria-label="Изменение пароля" spacing={1.5} sx={{ pt: showHeading ? 0 : 1 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      {showHeading ? <Typography component="h3" variant="subtitle1" fontWeight={600}>Изменение пароля</Typography> : null}
+      <Typography variant="body2" color="text.secondary">Подтвердите текущий пароль. После сохранения потребуется повторный вход.</Typography>
       {error ? <Alert severity="error">{error}</Alert> : null}
       <PasswordTextField label="Текущий пароль" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} inputProps={{ maxLength: 128 }} disabled={busy} required />
       <PasswordTextField label="Новый пароль" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} inputProps={{ minLength: 12, maxLength: 128 }} helperText="От 12 до 128 символов" disabled={busy} required />

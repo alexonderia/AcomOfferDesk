@@ -163,8 +163,9 @@ test('QA47-08 allowed employee creation and validation/role boundaries', async (
     await dialog.locator('input[name="login"]').fill(qa.data.batch + '_invalid_ui');
     await dialog.locator('input[name="password"]').fill(qa.user('SPARE').password);
     await dialog.locator('input[name="password_confirmation"]').fill(qa.user('SPARE').password);
+    await dialog.getByRole('button', { name: /Дополнительные сведения/ }).click();
     await dialog.locator('input[name="phone"]').fill('+7123');
-    await dialog.getByRole('button', { name: 'Создать сотрудника' }).click();
+    await dialog.getByRole('button', { name: 'Добавить сотрудника' }).click();
     await expect(dialog.locator('input[name="phone"]')).toHaveAttribute('aria-invalid', 'true');
     await dialog.press('Escape');
     for (const role of ['SUPERADMIN', 'ADMIN', 'LEAD_ECONOMIST']) {

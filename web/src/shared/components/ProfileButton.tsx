@@ -3,7 +3,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Box, Button, CircularProgress, Dialog, DialogContent, Divider, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useAuth } from '@app/providers/AuthProvider';
 import { UnavailabilityManagementSection, UnavailabilityPeriodEditor } from '@entities/unavailability';
@@ -13,7 +13,8 @@ import { requestEmailVerification } from '@shared/api/auth/emailVerification';
 import { getCurrentUserProfile, getMyNotificationPreferences, setMyUnavailabilityPeriod, type CurrentUserProfile, type NotificationPreferenceType, type NotificationPreferences, updateMyNotificationPreferences, updateMyProfile } from '@shared/api/users/getCurrentUserProfile';
 import { PasswordChangeForm } from '@shared/components/PasswordChangeForm';
 import { useLiveValidatedForm } from '@shared/lib/forms';
-import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
+import { AppDialog } from '@shared/components/AppDialog';
+import { DisclosureSection } from '@shared/components/DisclosureSection';
 import { useSystemToasts, useToastMessageEffect } from '@shared/ui/toasts';
 import { z } from 'zod';
 const fallbackText = 'Не указано';
@@ -29,38 +30,6 @@ const smallEditButtonSx = {
     textTransform: 'none',
     minWidth: 0,
     px: 1.25
-};
-const submitButtonSx = {
-    borderRadius: 1,
-    textTransform: 'none',
-    py: 1.25,
-    fontSize: 16,
-    fontWeight: 700,
-    boxShadow: 'none'
-};
-const notificationMatrixSx = {
-    display: 'grid',
-    gridTemplateColumns: {
-        xs: 'minmax(108px, 1fr) minmax(72px, 1fr)',
-        sm: 'minmax(128px, 1.1fr) minmax(96px, 1fr)'
-    },
-    border: '1px solid',
-    borderColor: 'divider',
-    borderRadius: 1,
-    overflow: 'hidden'
-};
-const notificationMatrixCellSx = {
-    px: { xs: 1, sm: 1.25 },
-    py: 1,
-    minHeight: 52,
-    display: 'flex',
-    alignItems: 'center'
-};
-const notificationMatrixHeaderCellSx = {
-    ...notificationMatrixCellSx,
-    justifyContent: 'center',
-    backgroundColor: 'action.hover',
-    fontWeight: 700
 };
 const infoTooltipComponentsProps = {
     tooltip: {
@@ -130,10 +99,10 @@ const NOTIFICATION_TYPE_META: Array<{
 const DataRow = ({ label, value }: {
     label: string;
     value: string | null;
-}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }}>
-    <Typography sx={{ width: { sm: 170 }, color: 'text.primary' }}>{label}</Typography>
-    <Typography color={value ? 'text.primary' : 'text.secondary'}>{value ?? fallbackText}</Typography>
-  </Stack>);
+}) => (<Box sx={{ display: 'grid', gridTemplateColumns: '100px minmax(0, 1fr)', gap: 1.5, alignItems: 'baseline' }}>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
+    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={value ? 'text.primary' : 'text.secondary'}>{value ?? fallbackText}</Typography>
+  </Box>);
 const InfoTooltip = ({ title, iconSize = 18 }: {
     title: ReactNode;
     iconSize?: number;
@@ -144,38 +113,37 @@ const InfoTooltip = ({ title, iconSize = 18 }: {
         verticalAlign: 'middle',
         lineHeight: 0
     }}>
-      <IconButton size="small" sx={{ color: 'text.secondary', p: 0.25 }} tabIndex={0}>
+      <IconButton size="small" aria-label={typeof title === 'string' ? `Подробнее: ${title}` : 'Дополнительная информация'} sx={{ color: 'text.secondary', p: 0.25 }} tabIndex={0}>
         <InfoOutlinedIcon sx={{ fontSize: iconSize }}/>
       </IconButton>
     </Box>
   </Tooltip>);
-const NotificationChannelRow = ({ label, value, onEdit, editVariant = 'outlined' }: {
+const NotificationChannelRow = ({ label, value, onEdit }: {
     label: string;
     value: string;
     onEdit: () => void;
-    editVariant?: 'outlined' | 'contained';
-}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }} sx={{ minWidth: 0, flex: 1 }}>
-      <Typography sx={{ width: { sm: 80 }, flexShrink: 0, fontWeight: 600 }}>{label}</Typography>
-      <Typography color={value === fallbackText ? 'text.secondary' : 'text.primary'} sx={{ minWidth: 0, wordBreak: 'break-word' }}>
+}) => (<Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+    <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
+      <Typography variant="caption" color="text.secondary">{label}</Typography>
+      <Typography variant="body2" color={value === fallbackText ? 'text.secondary' : 'text.primary'} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
     </Stack>
-    <Button variant={editVariant} size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit} aria-label={`Изменить ${label}`}/>
+    <Button size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit} aria-label={`Изменить ${label}`}>Изменить</Button>
   </Stack>);
 const SectionHeader = ({ title, onEdit, showEdit = false, infoContent }: {
     title: string;
     onEdit?: () => void;
     showEdit?: boolean;
     infoContent?: ReactNode;
-}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
+}) => (<Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
     <Stack direction="row" spacing={0.75} alignItems="center">
-      <Typography variant="h5" fontWeight={600} lineHeight={1}>
+      <Typography variant="subtitle1" fontWeight={600} lineHeight={1.3}>
         {title}
       </Typography>
       {infoContent ? <InfoTooltip title={infoContent}/> : null}
     </Stack>
-    {showEdit && onEdit ? (<Button variant="outlined" size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit}/>) : null}
+    {showEdit && onEdit ? (<Button size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit} aria-label={`Изменить: ${title}`}>Изменить</Button>) : null}
   </Stack>);
 const normalizeOptional = (value: string) => {
     const trimmed = value.trim();
@@ -185,11 +153,6 @@ const normalizeOptional = (value: string) => {
     return trimmed;
 };
 const sanitizeDefaultValue = (value: string | null) => (value && isPlaceholderValue(value) ? '' : value ?? '');
-const renderNotificationInfo = (<Box sx={{ maxWidth: 340, py: 0.5 }}>
-    <Typography variant="body2" sx={{ mb: 1 }}>
-      Для каждого типа уведомлений можно отдельно включить или отключить доставку по email.
-    </Typography>
-  </Box>);
 export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButtonProps) => {
     const theme = useTheme();
     const { session } = useAuth();
@@ -421,8 +384,7 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
           Профиль
         </Button>)}
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: dialogPaperSx }}>
-        <DialogContent sx={dialogContentSx}>
+      <AppDialog open={open} title="Профиль" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Закрыть</Button>}>
           {isLoading ? (<Stack alignItems="center" justifyContent="center" sx={{ minHeight: 240 }}>
               <CircularProgress size={28}/>
             </Stack>) : !profile ? (<Stack spacing={2} alignItems="flex-start" sx={{ minHeight: 240, justifyContent: 'center' }}>
@@ -441,10 +403,9 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
                 <DataRow label="E-mail" value={profile?.mail ?? null}/>
               </Stack>
 
-              {open && profile.actions.manage_credentials ? (<>
-                  <Divider />
-                  <PasswordChangeForm />
-                </>) : null}
+              {open && profile.actions.manage_credentials ? (<DisclosureSection title="Пароль" summary="Изменение пароля">
+                  <PasswordChangeForm showHeading={false} />
+                </DisclosureSection>) : null}
 
               {null}
 
@@ -452,92 +413,59 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
                   <Stack spacing={1.5}>
                     <UnavailabilityManagementSection currentPeriod={profile?.unavailablePeriod ?? null} periods={profile?.unavailablePeriods ?? []} canEdit isDialogOpen={openUnavailability} onOpenDialog={() => setOpenUnavailability(true)} onCloseDialog={() => setOpenUnavailability(false)} onSubmit={handleUnavailabilitySubmit((values) => void onSubmitUnavailability(values))} isSubmitting={isSubmittingUnavailability} dialogTitle="Установить нерабочий период" triggerLabel="Установить нерабочий период" submitLabel="Сохранить период" editor={<UnavailabilityPeriodEditor statusField={registerUnavailability('status')} statusValue={watchUnavailability('status')} startedAtField={registerUnavailability('started_at')} endedAtField={registerUnavailability('ended_at')} startedAtValue={watchUnavailability('started_at') ?? ''} endedAtValue={watchUnavailability('ended_at') ?? ''} onStartedAtChange={(value: string) => setUnavailabilityValue('started_at', value, { shouldValidate: true, shouldDirty: true })} onEndedAtChange={(value: string) => setUnavailabilityValue('ended_at', value, { shouldValidate: true, shouldDirty: true })} statusError={unavailabilityErrors.status?.message} startedAtError={unavailabilityErrors.started_at?.message} endedAtError={unavailabilityErrors.ended_at?.message}/>}/>
                   </Stack>
-                  <Divider />
                 </>) : null}
 
               {null}
 
               {null}
 
-              {showNotificationSettings && notificationPreferences ? (<Stack spacing={1.5}>
-                  <SectionHeader title="Уведомления" infoContent={renderNotificationInfo}/>
+              {showNotificationSettings && notificationPreferences ? (<DisclosureSection title="Уведомления" summary={notificationPreferences.email ?? 'Email не указан'}><Stack spacing={1.5} sx={{ pt: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Настройте каналы отдельно для каждого типа уведомлений.
+                    Выберите, какие уведомления получать по email.
                   </Typography>
                   <Stack spacing={1.25}>
                     <NotificationChannelRow label="Email" value={notificationPreferences.email ?? fallbackText} onEdit={() => setOpenNotificationContacts(true)}/>
                   </Stack>
-                  <Box sx={notificationMatrixSx}>
-                    <Box sx={{ ...notificationMatrixHeaderCellSx, borderRight: '1px solid', borderColor: 'divider' }}/>
-
-                    <Box sx={notificationMatrixHeaderCellSx}>
-                      <Typography fontWeight={700}>Email</Typography>
-                    </Box>
-
-                    {notificationRows.flatMap((item, index) => {
-                    const isLastRow = index === notificationRows.length - 1;
-                    return [
-                        <Box key={`${item.type}-label`} sx={{
-                                ...notificationMatrixCellSx,
-                                borderBottom: isLastRow ? 'none' : '1px solid',
-                                borderColor: 'divider'
-                            }}>
+                  <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+                    {notificationRows.map((item, index) => (
+                        <Stack key={item.type} direction="row" alignItems="center" justifyContent="space-between" spacing={1}
+                          sx={{ px: 1.5, py: 0.5, minHeight: 44, borderTop: index ? '1px solid' : undefined, borderColor: 'divider' }}>
                           <Stack direction="row" spacing={0.5} alignItems="center">
-                            <Typography fontWeight={600} sx={{ fontSize: { xs: 14, sm: 14 } }}>
+                            <Typography variant="body2" fontWeight={600}>
                               {item.label}
                             </Typography>
                             <InfoTooltip title={item.description} iconSize={16}/>
                           </Stack>
-                        </Box>,
-                        <Box key={`${item.type}-email`} sx={{
-                                ...notificationMatrixCellSx,
-                                justifyContent: 'center',
-                                borderBottom: isLastRow ? 'none' : '1px solid',
-                                borderRight: '1px solid',
-                                borderColor: 'divider'
-                            }}>
-                          <Switch checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences}/>
-                        </Box>
-                    ];
-                })}
+                          <Switch size="small" inputProps={{ 'aria-label': `Email: ${item.label}` }} checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences}/>
+                        </Stack>
+                    ))}
                   </Box>
-                </Stack>) : null}
+                </Stack></DisclosureSection>) : null}
             </Stack>)}
-        </DialogContent>
-      </Dialog>
+      </AppDialog>
 
-      <Dialog open={openNotificationContacts} onClose={() => setOpenNotificationContacts(false)} fullWidth maxWidth="sm" PaperProps={{ sx: dialogPaperSx }}>
-        <DialogContent sx={dialogContentSx}>
-          <Stack spacing={2} component="form" onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}>
-            <Typography variant="h5" fontWeight={600} lineHeight={1}>
-              Изменение почты для уведомлений
-            </Typography>
+      <AppDialog open={openNotificationContacts} title="Изменение почты для уведомлений" onClose={() => setOpenNotificationContacts(false)} isPending={isSubmittingNotificationContacts} actions={<>
+        <Button onClick={() => setOpenNotificationContacts(false)} disabled={isSubmittingNotificationContacts}>Отмена</Button>
+        <Button type="submit" form="notification-contacts-form" variant="contained" disabled={isSubmittingNotificationContacts}>Сохранить и подтвердить</Button>
+      </>}>
+          <Stack spacing={2} component="form" id="notification-contacts-form" onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}>
             <Typography variant="body2" color="text.secondary">
               Здесь можно указать новую почту и заново отправить письмо на подтверждение.
             </Typography>
             <ValidatedTextField label="Email для уведомлений" fieldName="notification_email" registration={registerNotificationContacts('notification_email')} error={Boolean(notificationContactsErrors.notification_email)} helperText={notificationContactsErrors.notification_email?.message} sx={inputFieldSx}/>
-            <Button type="submit" variant="contained" fullWidth sx={submitButtonSx} disabled={isSubmittingNotificationContacts}>
-              Сохранить и подтвердить
-            </Button>
           </Stack>
-        </DialogContent>
-      </Dialog>
+      </AppDialog>
 
-      <Dialog open={openProfile} onClose={() => setOpenProfile(false)} fullWidth maxWidth="sm" PaperProps={{ sx: dialogPaperSx }}>
-        <DialogContent sx={dialogContentSx}>
-          <Stack spacing={2} component="form" onSubmit={handleProfileSubmit((values) => void onSubmitProfile(values))}>
-            <Typography variant="h5" fontWeight={600} lineHeight={1}>
-              Личные данные
-            </Typography>
+      <AppDialog open={openProfile} title="Личные данные" onClose={() => setOpenProfile(false)} isPending={isSubmittingProfile} actions={<>
+        <Button onClick={() => setOpenProfile(false)} disabled={isSubmittingProfile}>Отмена</Button>
+        <Button type="submit" form="profile-edit-form" variant="contained" disabled={isSubmittingProfile}>Сохранить изменения</Button>
+      </>}>
+          <Stack spacing={2} component="form" id="profile-edit-form" onSubmit={handleProfileSubmit((values) => void onSubmitProfile(values))}>
             <ValidatedTextField label="ФИО" fieldName="full_name" registration={registerProfile('full_name')} error={Boolean(profileErrors.full_name)} helperText={profileErrors.full_name?.message} sx={inputFieldSx}/>
             <ValidatedTextField label="Телефон" fieldName="phone" registration={registerProfile('phone')} error={Boolean(profileErrors.phone)} helperText={profileErrors.phone?.message} sx={inputFieldSx}/>
             <ValidatedTextField label="Электронная почта" fieldName="mail" registration={registerProfile('mail')} error={Boolean(profileErrors.mail)} helperText={profileErrors.mail?.message} sx={inputFieldSx}/>
-            <Button type="submit" variant="contained" fullWidth sx={submitButtonSx} disabled={isSubmittingProfile}>
-              Сохранить изменения
-            </Button>
           </Stack>
-        </DialogContent>
-      </Dialog>
+      </AppDialog>
 
 
     </>);

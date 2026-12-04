@@ -257,7 +257,6 @@ export const useAdminPage = () => {
     if (canUpdateRoleAny && session?.roleId === ROLE.SUPERADMIN) {
       return [
         ROLE.ADMIN,
-        ROLE.CONTRACTOR,
         ROLE.SECURITY_OFFICER,
         ROLE.PROJECT_MANAGER,
         ROLE.LEAD_ECONOMIST,
@@ -517,7 +516,6 @@ export const useAdminPage = () => {
           company_mail: values.company_mail?.trim() || undefined,
           address: values.address?.trim() || undefined,
           note: values.note?.trim() || undefined,
-          ...(!emailEnabled && (values.login || values.password || values.password_confirmation) ? { login: values.login?.trim(), password: values.password, password_confirmation: values.password_confirmation } : {}),
         });
 
         if (response.outcome === 'duplicate_found' && response.duplicate) {

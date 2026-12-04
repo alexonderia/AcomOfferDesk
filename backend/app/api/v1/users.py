@@ -14,60 +14,7 @@ from app.domain.iam_roles import technical_role_name
 from app.domain.policies import CurrentUser
 from app.domain.iam_status import iam_auth_status_for_user_status
 from app.infrastructure.iam_client import IamClient
-from app.schemas.users import (
-    DepartmentDelegationAccessSchema,
-    EconomistListData,
-    EconomistListItemSchema,
-    EconomistListResponse,
-    HierarchyRelationBriefSchema,
-    HierarchyUnitBriefSchema,
-    HierarchyUserBriefSchema,
-    LegacyHierarchyData,
-    NotificationPreferencesData,
-    NotificationPreferencesResponse,
-    ManualContractorCreateRequest,
-    ManualContractorCreateResponse,
-    ManualContractorDuplicateItemSchema,
-    ManualContractorDuplicateListData,
-    ManualContractorDuplicateListResponse,
-    ManualContractorUpdateRequest,
-    ManualContractorUpdateResponse,
-    MeData,
-    MeResponse,
-    RequestContractorItemSchema,
-    RequestContractorListData,
-    RequestContractorListResponse,
-    SetMyUnavailabilityPeriodRequest,
-    SetMyUnavailabilityPeriodResponse,
-    SetSubordinateUnavailabilityPeriodRequest,
-    SetSubordinateUnavailabilityPeriodResponse,
-    SubordinateProfileData,
-    SubordinateProfileResponse,
-    UpdateMyCompanyContactsRequest,
-    UpdateMyProfileRequest,
-    UserHierarchyData,
-    UserHierarchyResponse,
-    UserListData,
-    UserListItemSchema,
-    UserManagerUpdateData,
-    UserManagerUpdateRequest,
-    UserManagerUpdateResponse,
-    UserListResponse,
-    UserRoleUpdateData,
-    UserRoleUpdateRequest,
-    UserRoleUpdateResponse,
-    UserStatusUpdateData,
-    UserStatusUpdateRequest,
-    UserStatusUpdateResponse,
-    UserDepartmentDelegationsResponse,
-    UserDepartmentDelegationsData,
-    UserDepartmentDelegationsUpdateRequest,
-    ContractorDelegationAccessSchema,
-    UserContractorDelegationsResponse,
-    UserContractorDelegationsData,
-    UserContractorDelegationsUpdateRequest,
-    UpdateNotificationPreferencesRequest,
-)
+from app.schemas.users import DepartmentDelegationAccessSchema, EconomistListData, EconomistListItemSchema, EconomistListResponse, HierarchyRelationBriefSchema, HierarchyUnitBriefSchema, HierarchyUserBriefSchema, LegacyHierarchyData, NotificationPreferencesData, NotificationPreferencesResponse, ManualContractorCreateRequest, ManualContractorCreateResponse, ManualContractorDuplicateItemSchema, ManualContractorDuplicateListData, ManualContractorDuplicateListResponse, ManualContractorUpdateRequest, ManualContractorUpdateResponse, MeData, MeResponse, RequestContractorItemSchema, RequestContractorListData, RequestContractorListResponse, SetMyUnavailabilityPeriodRequest, SetMyUnavailabilityPeriodResponse, SetSubordinateUnavailabilityPeriodRequest, SetSubordinateUnavailabilityPeriodResponse, SubordinateProfileData, SubordinateProfileResponse, UpdateMyProfileRequest, UserHierarchyData, UserHierarchyResponse, UserListData, UserListItemSchema, UserManagerUpdateData, UserManagerUpdateRequest, UserManagerUpdateResponse, UserListResponse, UserRoleUpdateData, UserRoleUpdateRequest, UserRoleUpdateResponse, UserStatusUpdateData, UserStatusUpdateRequest, UserStatusUpdateResponse, UserDepartmentDelegationsResponse, UserDepartmentDelegationsData, UserDepartmentDelegationsUpdateRequest, ContractorDelegationAccessSchema, UserContractorDelegationsResponse, UserContractorDelegationsData, UserContractorDelegationsUpdateRequest, UpdateNotificationPreferencesRequest
 from app.api.v1.units import _unit_node_schema
 from app.schemas.units import UnitTreeData, UnitTreeResponse
 from app.domain.user_models import ManualContractorCreateInput, ManualContractorUpdateInput
@@ -77,7 +24,6 @@ from app.services.user_queries import UserQueryService
 from app.services.user_roles import UserRoleService
 from app.services.user_self import UserSelfService
 from app.services.user_factory import build_user_status_service
-from app.services.account_recovery import AccountRecoveryService
 from app.schemas.users import UserPasswordResetRequest, UserProfileViewData, UserProfileViewResponse
 from app.services.user_profile_view import get_user_profile_view
 from app.services.user_password_reset import reset_user_password, resolve_password_reset_scope
@@ -124,7 +70,6 @@ def _user_list_schema(
 ) -> UserListItemSchema:
     data = asdict(item)
     data["status"] = _ru_user_status(data["status"])
-    is_manual = data.pop("is_manual", False)
     is_hierarchy_subordinate = None
     if subordinate_ids is not None:
         is_hierarchy_subordinate = item.user_id in subordinate_ids
@@ -132,7 +77,6 @@ def _user_list_schema(
         current_user,
         target_user_id=item.user_id,
         target_role_id=item.role_id,
-        is_manual=is_manual,
         is_hierarchy_subordinate=is_hierarchy_subordinate,
         is_in_password_reset_scope=item.user_id in (password_reset_scope or set()),
     )
@@ -524,72 +468,6 @@ async def update_my_registration_profile(
     )
 
 
-@router.patch("/users/me/company-contacts", response_model=MeResponse)
-async def update_my_company_contacts(
-    payload: UpdateMyCompanyContactsRequest,
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> MeResponse:
-    async with uow:
-        self_service = UserSelfService(
-            uow.users,
-            uow.profiles,
-            uow.company_contacts,
-            uow.user_status_periods,
-            uow.user_auth_accounts,
-            uow.user_contact_channels,
-        )
-        await self_service.update_my_company_contacts(
-            current_user,
-            company_name=payload.company_name,
-            inn=payload.inn,
-            company_phone=payload.company_phone,
-            company_mail=payload.company_mail,
-            address=payload.address,
-            note=payload.note,
-        )
-
-        query_service = UserQueryService(uow.users, uow.user_status_periods)
-        me = await query_service.get_me(current_user)
-
-    return MeResponse(
-        data=_me_data(current_user, me),
-    )
-
-
-@router.patch("/users/me/registration-company-contacts", response_model=MeResponse)
-async def update_my_registration_company_contacts(
-    payload: UpdateMyCompanyContactsRequest,
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> MeResponse:
-    async with uow:
-        self_service = UserSelfService(
-            uow.users,
-            uow.profiles,
-            uow.company_contacts,
-            uow.user_status_periods,
-            uow.user_auth_accounts,
-            uow.user_contact_channels,
-        )
-        await self_service.update_my_company_contacts_for_review_onboarding(
-            current_user,
-            company_name=payload.company_name,
-            inn=payload.inn,
-            company_phone=payload.company_phone,
-            company_mail=payload.company_mail,
-            address=payload.address,
-            note=payload.note,
-        )
-
-        query_service = UserQueryService(uow.users, uow.user_status_periods)
-        me = await query_service.get_me_for_review_onboarding(current_user)
-
-    return MeResponse(
-        data=_registration_onboarding_me_data(current_user, me),
-    )
-
-
 @router.post("/users/me/unavailability-period", response_model=SetMyUnavailabilityPeriodResponse)
 async def set_my_unavailability_period(
     payload: SetMyUnavailabilityPeriodRequest,
@@ -857,15 +735,12 @@ async def create_manual_contractor(
             uow.users,
             uow.profiles,
             uow.company_contacts,
-            uow.user_auth_accounts,
             uow.units,
             user_contact_channels=uow.user_contact_channels,
-            after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
-            iam_client=IamClient(),
+
         )
         result = await service.create_manual_contractor(
             current_user=current_user,
-            initial_password=payload.password.get_secret_value() if payload.password is not None else None,
             data=ManualContractorCreateInput(
                 company_name=payload.company_name,
                 inn=payload.inn,
@@ -873,12 +748,9 @@ async def create_manual_contractor(
                 company_mail=payload.company_mail,
                 address=payload.address,
                 note=payload.note,
-                login=payload.login,
                 existing_user_id=payload.existing_user_id,
             ),
         )
-        if result.created and payload.company_mail and settings.email_enabled:
-            await AccountRecoveryService(uow).request_recovery(identifier=result.user_id)
     return ManualContractorCreateResponse(
         data={
             "user_id": result.user_id,
@@ -905,7 +777,6 @@ async def list_manual_contractor_duplicates(
             uow.users,
             uow.profiles,
             uow.company_contacts,
-            uow.user_auth_accounts,
             uow.units,
             user_contact_channels=uow.user_contact_channels,
         )
@@ -930,7 +801,7 @@ async def update_manual_contractor(
     uow: UnitOfWork = Depends(get_uow),
 ) -> ManualContractorUpdateResponse:
     async with uow:
-        service = ManualContractorService(uow.users, uow.profiles, uow.company_contacts, uow.user_auth_accounts, uow.units)
+        service = ManualContractorService(uow.users, uow.profiles, uow.company_contacts, uow.units)
         updated_user_id = await service.update_manual_contractor(
             current_user=current_user,
             user_id=user_id,

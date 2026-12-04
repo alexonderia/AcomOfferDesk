@@ -1,4 +1,4 @@
-﻿"""P1 backend contract coverage for existing API surface.
+"""P1 backend contract coverage for existing API surface.
 
 These tests keep the integration contour in-memory: no SMTP, S3/MinIO,
 IAM, or external database is contacted.
@@ -736,6 +736,9 @@ def test_dashboard_owner_warning_is_only_disclosed_to_staff(
     set_current_user(make_current_user(role_id=viewer_role,
         permissions={PermissionCodes.DASHBOARD_PROCESS_READ, PermissionCodes.DASHBOARD_SAVINGS_READ}))
     response = test_client.get("/api/v1/dashboard/responsibility")
+    if viewer_role == settings.contractor_role_id:
+        assert response.status_code == 403
+        return
     assert response.status_code == 200
     warning = response.json()["data"]["unassigned_requests"][0]["owner_warning"]
     if viewer_role == settings.contractor_role_id:
@@ -1478,9 +1481,9 @@ def test_offer_file_upload_delete_and_missing_attachment_contracts(
     set_uow(_OfferFilesUow(offers_repo=offers_repo))
     set_current_user(
         make_current_user(
-            user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_UPLOAD, PermissionCodes.OFFERS_FILES_DELETE},
+            user_id="owner-1",
+            role_id=settings.economist_role_id,
+            permissions={PermissionCodes.OFFERS_UPDATE, PermissionCodes.OFFERS_DETAILS_UPDATE, PermissionCodes.REQUESTS_UPDATE},
         )
     )
 
@@ -1516,7 +1519,7 @@ def test_offer_file_upload_denies_non_owner_contractor(
         make_current_user(
             user_id="other-contractor",
             role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_UPLOAD},
+            permissions={PermissionCodes.OFFERS_DETAILS_UPDATE},
         )
     )
 
@@ -1542,7 +1545,7 @@ def test_offer_file_delete_denies_non_owner_contractor(
         make_current_user(
             user_id="other-contractor",
             role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_DELETE},
+            permissions={PermissionCodes.OFFERS_DETAILS_UPDATE},
         )
     )
 
@@ -1611,7 +1614,7 @@ def test_offer_file_delete_denies_internal_user_outside_hierarchy_scope(
             user_id="lead-1",
             role_id=settings.lead_economist_role_id,
             permissions={
-                PermissionCodes.OFFERS_FILES_DELETE,
+                PermissionCodes.OFFERS_DETAILS_UPDATE,
                 PermissionCodes.REQUESTS_UPDATE,
             },
         )
@@ -1667,31 +1670,6 @@ def test_normative_read_permission_allows_only_normative_content(
         read_bytes.assert_not_awaited()
 
 
-def test_file_download_allows_contractor_for_linked_open_request(
-    test_client,
-    monkeypatch,
-    set_current_user,
-    set_uow,
-    make_current_user,
-):
-    async def _fake_read_bytes(self, *, db_file):
-        _ = (self, db_file)
-        return b"linked-content"
-
-    monkeypatch.setattr(requests_api.FileService, "read_bytes", _fake_read_bytes)
-    set_uow(_DownloadUow(requests_repo=_DownloadRequestsRepo(linked=True)))
-    set_current_user(
-        make_current_user(
-            user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.FILES_DOWNLOAD},
-        )
-    )
-
-    response = test_client.get("/api/v1/files/77/download")
-
-    assert response.status_code == 200
-    assert response.content == b"linked-content"
 
 
 def test_file_download_denies_contractor_for_operator_owned_request_in_shared_root(

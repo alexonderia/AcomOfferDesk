@@ -41,38 +41,10 @@ class FileDownloadService:
             raise Forbidden("Insufficient permissions for file download")
         elif is_normative_file:
             UserPolicy.ensure_can_view_normative_files(current_user)
-        elif current_user.role_id == settings.contractor_role_id:
-            linked_to_open_request = False
-            open_request_identity = await uow.requests.get_open_request_identity_by_request_file_id(file_id=file_id)
-            if open_request_identity is not None:
-                request_id, request_owner_user_id = open_request_identity
-                if not await uow.requests.is_hidden_for_contractor(
-                    request_id=request_id,
-                    contractor_user_id=current_user.user_id,
-                ):
-                    request_owner = await uow.users.get_by_id(request_owner_user_id)
-                    if RequestPolicy.is_contractor_request_lifecycle_eligible(
-                        request_owner_role_id=request_owner.id_role if request_owner is not None else None,
-                    ):
-                        linked_to_open_request = await ContractorUnitService(users=uow.users).can_contractor_access_request_owner(
-                            contractor_user_id=current_user.user_id,
-                            request_owner_user_id=request_owner_user_id,
-                        )
-            linked_to_own_offer = await uow.offers.is_file_linked_to_contractor(
-                contractor_user_id=current_user.user_id,
-                file_id=file_id,
-            )
-            linked_to_own_message = await uow.offers.is_message_file_linked_to_contractor(
-                contractor_user_id=current_user.user_id,
-                file_id=file_id,
-            )
-            if not linked_to_open_request and not linked_to_own_offer and not linked_to_own_message:
-                raise Forbidden("Insufficient permissions for file download")
         else:
             request_owner_user_id = await uow.requests.get_request_owner_id_by_request_file_id(file_id=file_id)
             offer_owner_user_id = await uow.offers.get_request_owner_id_by_offer_file_id(file_id=file_id)
-            message_owner_user_id = await uow.offers.get_request_owner_id_by_message_file_id(file_id=file_id)
-            if all(owner_id is None for owner_id in (request_owner_user_id, offer_owner_user_id, message_owner_user_id)):
+            if all(owner_id is None for owner_id in (request_owner_user_id, offer_owner_user_id)):
                 raise Forbidden("Insufficient permissions for file download")
 
             is_allowed = False
@@ -80,7 +52,6 @@ class FileDownloadService:
             if (
                 has_permission(current_user, PermissionCodes.REQUESTS_READ)
                 or has_permission(current_user, PermissionCodes.OFFERS_WORKSPACE_READ)
-                or has_permission(current_user, PermissionCodes.CHAT_READ)
             ):
                 standard_scope_owner_ids = await _resolve_standard_owner_scope_ids_for_current_user(
                     uow=uow,
@@ -105,13 +76,6 @@ class FileDownloadService:
                 and _owner_in_standard_scope(offer_owner_user_id)
             ):
                 is_allowed = True
-            if (
-                not is_allowed
-                and message_owner_user_id is not None
-                and has_permission(current_user, PermissionCodes.CHAT_READ)
-                and _owner_in_standard_scope(message_owner_user_id)
-            ):
-                is_allowed = True
 
             if not is_allowed:
                 department_scope_owner_ids = await _resolve_department_owner_scope_ids_for_current_user(
@@ -123,12 +87,6 @@ class FileDownloadService:
                     PermissionCodes.DEPARTMENT_REQUESTS_READ,
                 ):
                     is_allowed = request_owner_user_id in department_scope_owner_ids
-                if (
-                    not is_allowed
-                    and message_owner_user_id is not None
-                    and has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_READ)
-                ):
-                    is_allowed = message_owner_user_id in department_scope_owner_ids
 
             if not is_allowed:
                 raise Forbidden("Insufficient permissions for file download")

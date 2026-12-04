@@ -21,7 +21,6 @@ class UserListItem:
     phone: str | None
     mail: str | None
     email_verified: bool = False
-    is_manual: bool = False
     company_name: str | None = None
     inn: str | None = None
     company_phone: str | None = None
@@ -137,7 +136,6 @@ class ManualContractorCreateInput:
     company_mail: str | None = None
     address: str | None = None
     note: str | None = None
-    login: str | None = None
     existing_user_id: str | None = None
 
 

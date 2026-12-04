@@ -198,7 +198,7 @@ async def test_resolves_only_active_iam_binding(monkeypatch) -> None:
     class Users:
         async def get_by_id(self, user_id: str):
             assert user_id == "local-user"
-            return SimpleNamespace(id=user_id, status="active")
+            return SimpleNamespace(id=user_id, id_role=6, status="active")
 
     class FakeUow:
         user_auth_accounts = AuthAccounts()

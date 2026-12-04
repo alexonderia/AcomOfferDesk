@@ -24,6 +24,8 @@ async def run(*, user_ids: list[str], check_iam: bool, check_storage: bool, repa
         for binding in bindings:
             by_user.setdefault(binding.id_user, []).append(binding)
         for user, _profile in rows:
+            if user.id_role == 3:
+                continue
             if user_ids and user.id not in user_ids:
                 continue
             active = [b for b in by_user.get(user.id, []) if b.is_active]

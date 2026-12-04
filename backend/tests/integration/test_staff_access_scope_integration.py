@@ -1,4 +1,4 @@
-﻿"""Integration tests for staff access scope and scope-aware request actions."""
+"""Integration tests for staff access scope and scope-aware request actions."""
 
 from __future__ import annotations
 
@@ -37,7 +37,6 @@ def _request_item(*, request_id: str, owner_user_id: str) -> RequestListItem:
         count_deleted_alert=0,
         count_accepted_total=0,
         count_rejected_total=0,
-        unread_messages_count=0,
         files=[RequestFileItem(id=request_id, path="uploads/f.pdf", name="f.pdf")],
     )
 
@@ -272,7 +271,6 @@ def _request_detail_item(*, request_id: str, owner_user_id: str) -> RequestDetai
         count_deleted_alert=0,
         count_accepted_total=0,
         count_rejected_total=0,
-        unread_messages_count=0,
         files=[],
         offers=[
             OfferItem(
@@ -295,7 +293,6 @@ def _request_detail_item(*, request_id: str, owner_user_id: str) -> RequestDetai
                 contractor_contact_phone=None,
                 contractor_contact_mail=None,
                 files=[],
-                unread_messages_count=0,
             )
         ],
     )

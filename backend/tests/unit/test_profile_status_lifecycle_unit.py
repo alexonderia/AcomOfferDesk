@@ -97,7 +97,7 @@ async def test_request_owner_warning_is_limited_to_active_unassigned_requests(
         assert reason in result.owner_warning
     else:
         assert result.owner_warning is None
-    requests.list_with_stats_and_files.return_value = [(request, None, None, 0)]
+    requests.list_with_stats_and_files.return_value = [(request, None, None)]
     items = await service.list_requests(current_user=make_current_user(
         role_id=settings.superadmin_role_id, permissions={PermissionCodes.REQUESTS_READ}))
     assert items[0].owner_warning == result.owner_warning

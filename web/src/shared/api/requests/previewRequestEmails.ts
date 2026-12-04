@@ -23,6 +23,9 @@ export type RequestEmailPreview = {
     text_content: string;
     body_text: string;
     attachments: RequestEmailPreviewAttachment[];
+    recipient_user_id?: string | null;
+    recipient_kind?: 'contractor' | 'additional';
+    can_view_recipient?: boolean;
   }>;
   warnings: string[];
 };

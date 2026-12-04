@@ -360,42 +360,8 @@ def test_password_change_uses_authenticated_account_and_session(test_client, mon
     assert "Replacement password 456" not in response.text
 
 
-def test_no_mail_contractor_can_receive_login_and_password(test_client, monkeypatch, set_uow, set_current_user, make_current_user):
-    _set_fake_iam(monkeypatch)
-    monkeypatch.setattr(settings, 'email_enabled', False)
-    uow = _UsersUow()
-    set_uow(uow)
-    set_current_user(make_current_user(user_id='admin-1', role_id=settings.admin_role_id, permissions={PermissionCodes.CONTRACTORS_MANUAL_CREATE}))
-    response = test_client.post('/api/v1/users/manual-contractor', json={
-        'company_name': 'New contractor', 'inn': '7707083893', 'company_phone': '+79991234567',
-        'login': 'contractor-access', 'password': 'Initial password 123', 'password_confirmation': 'Initial password 123',
-    })
-    assert response.status_code == 200, response.text
-    assert response.json()['data']['user_id'] == 'contractor-access'
-    assert uow.users._users['contractor-access'].id_role == settings.contractor_role_id
-    assert uow.user_auth_accounts._bindings['contractor-access'].is_active
-    assert ('contractor-access', 1) in uow.users._memberships
 
 
-def test_duplicate_contractor_creation_cannot_initialize_existing_credentials(test_client, monkeypatch, set_uow, set_current_user, make_current_user):
-    from unittest.mock import AsyncMock
-    _set_fake_iam(monkeypatch)
-    monkeypatch.setattr(settings, 'email_enabled', False)
-    uow = _UsersUow()
-    uow.users.find_matching_contractor_user_ids = AsyncMock(return_value=['contractor-1'])
-    class ExistingAccountClient(_FakeIamClient):
-        async def get_credential_state(self, **kwargs):
-            return SimpleNamespace(login='contractor-1', role='contractor', password_set=False)
-        async def provision_direct_credentials(self, **kwargs):
-            raise AssertionError('Existing contractor credentials must not be claimed through dedupe')
-    monkeypatch.setattr('app.api.v1.users.IamClient', ExistingAccountClient)
-    set_uow(uow)
-    set_current_user(make_current_user(user_id='admin-1', role_id=settings.admin_role_id, permissions={PermissionCodes.CONTRACTORS_MANUAL_CREATE}))
-    response = test_client.post('/api/v1/users/manual-contractor', json={
-        'company_name': 'Existing company', 'inn': '7707083893', 'company_phone': '+79991234567',
-        'login': 'contractor-1', 'password': 'Initial password 123', 'password_confirmation': 'Initial password 123',
-    })
-    assert response.status_code == 409
 
 
 def test_admin_cannot_change_status_of_staff_in_other_root(test_client, monkeypatch, set_uow, set_current_user, make_current_user):
@@ -415,9 +381,8 @@ def test_superadmin_can_restore_accidentally_converted_employee(test_client, mon
     set_uow(uow)
     set_current_user(make_current_user(user_id='superadmin-1', role_id=settings.superadmin_role_id, permissions={PermissionCodes.USERS_ROLE_UPDATE_ANY}))
     response = test_client.patch('/api/v1/users/eco-1/role', json={'role_id': settings.economist_role_id})
-    assert response.status_code == 200
-    assert uow.users._users['eco-1'].id_role == settings.economist_role_id
-    assert ('eco-1', 2) in uow.users._memberships
+    assert response.status_code == 409
+    assert uow.users._users['eco-1'].id_role == settings.contractor_role_id
 
 
 @pytest.mark.parametrize('email_enabled', [True, False])
@@ -549,7 +514,8 @@ def test_only_superadmin_can_register_operator_even_with_all_permissions(
         assert calls and all(call["role"] == "operator" for call in calls)
     else:
         assert response.status_code == 403, response.text
-        assert "только суперадминистратор" in response.json()["detail"]
+        if role_id != settings.contractor_role_id:
+            assert "только суперадминистратор" in response.json()["detail"]
         assert set(uow.users._users) == before_users
         assert uow.user_auth_accounts._bindings == before_bindings
         assert uow.users._memberships == before_memberships
@@ -963,7 +929,8 @@ def test_non_superadmin_cannot_assign_operator_with_role_update_grant(
     response = test_client.patch("/api/v1/users/eco-1/role", json={"role_id": settings.operator_role_id})
 
     assert response.status_code == 403, response.text
-    assert "только суперадминистратор" in response.json()["detail"]
+    if role_id != settings.contractor_role_id:
+        assert "только суперадминистратор" in response.json()["detail"]
     assert uow.users._users["eco-1"].id_role == settings.economist_role_id
     assert uow.users._users["eco-1"].id_parent == "lead-1"
 
@@ -1290,7 +1257,7 @@ def test_anonymous_user_gets_401_for_users_endpoint(test_client, api_app):
 
 
 @pytest.mark.parametrize('target_id,expected_status', [
-    ('eco-1', 204), ('lead-1', 204), ('contractor-1', 204),
+    ('eco-1', 204), ('lead-1', 204), ('contractor-1', 403),
     ('pm-2', 403), ('superadmin-1', 403), ('admin-1', 403),
 ])
 def test_admin_password_reset_enforces_department_on_http_request(

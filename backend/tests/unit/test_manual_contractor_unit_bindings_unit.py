@@ -41,9 +41,7 @@ async def test_create_manual_contractor_reuses_duplicate_and_binds_to_creator_ro
         users=users_repo,
         profiles=AsyncMock(),
         company_contacts=companies_repo,
-        user_auth_accounts=bindings_repo,
         units=units_repo,
-        iam_client=iam_client,
     )
 
     current_user = CurrentUser(
@@ -73,8 +71,8 @@ async def test_create_manual_contractor_reuses_duplicate_and_binds_to_creator_ro
     assert added_membership.id_unit == 101
     assert added_membership.id_user == "contractor-existing"
     users_repo.add.assert_not_awaited()
-    iam_client.put_account.assert_awaited_once()
-    bindings_repo.add.assert_awaited_once()
+    iam_client.put_account.assert_not_awaited()
+    bindings_repo.add.assert_not_awaited()
 
 
 @pytest.mark.asyncio

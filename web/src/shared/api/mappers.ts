@@ -4,7 +4,6 @@ import type { RequestWithOfferStats } from './requests/getRequests';
 type BackendRequestActionFlags = {
   can_view_details?: boolean;
   can_view_amounts?: boolean;
-  can_open_contractor_view?: boolean;
   can_edit?: boolean;
   can_update_status?: boolean;
   can_change_owner?: boolean;
@@ -26,13 +25,6 @@ type BackendOfferActionFlags = {
   can_delete_files?: boolean;
 };
 
-type BackendChatActionFlags = {
-  can_view_messages?: boolean;
-  can_send_message?: boolean;
-  can_attach_files?: boolean;
-  can_mark_messages_received?: boolean;
-  can_mark_messages_read?: boolean;
-};
 
 type BackendUserActionFlags = {
   can_reset_password?: boolean;
@@ -52,7 +44,6 @@ type BackendUserActionFlags = {
 export type RequestActions = {
   view_details: boolean;
   view_amounts: boolean;
-  open_contractor_view: boolean;
   edit: boolean;
   update_status: boolean;
   change_owner: boolean;
@@ -74,13 +65,6 @@ export type OfferActions = {
   delete_file: boolean;
 };
 
-export type ChatActions = {
-  view_messages: boolean;
-  send_message: boolean;
-  attach_file: boolean;
-  mark_messages_received: boolean;
-  mark_messages_read: boolean;
-};
 
 export type UserActions = {
   reset_password: boolean;
@@ -100,7 +84,6 @@ export type UserActions = {
 export const normalizeRequestActions = (actions?: BackendRequestActionFlags): RequestActions => ({
   view_details: Boolean(actions?.can_view_details),
   view_amounts: Boolean(actions?.can_view_amounts),
-  open_contractor_view: Boolean(actions?.can_open_contractor_view),
   edit: Boolean(actions?.can_edit),
   update_status: Boolean(actions?.can_update_status),
   change_owner: Boolean(actions?.can_change_owner),
@@ -122,13 +105,6 @@ export const normalizeOfferActions = (actions?: BackendOfferActionFlags): OfferA
   delete_file: Boolean(actions?.can_delete_files)
 });
 
-export const normalizeChatActions = (actions?: BackendChatActionFlags): ChatActions => ({
-  view_messages: Boolean(actions?.can_view_messages),
-  send_message: Boolean(actions?.can_send_message),
-  attach_file: Boolean(actions?.can_attach_files),
-  mark_messages_received: Boolean(actions?.can_mark_messages_received),
-  mark_messages_read: Boolean(actions?.can_mark_messages_read)
-});
 
 export const normalizeUserActions = (actions?: BackendUserActionFlags): UserActions => ({
   reset_password: Boolean(actions?.can_reset_password),
@@ -152,7 +128,6 @@ export const mapRequestEntityToSummary = (
       id?: number;
       offer_id?: number;
       status: string;
-      unread_messages_count?: number;
       actions?: BackendOfferActionFlags;
     }>;
   }
@@ -173,14 +148,11 @@ export const mapRequestEntityToSummary = (
   count_deleted_alert: item.stats?.count_deleted_alert ?? 0,
   count_accepted_total: item.stats?.count_accepted_total ?? 0,
   count_rejected_total: item.stats?.count_rejected_total ?? 0,
-  count_chat_alert: item.stats?.count_chat_alert ?? 0,
-  unread_messages_count: item.unread_messages_count ?? 0,
   files: item.files,
   actions: normalizeRequestActions(item.actions),
   offers: item.offers?.map((offer) => ({
     id: offer.id ?? offer.offer_id ?? 0,
     status: offer.status,
-    unread_messages_count: offer.unread_messages_count ?? 0,
     actions: normalizeOfferActions(offer.actions)
   }))
 });

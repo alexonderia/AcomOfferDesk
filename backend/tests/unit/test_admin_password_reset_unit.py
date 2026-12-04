@@ -40,7 +40,7 @@ def setup_reset(monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('target_role_id,iam_role', [(2, 'admin'), (3, 'contractor'), (6, 'economist')])
+@pytest.mark.parametrize('target_role_id,iam_role', [(2, 'admin'), (6, 'economist')])
 async def test_admin_can_reset_users_in_own_department_including_nested_units(setup_reset, target_role_id, iam_role):
     uow, client = setup_reset
     actor = replace(ACTOR, user_id='admin', system_role='admin', role_id=2)
@@ -85,7 +85,7 @@ def test_password_action_uses_same_policy_for_employee_and_contractor_lists(acto
     contractor = ContractorActionBuilder.build_contractor_actions(actor, target_user_id='contractor',
                                                                   is_in_password_reset_scope=in_scope)
     assert staff.can_reset_password is expected
-    assert contractor.can_reset_password is expected
+    assert contractor.can_reset_password is False
     assert not UserActionBuilder.build_list_item(actor, target_user_id=actor.user_id, target_role_id=actor_role,
                                                  is_in_password_reset_scope=True).can_reset_password
     assert not UserActionBuilder.build_list_item(actor, target_user_id='root-2', target_role_id=1,
@@ -103,19 +103,13 @@ async def test_reset_routes_exact_target_and_actor_without_old_password(setup_re
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('status', ['active', 'inactive', 'review', 'blacklist'])
-async def test_contractor_initial_password_uses_persisted_role_and_preserves_business_status(setup_reset, status):
+async def test_contractor_password_reset_is_rejected_for_every_business_status(setup_reset, status):
     uow, client = setup_reset
     target = User(id='contractor', id_role=3, status=status)
     uow.users.get_by_id.return_value = target
-    client.get_credential_state.return_value = SimpleNamespace(login='contractor', role='contractor', password_set=False)
-
-    await reset_user_password(uow, current_user=ACTOR, user_id='contractor', new_password=PASSWORD)
-
-    client.reset_user_password.assert_awaited_once_with(
-        account_id='target-id', new_password=PASSWORD, actor_account_id='actor-id', actor_session_id='session-id',
-    )
-    assert target.id_role == 3
-    assert target.status == status
+    with pytest.raises(Forbidden):
+        await reset_user_password(uow, current_user=ACTOR, user_id=target.id, new_password=PASSWORD)
+    client.reset_user_password.assert_not_awaited()
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
@@ -63,7 +64,6 @@ class OfferItemSchema(BaseModel):
     contractor_note: str | None
     contractor_status: str | None = None
     files: list[RequestFileSchema]
-    unread_messages_count: int
     actions: OfferActionsSchema = Field(default_factory=OfferActionsSchema)
 
 
@@ -92,7 +92,6 @@ class RequestItemSchema(BaseModel):
     chosen_offer_id: int | None
     id_plan: int | None = None
     stats: RequestStatsSchema
-    unread_messages_count: int
     files: list[RequestFileSchema]
     actions: RequestActionsSchema = Field(default_factory=RequestActionsSchema)
 
@@ -102,34 +101,9 @@ class RequestDetailsSchema(RequestItemSchema):
     offers: list[OfferItemSchema]
 
 
-class OfferedRequestOfferSchema(BaseModel):
-    id: int = Field(alias="offer_id")
-    status: str
-    unread_messages_count: int
-    actions: OfferActionsSchema = Field(default_factory=OfferActionsSchema)
-
-class OpenRequestItemSchema(BaseModel):
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    deadline_at: datetime
-    created_at: datetime
-    updated_at: datetime
-    closed_at: datetime | None
-    owner_user_id: str
-    owner_full_name: str | None
-    owner_phone: str | None = None
-    owner_mail: str | None = None
-    chosen_offer_id: int | None
-    id_plan: int | None = None
-    files: list[RequestFileSchema]
-    offers: list[OfferedRequestOfferSchema] = Field(default_factory=list)
-    actions: RequestActionsSchema = Field(default_factory=RequestActionsSchema)
 
 
-class OpenRequestListData(BaseModel):
-    items: list[OpenRequestItemSchema]
+
 
 
 class RequestListData(BaseModel):
@@ -163,8 +137,6 @@ class EligibleRequestOwnerListResponse(BaseModel):
     data: EligibleRequestOwnerListData
 
 
-class OpenRequestListResponse(BaseModel):
-    data: OpenRequestListData
 
 
 class RequestCreateResponseData(BaseModel):
@@ -263,6 +235,9 @@ class RequestEmailPreviewMessage(BaseModel):
     text_content: str
     body_text: str
     attachments: list[RequestEmailPreviewAttachment]
+    recipient_user_id: str | None = None
+    recipient_kind: Literal["contractor", "additional"] = "additional"
+    can_view_recipient: bool = False
 
 
 class RequestEmailPreviewData(BaseModel):

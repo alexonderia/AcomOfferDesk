@@ -136,31 +136,3 @@ class StaffAccessScopeService:
             manager_user_id=current_user.user_id,
             subordinate_user_id=request_owner_user_id,
         )
-
-    async def can_view_chat_for_request(
-        self,
-        *,
-        current_user: CurrentUser,
-        request_owner_user_id: str,
-    ) -> bool:
-        if has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_READ):
-            if await self._department_scope.is_user_in_current_user_department(
-                current_user=current_user,
-                target_user_id=request_owner_user_id,
-            ):
-                return True
-        return await self.can_view_request_owner(
-            current_user=current_user,
-            request_owner_user_id=request_owner_user_id,
-        )
-
-    async def can_send_chat_for_request(
-        self,
-        *,
-        current_user: CurrentUser,
-        request_owner_user_id: str,
-    ) -> bool:
-        return await self.is_hierarchy_manager_of(
-            current_user=current_user,
-            request_owner_user_id=request_owner_user_id,
-        )

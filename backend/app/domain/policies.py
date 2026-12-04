@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from app.core.config import settings
 from app.domain.auth_context import CurrentUser
@@ -28,6 +28,8 @@ class UserPolicy:
         current_user: CurrentUser, *, target_user_id: str, target_role_id: int,
         is_in_department: bool = False,
     ) -> bool:
+        if target_role_id == settings.contractor_role_id:
+            return False
         return (
             UserPolicy.can_reset_passwords(current_user)
             and target_role_id != settings.superadmin_role_id
@@ -39,7 +41,7 @@ class UserPolicy:
     def can_manage_review_onboarding(current_user: CurrentUser) -> bool:
         if current_user.status == "active" and current_user.onboarding_state == "first_login":
             return True
-        return current_user.role_id == settings.contractor_role_id and current_user.status == "review"
+        return False
 
     @staticmethod
     def ensure_can_manage_review_onboarding(current_user: CurrentUser) -> None:
@@ -135,17 +137,6 @@ class UserPolicy:
     def can_register_user(current_user: CurrentUser) -> bool:
         return has_permission(current_user, PermissionCodes.USERS_CREATE)
 
-    @staticmethod
-    def ensure_can_invite_registration(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.USERS_REGISTRATION_INVITE,
-            message="Недостаточно прав для приглашения к регистрации",
-        )
-
-    @staticmethod
-    def can_invite_registration(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.USERS_REGISTRATION_INVITE)
 
     @staticmethod
     def ensure_can_approve_registration(current_user: CurrentUser) -> None:
@@ -432,17 +423,6 @@ class UserPolicy:
             message="Недостаточно прав для управления периодом недоступности подчиненного",
         )
 
-    @staticmethod
-    def can_manage_own_company_contacts(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN)
-
-    @staticmethod
-    def ensure_can_manage_own_company_contacts(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN,
-            message="Только контрагент может управлять контактами компании",
-        )
 
     @staticmethod
     def can_manage_any_company_contacts(current_user: CurrentUser) -> bool:
@@ -511,41 +491,8 @@ class UserPolicy:
             message="Недостаточно прав для создания заявки",
         )
 
-    @staticmethod
-    def can_view_open_requests(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.REQUESTS_OPEN_READ)
 
-    @staticmethod
-    def ensure_can_view_open_requests(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.REQUESTS_OPEN_READ,
-            message="Недостаточно прав для просмотра открытых заявок",
-        )
 
-    @staticmethod
-    def can_create_offer(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.OFFERS_CREATE)
-
-    @staticmethod
-    def ensure_can_create_offer(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.OFFERS_CREATE,
-            message="Только контрагент может создавать предложения",
-        )
-
-    @staticmethod
-    def can_view_offered_requests(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.REQUESTS_OFFERED_READ)
-
-    @staticmethod
-    def ensure_can_view_offered_requests(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.REQUESTS_OFFERED_READ,
-            message="Только контрагент может просматривать заявки с предложениями",
-        )
 
     @staticmethod
     def can_view_responsibility_dashboard(current_user: CurrentUser) -> bool:
@@ -702,24 +649,7 @@ class OfferPolicy:
             PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
             message="Недостаточно прав для просмотра информации о контрагенте",
         )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id != contractor_user_id:
-            raise Forbidden("Контрагент может просматривать только свой профиль")
 
-    @staticmethod
-    def can_access_contractor_offer(current_user: CurrentUser, *, offer_owner_user_id: str) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_access_contractor_offer(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_access_contractor_offer(current_user: CurrentUser, *, offer_owner_user_id: str) -> None:
-        if current_user.role_id != settings.contractor_role_id:
-            raise Forbidden("Только контрагент может получать доступ к своим предложениям")
-        if current_user.user_id != offer_owner_user_id:
-            raise Forbidden("Контрагент может получать доступ только к своим предложениям")
 
     @staticmethod
     def can_manage_offer(
@@ -743,42 +673,9 @@ class OfferPolicy:
         offer_owner_user_id: str,
         request_owner_user_id: str,
     ) -> None:
-        if current_user.role_id == settings.contractor_role_id:
-            OfferPolicy.ensure_can_access_contractor_offer(current_user, offer_owner_user_id=offer_owner_user_id)
-            return
 
         RequestPolicy.ensure_can_edit(current_user, request_owner_user_id=request_owner_user_id)
 
-    @staticmethod
-    def can_manage_manual_offer_files(
-        current_user: CurrentUser,
-        *,
-        request_owner_user_id: str,
-        offer_is_manual: bool,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_manage_manual_offer_files(
-                current_user,
-                request_owner_user_id=request_owner_user_id,
-                offer_is_manual=offer_is_manual,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_manage_manual_offer_files(
-        current_user: CurrentUser,
-        *,
-        request_owner_user_id: str,
-        offer_is_manual: bool,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.OFFERS_MANUAL_CREATE,
-            message="Недостаточно прав для редактирования файлов ручного предложения",
-        )
-        RequestPolicy.ensure_can_edit(current_user, request_owner_user_id=request_owner_user_id)
-        if not offer_is_manual:
-            raise Forbidden("Файлы ручного предложения можно редактировать только для вручную созданных предложений")
 
     @staticmethod
     def can_access_offer_workspace(
@@ -804,74 +701,3 @@ class OfferPolicy:
             PermissionCodes.OFFERS_WORKSPACE_READ,
             message="Недостаточно прав для просмотра рабочего пространства предложения",
         )
-        if current_user.role_id == settings.contractor_role_id:
-            OfferPolicy.ensure_can_access_contractor_offer(current_user, offer_owner_user_id=offer_owner_user_id)
-
-    @staticmethod
-    def can_view_chat(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_view_chat(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_view_chat(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_READ,
-            message="Недостаточно прав для просмотра чата",
-        )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id != offer_owner_user_id:
-            raise Forbidden("Недостаточно прав для просмотра чата")
-
-    @staticmethod
-    def can_send_chat_message(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_send_chat_message(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-                request_owner_user_id=request_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_send_chat_message(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_MESSAGE_SEND,
-            message="Недостаточно прав для отправки сообщения в чат",
-        )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id == offer_owner_user_id:
-            return
-
-        if current_user.role_id in {
-            settings.superadmin_role_id,
-            settings.lead_economist_role_id,
-        }:
-            return
-
-        if current_user.role_id == settings.economist_role_id and current_user.user_id == request_owner_user_id:
-            return
-
-        raise Forbidden("Недостаточно прав для отправки сообщения в чат")
-

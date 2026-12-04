@@ -1,6 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Box, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { useId, useMemo, useState, type ReactNode } from 'react';
+import { Alert, Box, ButtonBase, Dialog, DialogContent, DialogTitle, IconButton, Link, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import type { GuideBlock } from '@shared/content/roleGuides';
+import { ImageFilePreview } from '@shared/components/file-preview/ImageFilePreview';
+import { PreviewZoomControls } from '@shared/components/file-preview/PreviewZoomControls';
+import { dialogPaperSx } from '@shared/ui/dialogSurface';
 
 const listSx = { m: 0, pl: 2.5, '& li': { display: 'list-item' } };
 
@@ -72,22 +76,44 @@ const GuideTable = ({ headers, rows }: { headers: string[]; rows: string[][] }) 
 );
 
 const GuideImage = ({ block }: { block: Extract<GuideBlock, { type: 'image' }> }) => {
+    const previewTitleId = useId();
     const [failed, setFailed] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [previewFailed, setPreviewFailed] = useState(false);
+    const [zoom, setZoom] = useState(1);
     return (
         <Box component="figure" sx={{ m: 0, minWidth: 0 }}>
             {failed ? <Alert severity="info" role="note">Иллюстрация недоступна. Пользуйтесь текстовой инструкцией этой главы.</Alert> : (
-                <Box component="a" href={block.src} target="_blank" rel="noopener noreferrer" aria-label={`Открыть иллюстрацию: ${block.alt}`}
+                <ButtonBase aria-label={`Открыть иллюстрацию: ${block.alt}`}
+                    onClick={() => { setZoom(1); setPreviewFailed(false); setPreviewOpen(true); }}
                     sx={{
-                        display: 'inline-block', maxWidth: '100%', verticalAlign: 'top', borderRadius: 1,
+                        display: 'inline-block', maxWidth: '100%', verticalAlign: 'top', borderRadius: 1, cursor: 'zoom-in',
                         '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
                     }}>
                     <Box component="img" src={block.src} alt={block.alt} loading="lazy" onError={() => setFailed(true)}
                         sx={{ display: 'block', maxWidth: '100%', maxHeight: 'min(50dvh, 480px)', width: 'auto', height: 'auto', borderRadius: 'inherit' }} />
-                </Box>
+                </ButtonBase>
             )}
             <Typography component="figcaption" variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
-                {block.caption}{!failed && ' Нажмите иллюстрацию, чтобы открыть оригинал.'}
+                {block.caption}{!failed && ' Нажмите иллюстрацию, чтобы открыть предпросмотр.'}
             </Typography>
+            {previewOpen ? <Dialog open onClose={() => setPreviewOpen(false)} fullWidth maxWidth="xl" aria-labelledby={previewTitleId}
+                PaperProps={{ sx: (theme) => ({ ...dialogPaperSx(theme), m: { xs: 1, sm: 3 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 48px)' }, height: 'calc(100dvh - 24px)', maxHeight: 'calc(100dvh - 24px)' }) }}>
+                <DialogTitle id={`${previewTitleId}-bar`} component="div" sx={{ p: 0, pb: 1.5 }}>
+                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1}>
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography id={previewTitleId} component="h2" variant="h5">Предпросмотр иллюстрации</Typography>
+                            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{block.alt}</Typography>
+                        </Box>
+                        <IconButton autoFocus aria-label="Закрыть предпросмотр" onClick={() => setPreviewOpen(false)} sx={{ minWidth: 44, minHeight: 44 }}><CloseOutlined /></IconButton>
+                    </Stack>
+                    <PreviewZoomControls zoom={zoom} onChange={setZoom} disabled={previewFailed} />
+                </DialogTitle>
+                <DialogContent sx={{ p: 0, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+                    {previewFailed ? <Alert severity="error">Не удалось загрузить иллюстрацию. Закройте предпросмотр и повторите попытку.</Alert>
+                        : <ImageFilePreview url={block.src} name={block.alt} zoom={zoom} onError={() => setPreviewFailed(true)} />}
+                </DialogContent>
+            </Dialog> : null}
         </Box>
     );
 };

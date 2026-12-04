@@ -68,15 +68,13 @@ async def seed(output: Path) -> None:
             await uow.profiles.add(Profile(id=login, full_name=item["full_name"], phone="+79991234567", mail=mail))
             if item["role_id"] == 3:
                 await uow.company_contacts.add(CompanyContact(id=login, company_name="QA47 " + label, inn=item["inn"], phone="+79991234567", mail="Не указано", address="QA47 fixture", note=batch))
+            if item["role_id"] == 3:
+                continue
             account = await client.provision_direct_credentials(account_id=stable_iam_account_id(login), login=login, role=technical_role_name(item["role_id"]), password=item["password"])
             auth_status = "pending" if status == "review" else "blocked" if status == "inactive" else "active"
             if account.auth_status != auth_status:
                 await client.update_status(account_id=str(account.id), auth_status=auth_status, actor_account_id=None, actor_session_id=None)
             await uow.user_auth_accounts.add(UserAuthAccount(id_user=login, provider="iam", external_subject_id=str(account.id), external_username=login, is_active=True))
-            if label == "ORDINARY":
-                # Historical numeric messenger identity, used only as a fixture
-                # to exercise the registered/manual-contractor distinction.
-                await uow.user_auth_accounts.add(UserAuthAccount(id_user=login, provider="telegram", external_subject_id=str(8_000_000_000 + secrets.randbelow(1_000_000_000)), is_active=True))
             if label.startswith("REVIEW_"):
                 await uow.user_contact_channels.upsert_channel(user_id=login, channel_type="email", channel_value=mail, is_verified=label == "REVIEW_VERIFIED", is_primary=True)
         await uow.session.flush()

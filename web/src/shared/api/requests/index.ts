@@ -1,7 +1,4 @@
 export * from './createRequest';
-export * from './getContractorRequestView';
-export * from './getOfferedRequests';
-export * from './getOpenRequests';
 export * from './getRequestDetails';
 export * from './getRequestEconomists';
 export * from './getRequests';

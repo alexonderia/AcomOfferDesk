@@ -27,6 +27,41 @@
 содержимого подтверждение заблокировано до успешного обновления предпросмотра.
 Не добавленный адрес в поле ввода также проверяется перед подтверждением.
 
+Окно проверки начинается с компактной сводки: номер заявки,
+срок, сумма, публичные вложения и список получателей. Описание и закрытые
+исходники раскрываются отдельно; исходники не входят в письма. Файлы открываются
+в штатном предпросмотре по компактным кнопкам-пилюлям с полным именем в подсказке.
+У каждого адресата есть отдельные кнопки «Карточка» и «Письмо»; одновременно
+раскрыта одна панель получателя. HTML-письмо и редактор темы/текста имеют свои
+переключатели раскрытия. По умолчанию письма и редакторы свёрнуты. Сводка показывает,
+используется ли один шаблон или несколько вариантов писем. Персональные правки
+сохраняются при сворачивании и смене получателя. Предупреждения остаются видимыми,
+а при изменениях кнопка обновления писем доступна в закреплённой нижней панели;
+подтверждение заблокировано до успешного обновления.
+
+Открытая проверка восстанавливается после обновления страницы в той же вкладке
+и под тем же аккаунтом. Снимок заявки, исходные файлы и сформированная спецификация
+хранятся локально в IndexedDB; выбор получателей, персональные правки писем,
+добавленные адреса и незавершённый ввод — в sessionStorage. Срок восстановления —
+24 часа. После восстановления нужно обновить письма: backend заново проверяет
+получателей с сохранёнными исключениями и правками. Для спецификации старше
+45 минут обновляется серверное подтверждение; ошибка обновления блокирует создание
+и позволяет повторить подготовку. Режим без почты не требует обновления писем.
+Отмена проверки, успешная отправка/создание и выход из аккаунта удаляют сохранённую
+проверку. При недоступном хранилище работа продолжается с предупреждением о том,
+что обновление страницы может потерять данные. Сохранение проверки не создаёт
+заявку и не отправляет письма.
+
+У каждого адресата своё превью и отдельные правки. Кнопка «Карточка»
+в строке получателя раскрывает сведения о компании, ИНН и контактах связанного
+контрагента. Карточка загружается существующим API контрагентов, который повторно
+проверяет права и область доступа. В компактной карточке подписи расположены рядом
+со значениями; пустые поля и email, совпадающий с адресом доставки, не повторяются.
+При переключении адресата или закрытии проверки
+загрузка отменяется, поздний ответ не подменяет карточку другого получателя.
+Для дополнительного адреса без карточки и для недоступной карточки показываются
+отдельные пояснения. Сам просмотр сведений не изменяет письмо и не запускает отправку.
+
 Preview и отправка принимают `email_options` с `excluded_emails` и `overrides`
 (`to_email`, `subject`, `body_text`); создание заявки передаёт тот же объект JSON
 в одноимённом multipart-поле. Редактор получает `body_text` без персонального кода.
@@ -47,11 +82,14 @@ Preview и отправка принимают `email_options` с `excluded_emai
   адреса и использует ту же проверку permission, области редактирования и статуса
   `open`, что отправка. Данные и вложения берутся из сохранённой заявки.
 - Оба endpoint возвращают `data.messages` (`to_email`, `kind`, `subject`,
-  `html_content`, `text_content`, `body_text`, `attachments`) и `data.warnings`. Отбор адресатов,
+  `html_content`, `text_content`, `body_text`, `attachments`, `recipient_kind`,
+  `recipient_user_id`, `can_view_recipient`) и `data.warnings`. Идентификатор карточки
+  возвращается только при разрешённом просмотре профиля и области контрагента;
+  отсутствующий `can_view_recipient` не разрешает загрузку карточки. Отбор адресатов,
   шаблоны и лимиты вложений общие с отправкой; дубли адресов исключаются. При создании
   учитываются доступные активные контрагенты и дополнительные адреса; в карточке —
   только дополнительные адреса. Preview не публикует письма/события, не создаёт
-  приглашений и действующих reply tokens. Вместо персонального кода показано пояснение.
+  действующих reply tokens. Вместо персонального кода показано пояснение.
 - Содержимое HTML показывается в iframe с пустым sandbox и ограничивающей CSP;
   шрифты Alabuga Sans встраиваются из общего модуля `documentFonts`, без сетевых
   запросов из iframe. Вложения открываются существующим локальным/авторизованным viewer.
@@ -59,7 +97,6 @@ Preview и отправка принимают `email_options` с `excluded_emai
   срок сбора откликов и инструкцию нажать «Ответить», указать стоимость, сроки
   поставки и условия оплаты, приложить КП и сохранить тему и цитату исходного письма.
   Приглашение, ссылки на вход и автоматическая презентация для регистрации исключены.
-  Отдельная отправка приглашений контрагентам использует свой прежний сценарий.
 - Для активных привязанных контрагентов сохраняется персональный код и автоматическая
   привязка ответа к КП. Ответы с остальных адресов поступают в почтовый ящик;
   автоматического создания аккаунта/КП для них нет. Preview предупреждает об этом.
@@ -104,61 +141,18 @@ worker переносит ID в результат, а backend использу�
 
 2. Поток процессных уведомлений (централизованный путь):
 - `offer.created`
-- `message.created`
 - `request.status_changed`
 - `system.warning`
 
-## WebSocket Каналы (Текущее Состояние)
+## WebSocket и realtime envelope
 
-- Основной канал realtime: `/api/v1/ws/realtime?ticket=...`.
-- Через `/ws/realtime` работают и чат, и центр уведомлений.
-- Для `/ws/realtime` используется ws-ticket с `purpose = realtime_ws`.
-- `purpose = chat_ws` удален из backend/frontend контрактов.
-- `notification.created` отправляется после успешного создания записи в `user_notifications` (best-effort: offline user не ошибка, ошибка отправки только логируется).
-- `/api/v1/ws/chat` удален. Единый websocket transport в браузере: только `/api/v1/ws/realtime`.
-- Backend wire-протокол чата использует только canonical event types `chat.*`:
-  - `chat.message.created`
-  - `chat.message.delivered`
-  - `chat.message.read`
-  - `chat.typing.started`
-  - `chat.typing.stopped`
-- Inbound client request types остаются без изменений: `message.send`, `message.read`, `typing.start`, `typing.stop`, `chat.sync`.
-
-Перед каждой командой, кроме отписки, backend заново проверяет активный MAIN
-профиль, IAM-привязку, текущие IAM role/auth status, required actions и permissions.
-При недоступности IAM команда отклоняется. Рассылка сообщений также проверяет
-актуальную identity и область каждого получателя; `users.id_role` не заменяет
-IAM-роль. События `typing.start/stop` требуют права отправки в выбранный чат.
-
-Время жизни соединения ограничено `exp` access token, с которым выпущен билет;
-билет не может пережить этот token. По истечении backend закрывает соединение с
-`4401`, существующий frontend выполняет refresh и reconnect. Это ограничение
-распространяется и на получение уведомлений через единый transport.
-
-## Контракт Realtime Envelope
-
-Базовый формат для всех realtime-событий:
-
-```json
-{
-  "type": "chat.message.created",
-  "event_id": "uuid",
-  "ts": "2026-05-22T12:00:00Z",
-  "data": {}
-}
-```
-
-Примеры:
-
-- `notification.created`:
-  - `data.notification` — объект уведомления для UI;
-  - `data.has_unread` — флаг red dot.
-- `chat.message.created`:
-  - `data.chat_id`, `data.message`.
-- `chat.message.read`:
-  - `data.chat_id`, `data.user_id`, `data.message_ids`, `data.last_read_message_id`.
-- `chat.typing.started` / `chat.typing.stopped`:
-  - `data.chat_id`, `data.user_id`.
+`/ws/realtime` доставляет `connection.ready`, `notification.created`,
+`notification.read`, `notification.read_all`, `system.toast` сотрудникам.
+Подключение использует одноразовый билет с TTL не больше access session.
+Envelope: `type`, `event_id`, `ts`, `request_id`, `data`.
+Клиентские chat subscribe/send/read/sync/typing команды не поддерживаются.
+Runtime `UnifiedRealtimeRuntime` использует `notifications.realtime` для доставки
+между workers; chat runtime и exchange удалены.
 
 ## Пайплайн процессных уведомлений
 
@@ -201,7 +195,6 @@ Exchange / queue / routing keys:
   "entity_id": "123",
   "request_id": 42,
   "offer_id": 123,
-  "chat_id": 123,
   "message_id": 555,
   "dedupe_key": "offer.created:123",
   "payload": {}
@@ -210,7 +203,7 @@ Exchange / queue / routing keys:
 
 Правила:
 - `event_id`, `event_type`, `occurred_at` — обязательны.
-- `actor_user_id`, `entity_type/entity_id`, `request_id/offer_id/chat_id/message_id`, `dedupe_key` — опциональны.
+- `actor_user_id`, `entity_type/entity_id`, `request_id/offer_id/message_id`, `dedupe_key` — опциональны.
 - `payload` по умолчанию `{}`.
 
 ## Транзакция и публикация
@@ -260,20 +253,13 @@ Sender регистрируется в `main.py`; сервис не импорт
 - тип/severity уведомления: `offer.created` / `info`;
 - заголовок: `Новое коммерческое предложение`.
 
-2. `message.created`
-- получатели: участники чата, кроме автора;
-- если передан `payload.recipient_user_ids`, используется он (сохраняет логику suppress для открытого чата, уже рассчитанную в `OfferService`);
-- тип/severity уведомления: `message.created` / `info`;
-- заголовок: `Новое сообщение`;
-- ссылка: `/offers/{offer_id}/workspace`.
-
-3. `request.status_changed`
+2. `request.status_changed`
 - получатель: владелец заявки (`request.id_user`);
 - автор события исключается;
 - тип/severity уведомления: `request.status_changed` / `info`;
 - заголовок: `Статус заявки изменен`.
 
-4. `system.warning`
+3. `system.warning`
 - получатели должны быть явно переданы в payload (`recipient_user_id` или `recipients`/`recipient_user_ids`);
 - если получатель не указан, событие пропускается с warning.
 
@@ -440,7 +426,7 @@ This file documents the current notification delivery contract.
 - Queue: `notify.email`.
 - Routing key: `email.send`.
 - Preference modes: `email_only`, `none`, and response-only `custom`.
-- Per-type preference shape: `{"chat|request|offer|system": {"email": boolean}}`.
+- Per-type preference shape: `{"request|offer|system": {"email": boolean}}`.
 - Worker environment: `RABBITMQ_URL`, SMTP keys, `EMAIL_ADDRESS`, `EMAIL_APP_PASSWORD`, `EMAIL_FROM_NAME`, `EMAIL_DEDUP_TTL_SECONDS`, and `EMAIL_SPAM_COOLDOWN_SECONDS`.
 - Existing messenger-related database values remain storage compatibility only and must not be exposed as notification channels.
 
@@ -461,7 +447,7 @@ This file documents the current notification delivery contract.
 ### 6. Tests Required
 
 - Unit: email-only preference modes and per-type persistence.
-- Integration: request, offer, chat, and user-status events preserve in-app/process events.
+- Integration: request, offer, and user-status events preserve in-app/process events.
 - Worker: application imports, binds only `notify.email`, and publishes email delivery results.
 - Contract: unsupported channel keys are rejected and no messenger fields are returned by profile endpoints.
 

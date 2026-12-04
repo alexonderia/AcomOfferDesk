@@ -7,29 +7,11 @@ from typing import Any
 from app.core.config import settings
 from app.core.uow import UnitOfWork
 from app.repositories.notifications import NotificationRepository
-from app.services.contractor_units import ContractorUnitService
 from app.services.notifications import NotificationService
 from app.services.notification_factory import build_notification_service
 from shared.normalization import as_optional_int as _as_optional_int
 from shared.normalization import normalize_optional_str as _normalize_optional_str
-from shared.notification_copy import (
-    message_created_body,
-    message_created_title,
-    offer_created_body,
-    offer_created_title,
-    offer_status_changed_body,
-    offer_status_changed_title,
-    offer_updated_body,
-    offer_updated_title,
-    request_created_body,
-    request_created_title,
-    request_deadline_changed_body,
-    request_deadline_changed_title,
-    request_files_changed_body,
-    request_files_changed_title,
-    request_status_changed_body,
-    request_status_changed_title,
-)
+from shared.notification_copy import offer_created_body, offer_created_title, offer_status_changed_body, offer_status_changed_title, offer_updated_body, offer_updated_title, request_created_body, request_created_title, request_deadline_changed_body, request_deadline_changed_title, request_files_changed_body, request_files_changed_title, request_status_changed_body, request_status_changed_title
 from shared.process_notifications import PROCESS_EVENT_TYPES, ProcessNotificationEvent
 from shared.reliable_consumer import PermanentMessageError
 
@@ -152,9 +134,6 @@ class ProcessNotificationEventHandler:
         if event.event_type == "offer.status_changed":
             await self._handle_offer_status_event(uow=uow, service=service, repo=repo, event=event)
             return
-        if event.event_type == "message.created":
-            await self._handle_message_created(uow=uow, service=service, repo=repo, event=event)
-            return
         if event.event_type == "request.files_changed":
             await self._handle_request_files_changed(uow=uow, service=service, repo=repo, event=event)
             return
@@ -238,64 +217,6 @@ class ProcessNotificationEventHandler:
             },
         )
 
-    async def _handle_message_created(
-        self,
-        *,
-        uow: UnitOfWork,
-        service: NotificationService,
-        repo: NotificationRepository,
-        event: ProcessNotificationEvent,
-    ) -> None:
-        payload = event.payload or {}
-        if "recipient_user_ids" in payload:
-            raw_recipients = payload.get("recipient_user_ids")
-            is_sequence = isinstance(raw_recipients, Sequence) and not isinstance(raw_recipients, (str, bytes))
-            recipients = _normalize_user_ids(raw_recipients if is_sequence else [])
-        elif "recipients" in payload:
-            raw_recipients = payload.get("recipients")
-            is_sequence = isinstance(raw_recipients, Sequence) and not isinstance(raw_recipients, (str, bytes))
-            recipients = _normalize_user_ids(raw_recipients if is_sequence else [])
-        else:
-            recipients = []
-
-        if "recipient_user_ids" not in payload and "recipients" not in payload and uow.chats is not None and event.chat_id is not None:
-            recipients = await uow.chats.list_active_participant_user_ids(chat_id=event.chat_id)
-            recipients = _normalize_user_ids(recipients)
-        if event.actor_user_id is not None:
-            recipients = [user_id for user_id in recipients if user_id != event.actor_user_id]
-        recipients = await self._filter_center_recipients(uow=uow, user_ids=recipients)
-        if not recipients:
-            return
-
-        filtered_recipients: list[str] = []
-        for user_id in recipients:
-            if await self._is_duplicate(repo=repo, user_id=user_id, notification_type=event.event_type, event=event):
-                continue
-            filtered_recipients.append(user_id)
-        if not filtered_recipients:
-            return
-
-        await service.create_many_for_users(
-            user_ids=filtered_recipients,
-            notification_type="message.created",
-            severity="info",
-            title=message_created_title(),
-            body=message_created_body(request_id=event.request_id)
-            if event.request_id is not None
-            else "В чате появилось новое сообщение.",
-            entity_type="message",
-            entity_id=event.message_id,
-            link_url=f"/offers/{event.offer_id}/workspace" if event.offer_id is not None else None,
-            payload={
-                "event_id": event.event_id,
-                "dedupe_key": event.dedupe_key,
-                "request_id": event.request_id,
-                "offer_id": event.offer_id,
-                "chat_id": event.chat_id,
-                "message_id": event.message_id,
-                "actor_user_id": event.actor_user_id,
-            },
-        )
 
     async def _handle_offer_status_event(
         self,
@@ -370,16 +291,7 @@ class ProcessNotificationEventHandler:
         if responsible_user_id is None and request_row is not None:
             responsible_user_id = _normalize_optional_str(getattr(request_row, "id_user", None))
 
-        if new_status == "open" and event.request_id is not None:
-            if responsible_user_id is not None:
-                recipients.append(responsible_user_id)
-            recipients.extend(
-                await self._collect_visible_contractor_recipients_for_request(
-                    uow=uow,
-                    request_id=event.request_id,
-                )
-            )
-        elif responsible_user_id is not None:
+        if responsible_user_id is not None:
             recipients.append(responsible_user_id)
 
         if event.actor_user_id is not None:
@@ -434,12 +346,6 @@ class ProcessNotificationEventHandler:
             request_row = await uow.requests.get_by_id(request_id=event.request_id)
             if request_row is not None:
                 responsible_user_id = _normalize_optional_str(getattr(request_row, "id_user", None)) or responsible_user_id
-            recipients.extend(
-                await self._collect_visible_contractor_recipients_for_request(
-                    uow=uow,
-                    request_id=event.request_id,
-                )
-            )
         elif not recipients:
             recipients = _normalize_user_ids(payload.get("recipient_user_ids") or payload.get("recipients") or [])
         recipients = _normalize_user_ids([responsible_user_id, *recipients])
@@ -496,12 +402,6 @@ class ProcessNotificationEventHandler:
         recipients = []
         if request_row is not None:
             recipients.append(getattr(request_row, "id_user", None))
-        offer_rows = await uow.offers.list_by_request(request_id=event.request_id)
-        recipients.extend(
-            offer.id_user
-            for offer in offer_rows
-            if offer.status in {"submitted", "accepted"}
-        )
         normalized_recipients = _normalize_user_ids(recipients)
         if event.actor_user_id is not None:
             normalized_recipients = [user_id for user_id in normalized_recipients if user_id != event.actor_user_id]
@@ -565,7 +465,7 @@ class ProcessNotificationEventHandler:
         if offer_author_user_id is None and offer_row is not None:
             offer_author_user_id = _normalize_optional_str(getattr(offer_row, "id_user", None))
 
-        recipients = _normalize_user_ids([responsible_user_id, offer_author_user_id])
+        recipients = _normalize_user_ids([responsible_user_id])
         if event.actor_user_id is not None:
             recipients = [user_id for user_id in recipients if user_id != event.actor_user_id]
         recipients = await self._filter_center_recipients(uow=uow, user_ids=recipients)
@@ -1093,25 +993,6 @@ class ProcessNotificationEventHandler:
             return True
         return False
 
-    async def _collect_visible_contractor_recipients_for_request(
-        self,
-        *,
-        uow: UnitOfWork,
-        request_id: str,
-    ) -> list[str]:
-        if uow.requests is None or uow.users is None:
-            return []
-        request = await uow.requests.get_by_id(request_id=request_id)
-        if request is None:
-            return []
-        visible_contractor_user_ids = await uow.requests.list_active_visible_contractor_user_ids(
-            request_id=request_id,
-            contractor_role_id=settings.contractor_role_id,
-        )
-        return await ContractorUnitService(users=uow.users).filter_contractor_user_ids_for_request_owner(
-            contractor_user_ids=visible_contractor_user_ids,
-            request_owner_user_id=request.id_user,
-        )
 
     async def _filter_center_recipients(
         self,
@@ -1131,7 +1012,7 @@ class ProcessNotificationEventHandler:
         filtered: list[str] = []
         for user_id in normalized:
             role_id = role_by_user_id.get(user_id)
-            if role_id is None:
+            if role_id is None or role_id == settings.contractor_role_id:
                 continue
             filtered.append(user_id)
         return filtered

@@ -55,7 +55,7 @@ class _EmailAuthAccountsRepo:
 
 class _EmailUsersRepo:
     async def get_by_id(self, user_id: str):
-        return SimpleNamespace(id=user_id, status="review")
+        return SimpleNamespace(id=user_id, status="active")
 
 
 class _EmailVerificationProfilesRepo:
@@ -305,7 +305,7 @@ def test_review_inactive_blacklist_are_blocked_for_protected_endpoint(
     status,
 ):
     user = make_current_user(
-        role_id=settings.contractor_role_id,
+        role_id=settings.economist_role_id,
         status=status,
         permissions={PermissionCodes.FILES_DOWNLOAD, PermissionCodes.REQUESTS_READ},
     )
@@ -324,8 +324,8 @@ def test_request_email_verification_allows_review_contractor_only_for_limited_ac
     make_current_user,
 ):
     review_contractor = make_current_user(
-        role_id=settings.contractor_role_id,
-        status="review",
+        role_id=settings.economist_role_id,
+        status="active",
         permissions={PermissionCodes.PROFILE_MANAGE_OWN},
     )
     set_current_user(review_contractor)
@@ -357,7 +357,7 @@ def test_request_email_verification_blocks_inactive_user(
     make_current_user,
 ):
     inactive_user = make_current_user(
-        role_id=settings.contractor_role_id,
+        role_id=settings.economist_role_id,
         status="inactive",
         permissions={PermissionCodes.PROFILE_MANAGE_OWN},
     )
@@ -427,8 +427,8 @@ def test_request_email_verification_uses_fake_transport_and_deduplicates_repeat_
     set_current_user(
         make_current_user(
             user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            status="review",
+            role_id=settings.economist_role_id,
+            status="active",
             permissions={PermissionCodes.PROFILE_MANAGE_OWN},
         )
     )
@@ -505,8 +505,8 @@ def test_request_email_verification_rejects_email_used_by_another_profile(
     set_current_user(
         make_current_user(
             user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            status="review",
+            role_id=settings.economist_role_id,
+            status="active",
             permissions={PermissionCodes.PROFILE_MANAGE_OWN},
         )
     )

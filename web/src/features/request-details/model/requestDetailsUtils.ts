@@ -65,7 +65,6 @@ export const buildRequestDetailsSignature = (request: RequestDetails | null) => 
             status: offer.status,
             updated_at: offer.updated_at,
             amount: offer.offer_amount,
-            unread_messages_count: offer.unread_messages_count ?? 0,
             files: offer.files.map((file) => [file.id, file.name])
         })),
         files: request.files.map((file) => [file.id, file.name])

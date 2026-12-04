@@ -11,14 +11,11 @@
 - `CurrentUser.role_id` приходит из проверенного IAM system role и может использоваться domain policies как тип участника процесса.
 - Unit hierarchy и memberships ограничивают data scope независимо от functional permission.
 - Frontend permissions/actions служат для UX; enforcement остаётся на backend.
-- Проверка возможности входа контрагента (`GET /contractors/login-access`) доступна с `contractors.read`, `users.read` либо `offers.contractor_info.read` и с проверкой unit scope каждой цели. Последнее право позволяет показывать состояние в заявке/КП без отдельного права чтения справочника; contractor с этим правом ограничен собственной identity. Возвращаются только безопасные метаданные готовности входа из IAM; результат не выдаёт permissions и не заменяет проверку авторизации при входе. Подробности — [режим без почты](../operations/no-mail-accounts.md).
 
-## Registration lifecycle
+## Учётные записи сотрудников
 
 - `users.password.update` разрешает административный сброс только проверенным ролям `superadmin` и `admin`. Для администратора backend ограничивает цель своим подразделением и вложенными объединениями по активным memberships; карточки без подтверждённой области не получают `actions.can_reset_password`. Сброс своего пароля и паролей любых суперадминистраторов запрещён. Индивидуальные grants других ролей не снимают ролевое ограничение. IAM повторно проверяет роль, permission и сессию; подтверждение подразделения принимает только из доверенного внутреннего вызова Acom. [Контракт и порядок обновления](../operations/no-mail-accounts.md#административный-сброс-пароля-пользователя).
 
-- `users.registration.invite` — выпуск HMAC-подписанного stateless registration invite (MAIN invitation не хранит); contractor batch invite также допускает `contractors.manual.create`.
-- `users.registration.approve` — единственный переход саморегистрации `review → active` при verified primary email (superadmin/admin/security).
 
 ## Назначение роли «Оператор»
 
@@ -28,9 +25,9 @@
 
 ## Individual access
 
-Базовое чтение workspace КП у ВЭ/Э ограничено своим подразделением и потомками; расширение до корня требует соответствующего делегирования. Право просмотра не даёт изменения суммы/файлов КП. При рассылке чата существующая WebSocket-подписка повторно проверяется по текущему бизнес-статусу, активной IAM-привязке, актуальным permissions и области чата. Отзыв членства или grant закрывает доставку новых сообщений на открытом соединении.
+Базовое чтение workspace КП у ВЭ/Э ограничено своим подразделением и потомками; расширение до корня требует соответствующего делегирования. Право просмотра не даёт изменения суммы/файлов КП.
 
-`normative_files.read` разрешает скачать норматив без общего `files.download`; файлы заявок и КП это исключение не открывает. Сообщения чата во всех каналах ограничены 3000 символами после удаления внешних пробелов.
+`normative_files.read` разрешает скачать норматив без общего `files.download`; файлы заявок и КП это исключение не открывает.
 
 Скрытые исходные файлы из `request_hidden_files` доступны внутренним пользователям,
 которым доступна соответствующая заявка (`requests.read` или
@@ -241,65 +238,26 @@ proof.
 #### Correct
 - Treat root units as departments, allow unlimited nested units under the same root, keep contractors on department/root-unit bindings, and extend management scope through both the user hierarchy and the unit subtree chain.
 
-## Scenario: Contractor Root-Unit Scope And Bindings
+## Область справочника контрагентов
 
-### 1. Scope / Trigger
-- Trigger: contractor access moved from global visibility to root-unit-scoped visibility with new backend APIs, action flags, and duplicate-handling behavior during manual contractor creation.
+`ContractorUnitService` хранит привязки компании к корневым подразделениям.
+Сотрудник видит и использует контрагентов в разрешённой области; назначение
+привязок проверяет scope каждого корневого подразделения. Эти связи ограничивают
+справочник, выбор контрагента для ручного КП и рассылку спецификаций. Они не дают
+компании доступа к приложению. Backend проверяет область повторно при записи.
 
-### 2. Signatures
-- Backend APIs:
-  `GET /api/v1/contractors/{contractor_id}/root-units`
-  `PUT /api/v1/contractors/{contractor_id}/root-units`
-  `POST /api/v1/users/manual-contractors`
-  manual contractor creation inside manual-offer flow
-- Backend services:
-  `ContractorUnitService.get_contractor_root_unit_bindings(...)`
-  `ContractorUnitService.bind_user_to_root_units(...)`
-  `ContractorUnitService.filter_contractor_user_ids_for_request_owner(...)`
-  `ContractorUnitService.can_contractor_access_request_owner(...)`
-- Frontend contract surface:
-  contractor/user actions include `can_manage_contractor_unit_bindings`
+## Контрагенты и редактирование КП
 
-### 3. Contracts
-- Root-unit bindings use real `units` / `unit_members` data only. Scope means the selected root unit plus its full subtree.
-- `GET /api/v1/contractors/{id}/root-units` response includes:
-  `contractor_user_id: string`
-  `can_manage: boolean`
-  `items: [{ unit_id, unit_name, is_bound, can_manage }]`
-- `PUT /api/v1/contractors/{id}/root-units` request body includes:
-  `root_unit_ids: number[]`
-- Backend action flags must expose `can_manage_contractor_unit_bindings` for contractor rows/cards so the frontend can render the checkbox section without inventing its own permission logic.
-- Contractor-visible request lists, contractor request view/file access, outbound notifications, and offer-related contractor fanout must filter recipients by the contractor's bound root-unit scope.
-- `ContractorUnitService` is organizational-scope-only: it calculates effective root units and their intersections, but does not inspect Request lifecycle, assignment state, or the request owner's role. `RequestPolicy.is_contractor_request_lifecycle_eligible(...)` denies contractor discovery while the current owner is an Operator; this is a negative lifecycle invariant, not a whitelist of publishable roles.
-- Manual contractor creation must check duplicates by full name, INN, company name, or email before creating a new user.
-- If a duplicate contractor already exists in another root-unit scope, the system must add the creator's effective root-unit binding instead of creating a second contractor.
-- If no duplicate exists, the newly created manual contractor must be bound to the creator's effective root-unit scope immediately.
+У контрагентов нет runtime identity и application permissions. Роль 3 в основной
+БД классифицирует запись компании и сохраняет FK КП; это не право входа. IAM seed
+не создаёт и не активирует роль `contractor`. Вход с прежней identity запрещён.
+Права `chat.*`, `department.chats.*`, `offers.create`, `offers.files.upload`, `offers.files.delete`, `requests.open.read`, `requests.offered.read`,
+`requests.contractor_view.read`, `users.registration.invite` удалены из vocabulary.
 
-### 4. Validation & Error Matrix
-- Caller lacks contractor-management rights -> root-unit binding endpoints stay forbidden.
-- Caller is `admin` / `superadmin` -> binding endpoints allowed even without explicit contractor delegation token role.
-- Reading bindings (`GET /root-units`) is allowed for callers who can read the contractor profile (`contractors.profile.read`) OR manage bindings (`can_manage_contractor_unit_bindings`); admins manage status without `contractors.profile.read`, so the read gate must not require profile-read alone.
-- Contractor is not bound to the request owner's root-unit subtree -> request list entry, request details, file access, email fanout, and status-event notifications must exclude that contractor.
-- Additional email maps to an existing contractor account outside visible root-unit scope -> skip recipient.
-- Additional email maps to an existing contractor account inside visible root-unit scope -> allow invited-contractor email content.
-- Duplicate lookup returns more than one contractor -> reject creation with a conflict instead of guessing which record to reuse.
-
-### 5. Good/Base/Bad Cases
-- Good: a contractor bound to root unit `Finance` sees only requests created inside `Finance` and its descendants, and receives only matching notifications.
-- Base: an admin opens contractor details, toggles root-unit checkboxes, saves bindings, and the same contractor's visibility updates without any frontend-only permission override.
-- Bad: a contractor with no binding to the request owner's subtree still receives `request.created` email notifications because the service reused a global contractor list.
-
-### 6. Tests Required
-- Backend unit: manual contractor creation reuses an existing contractor and binds it to the creator's effective root-unit scope.
-- Backend unit/integration: request-created notification fanout excludes contractors outside the bound root-unit subtree.
-- Backend integration: additional email mapped to an economist-created contractor account is still filtered by root-unit scope.
-- Backend integration: an Operator-owned request is hidden from a same-root Contractor in the list, detail, create-offer and request-file paths; after the normal owner-assignment action to a non-Operator, normal root-scope and hidden checks decide access.
-- Frontend unit: contractor details dialog loads root-unit bindings, toggles checkboxes, and submits `root_unit_ids`.
-- Frontend type/DTO checks: contractor actions mapping keeps `manage_contractor_unit_bindings` aligned with backend payloads.
-
-### 7. Wrong vs Correct
-#### Wrong
-- Treat contractor visibility as global after approval and only hide explicitly blocked contractors, while the root-unit checkbox state affects UI labels only.
-
-#### Correct
-- Treat contractor root-unit bindings as an enforcement input across request visibility, file access, and notification fanout, and expose only a thin action-driven checkbox UI on the frontend.
+Экономист изменяет сумму и файлы КП своих действующих заявок через `offers.update`
+вместе с соответствующими atomic permissions (`offers.amount.update`,
+`offers.details.update`); статус — через `offers.status.update`. Источник КП
+не влияет на право изменения. Для чужой заявки действуют отдельные scope и
+`department.offers.*`; `department.requests.update` права изменения КП не выдаёт.
+Удалённые КП и закрытые/отменённые заявки не изменяются. Action flags соответствуют
+серверной проверке. Данные контрагента редактируют сотрудники с правами справочника.

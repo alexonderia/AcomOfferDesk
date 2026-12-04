@@ -1,6 +1,6 @@
 # AcomOfferDesk
 
-AcomOfferDesk — monorepo приложения для заявок, предложений, подрядчиков, файлов, чатов, планов и уведомлений.
+AcomOfferDesk — monorepo приложения для заявок, предложений, контрагентов, файлов, планов и уведомлений.
 
 ## Пакеты
 
@@ -17,3 +17,8 @@ AcomOfferDesk — monorepo приложения для заявок, предл�
 - IAM владеет credentials, sessions, system roles, role permissions и account grants.
 - Acom владеет users business records, units, memberships, data scope и domain policies.
 - Frontend использует backend-provided permissions/actions только для UX; backend остаётся enforcement point.
+
+Контрагенты ведутся как записи справочника: прямого доступа и переписки в приложении нет.
+КП создаются сотрудниками или автоматическим приёмом почты. Экономист редактирует
+КП своих действующих заявок. История удаления и восстановления —
+[паспорт изменения](../reports/2026-12-02-contractor-access-and-chat-removal.md).

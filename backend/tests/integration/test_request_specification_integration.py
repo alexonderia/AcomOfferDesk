@@ -173,7 +173,6 @@ def test_additional_source_is_private_and_requires_upload_permission_and_scope(
     store = AsyncMock(return_value=SimpleNamespace(id=12))
     monkeypatch.setattr(FileService, "_store", store)
     public_event = AsyncMock()
-    monkeypatch.setattr(RequestService, "_schedule_contractor_request_outbound", public_event)
     parse = Mock(side_effect=AssertionError("Additional hidden uploads must not run extraction"))
     monkeypatch.setattr(requests_api.RequestSpecificationService, "_parse", parse)
     document = Document()

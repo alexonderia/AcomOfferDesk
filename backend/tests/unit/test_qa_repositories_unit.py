@@ -6,7 +6,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.repositories.users import UserRepository
-from app.repositories.chats import ChatRepository
 from app.repositories.feedback import FeedBackRepository
 
 
@@ -56,19 +55,3 @@ async def test_feedback_roundtrip_author_search_and_pagination_preserve_legacy_u
     page, total = await repo.list_page(search='', author_user_id=None, sort_by='created_at', sort_order='desc', limit=1, offset=2)
     assert total == 3 and page[0].text == 'old feedback'
     assert page[0].author_user_id is None and page[0].created_at is None
-
-
-@pytest.mark.asyncio
-async def test_chat_reconciliation_adds_new_manager_and_revokes_previous_manager(qa_session):
-    s = qa_session
-    await s.execute(text('INSERT INTO chats VALUES (10)'))
-    repo = ChatRepository(s)
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'old-lead'}, primary_user_ids={'owner', 'contractor'})
-    assert set(await repo.list_active_participant_user_ids(chat_id=10)) == {'owner', 'contractor', 'old-lead'}
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'new-lead'}, primary_user_ids={'owner', 'contractor'})
-    assert set(await repo.list_active_participant_user_ids(chat_id=10)) == {'owner', 'contractor', 'new-lead'}
-    old = await repo.get_active_participant(chat_id=10, user_id='old-lead')
-    assert old is None
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'new-lead'}, primary_user_ids={'owner', 'contractor'})
-    count = (await s.execute(text('SELECT count(*) FROM chat_participants'))).scalar_one()
-    assert count == 4

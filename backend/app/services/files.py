@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
@@ -133,13 +133,6 @@ class FileService:
         _ = offer_id
         return await self._store(upload=upload)
 
-    async def create_chat_temp_file(self, *, offer_id: int, upload: PreparedUpload) -> File:
-        _ = offer_id
-        return await self._store(upload=upload)
-
-    async def create_chat_message_file(self, *, offer_id: int, upload: PreparedUpload) -> File:
-        _ = offer_id
-        return await self._store(upload=upload)
 
     async def create_normative_file(self, *, upload: PreparedUpload) -> File:
         return await self._store(upload=upload)

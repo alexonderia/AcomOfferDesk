@@ -55,25 +55,11 @@ class UserRoleService:
         if user.id_role == settings.superadmin_role_id:
             raise Forbidden("Роль суперадминистратора нельзя изменить")
 
+        if user.id_role == settings.contractor_role_id or role_id == settings.contractor_role_id:
+            raise Conflict("Контрагенты ведутся в справочнике и не могут получать роль сотрудника")
         allowed_role_ids = _role_update_options_for_user(current_user)
         if role_id not in allowed_role_ids:
             raise Forbidden("Выбранная роль недоступна для назначения")
-
-        changing_kind = (user.id_role == settings.contractor_role_id) != (role_id == settings.contractor_role_id)
-        if changing_kind and current_user.role_id != settings.superadmin_role_id:
-            raise Forbidden("Преобразование сотрудника и контрагента доступно только суперадминистратору")
-        if changing_kind and role_id == settings.contractor_role_id:
-            has_requests = getattr(self._users, "has_owned_requests", None)
-            if callable(has_requests) and await has_requests(user_id=user.id):
-                raise Conflict("Перед преобразованием назначьте другого ответственного за заявки сотрудника")
-            parents = dict(await self._users.list_active_units())
-            if any(member_user == user.id and parents.get(unit_id) is not None for member_user, unit_id in await self._users.list_active_unit_memberships()):
-                raise Conflict("Перед преобразованием в контрагента оставьте только привязки к корневым подразделениям")
-        if changing_kind and user.id_role == settings.contractor_role_id:
-            has_offers = getattr(self._users, "has_contractor_offers", None)
-            if callable(has_offers) and await has_offers(user_id=user.id):
-                raise Conflict("У контрагента есть коммерческие предложения. Преобразование нарушит их связи")
-
         await self._ensure_target_root_scope(
             current_user=current_user,
             target_user_id=user.id,

@@ -21,14 +21,8 @@ from app.api.v1.auth import iam_bff_router
 from app.domain.exceptions import Conflict, Forbidden, NotFound, ServiceUnavailable, Unauthorized, UploadRejected
 from app.infrastructure.db import engine
 from app.infrastructure.email_delivery_consumer import EmailDeliveryConsumerRuntime
-from app.infrastructure.delayed_notification_consumer import DelayedNotificationConsumerRuntime
 from app.infrastructure.process_notification_consumer import ProcessNotificationConsumerRuntime
-from app.realtime.runtime import (
-    ChatRealtimeRuntime,
-    UnifiedRealtimeRuntime,
-    set_chat_runtime,
-    set_unified_realtime_runtime,
-)
+from app.realtime.runtime import UnifiedRealtimeRuntime, set_unified_realtime_runtime
 from app.services.files import FileService
 from app.services.background_work import BackgroundWorkRuntime
 
@@ -77,8 +71,6 @@ _DIRECT_PUBLIC_DETAIL_TRANSLATIONS = {
     "Insufficient permissions to send request email notifications": "Недостаточно прав для отправки дополнительных уведомлений по заявке.",
     "Operator can update status only for own requests": "Изменение статуса оператором доступно только для собственных заявок.",
     "Request is outside your management scope": "Действие недоступно: заявка вне вашего контура управления.",
-    "Insufficient permissions to view chat": "Недостаточно прав для просмотра чата.",
-    "Insufficient permissions to send chat message": "Недостаточно прав для отправки сообщения в чат.",
     "Insufficient permissions to view workspace": "Недостаточно прав для просмотра рабочего пространства.",
     "Password is managed by the identity provider": "Пароль управляется провайдером аутентификации.",
 }
@@ -186,18 +178,14 @@ async def lifespan(_: FastAPI):
     leader_lock = _PollingLeaderLock(Path('/tmp/acom_offerdesk_reply_polling.lock'))
     is_leader = leader_lock.try_acquire()
     await FileService().ensure_bucket_exists()
-    realtime_runtime = ChatRealtimeRuntime()
-    unified_realtime_runtime = UnifiedRealtimeRuntime(manager=realtime_runtime.manager)
-    set_chat_runtime(realtime_runtime)
+    unified_realtime_runtime = UnifiedRealtimeRuntime()
     set_unified_realtime_runtime(unified_realtime_runtime)
     set_notification_sender(unified_realtime_runtime.send_to_user)
-    await realtime_runtime.start()
     await unified_realtime_runtime.start()
     background_work_runtime = BackgroundWorkRuntime()
     await background_work_runtime.start()
     email_delivery_runtime = EmailDeliveryConsumerRuntime()
     process_notification_runtime = ProcessNotificationConsumerRuntime()
-    delayed_notification_runtime = DelayedNotificationConsumerRuntime()
     try:
         await email_delivery_runtime.start()
     except Exception:
@@ -206,10 +194,6 @@ async def lifespan(_: FastAPI):
         await process_notification_runtime.start()
     except Exception:
         logger.exception("Process notification consumer failed to start; backend will continue without it")
-    try:
-        await delayed_notification_runtime.start()
-    except Exception:
-        logger.exception("Delayed notification consumer failed to start; backend will continue without it")
 
     task: asyncio.Task[None] | None = None
     if is_leader and settings.email_enabled:
@@ -226,11 +210,9 @@ async def lifespan(_: FastAPI):
             await task
         await email_delivery_runtime.stop()
         await process_notification_runtime.stop()
-        await delayed_notification_runtime.stop()
         await background_work_runtime.stop()
         await unified_realtime_runtime.stop()
         set_notification_sender(None)
-        await realtime_runtime.stop()
         if is_leader:
             leader_lock.release()
 
@@ -339,8 +321,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         status_code=500,
         content={"detail": _normalize_public_error_detail(status_code=500, detail=None)},
     )
-
-
 
 
 @app.exception_handler(RequestValidationError)

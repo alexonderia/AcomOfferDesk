@@ -3,582 +3,376 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogContent,
-  Divider,
-  IconButton,
-  Stack,
-  Switch,
-  Tooltip,
-  Typography
-} from '@mui/material';
+import { Box, Button, CircularProgress, Dialog, DialogContent, Divider, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useAuth } from '@app/providers/AuthProvider';
 import { UnavailabilityManagementSection, UnavailabilityPeriodEditor } from '@entities/unavailability';
 import { ActionButton } from '@shared/components/ActionButton';
 import { ValidatedTextField } from '@shared/components/forms/ValidatedTextField';
 import { requestEmailVerification } from '@shared/api/auth/emailVerification';
-import {
-  getCurrentUserProfile,
-  getMyNotificationPreferences,
-  setMyUnavailabilityPeriod,
-  type CurrentUserProfile,
-  type NotificationPreferenceType,
-  type NotificationPreferences,
-  updateMyCompanyContacts,
-  updateMyNotificationPreferences,
-  updateMyProfile
-} from '@shared/api/users/getCurrentUserProfile';
-import { ROLE } from '@shared/constants/roles';
+import { getCurrentUserProfile, getMyNotificationPreferences, setMyUnavailabilityPeriod, type CurrentUserProfile, type NotificationPreferenceType, type NotificationPreferences, updateMyNotificationPreferences, updateMyProfile } from '@shared/api/users/getCurrentUserProfile';
 import { PasswordChangeForm } from '@shared/components/PasswordChangeForm';
 import { useLiveValidatedForm } from '@shared/lib/forms';
 import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
 import { useSystemToasts, useToastMessageEffect } from '@shared/ui/toasts';
 import { z } from 'zod';
-
 const fallbackText = 'Не указано';
 const defaultDbPlaceholder = 'не указано';
-
 const inputFieldSx = {
-  '& .MuiOutlinedInput-root': {
-    borderRadius: 1,
-    backgroundColor: 'background.paper'
-  }
-};
-
-const smallEditButtonSx = {
-  borderRadius: 1,
-  textTransform: 'none',
-  minWidth: 0,
-  px: 1.25
-};
-
-const submitButtonSx = {
-  borderRadius: 1,
-  textTransform: 'none',
-  py: 1.25,
-  fontSize: 16,
-  fontWeight: 700,
-  boxShadow: 'none'
-};
-
-const notificationMatrixSx = {
-  display: 'grid',
-  gridTemplateColumns: {
-    xs: 'minmax(108px, 1fr) minmax(72px, 1fr)',
-    sm: 'minmax(128px, 1.1fr) minmax(96px, 1fr)'
-  },
-  border: '1px solid',
-  borderColor: 'divider',
-  borderRadius: 1,
-  overflow: 'hidden'
-};
-
-const notificationMatrixCellSx = {
-  px: { xs: 1, sm: 1.25 },
-  py: 1,
-  minHeight: 52,
-  display: 'flex',
-  alignItems: 'center'
-};
-
-const notificationMatrixHeaderCellSx = {
-  ...notificationMatrixCellSx,
-  justifyContent: 'center',
-  backgroundColor: 'action.hover',
-  fontWeight: 700
-};
-
-const infoTooltipComponentsProps = {
-  tooltip: {
-    sx: {
-      maxWidth: 360,
-      p: 1.25,
-      borderRadius: 1.5
+    '& .MuiOutlinedInput-root': {
+        borderRadius: 1,
+        backgroundColor: 'background.paper'
     }
-  },
-  popper: {
-    modifiers: [
-      {
-        name: 'offset',
-        options: {
-          offset: [0, 8]
-        }
-      }
-    ]
-  }
 };
-
+const smallEditButtonSx = {
+    borderRadius: 1,
+    textTransform: 'none',
+    minWidth: 0,
+    px: 1.25
+};
+const submitButtonSx = {
+    borderRadius: 1,
+    textTransform: 'none',
+    py: 1.25,
+    fontSize: 16,
+    fontWeight: 700,
+    boxShadow: 'none'
+};
+const notificationMatrixSx = {
+    display: 'grid',
+    gridTemplateColumns: {
+        xs: 'minmax(108px, 1fr) minmax(72px, 1fr)',
+        sm: 'minmax(128px, 1.1fr) minmax(96px, 1fr)'
+    },
+    border: '1px solid',
+    borderColor: 'divider',
+    borderRadius: 1,
+    overflow: 'hidden'
+};
+const notificationMatrixCellSx = {
+    px: { xs: 1, sm: 1.25 },
+    py: 1,
+    minHeight: 52,
+    display: 'flex',
+    alignItems: 'center'
+};
+const notificationMatrixHeaderCellSx = {
+    ...notificationMatrixCellSx,
+    justifyContent: 'center',
+    backgroundColor: 'action.hover',
+    fontWeight: 700
+};
+const infoTooltipComponentsProps = {
+    tooltip: {
+        sx: {
+            maxWidth: 360,
+            p: 1.25,
+            borderRadius: 1.5
+        }
+    },
+    popper: {
+        modifiers: [
+            {
+                name: 'offset',
+                options: {
+                    offset: [0, 8]
+                }
+            }
+        ]
+    }
+};
 const isPlaceholderValue = (value: string) => value.trim().toLowerCase() === defaultDbPlaceholder;
-
 const optionalEmail = z
-  .string()
-  .trim()
-  .refine(
-    (value) => value.length === 0 || isPlaceholderValue(value) || z.string().email().safeParse(value).success,
-    'Введите корректный email'
-  );
-
+    .string()
+    .trim()
+    .refine((value) => value.length === 0 || isPlaceholderValue(value) || z.string().email().safeParse(value).success, 'Введите корректный email');
 const profileSchema = z.object({
-  full_name: z.string().trim().min(1, 'Введите ФИО'),
-  phone: z.string().trim().min(1, 'Введите телефон'),
-  mail: optionalEmail
+    full_name: z.string().trim().min(1, 'Введите ФИО'),
+    phone: z.string().trim().min(1, 'Введите телефон'),
+    mail: optionalEmail
 });
-
-const companySchema = z.object({
-  inn: z.string().trim().min(1, 'Введите ИНН'),
-  company_name: z.string().trim().min(1, 'Введите наименование'),
-  company_phone: z.string().trim().min(1, 'Введите телефон'),
-  company_mail: optionalEmail,
-  address: z.string().trim(),
-  note: z.string().trim()
-});
-
 const notificationContactsSchema = z.object({
-  notification_email: optionalEmail
+    notification_email: optionalEmail
 });
-
 const unavailabilitySchema = z
-  .object({
+    .object({
     status: z.enum(['sick', 'vacation', 'fired', 'maternity', 'business_trip', 'unavailable']),
     started_at: z.string().min(1, 'Выберите дату начала'),
     ended_at: z.string().min(1, 'Выберите дату окончания')
-  })
-  .refine((values) => new Date(values.ended_at).getTime() >= new Date(values.started_at).getTime(), {
+})
+    .refine((values) => new Date(values.ended_at).getTime() >= new Date(values.started_at).getTime(), {
     message: 'Дата окончания должна быть не раньше даты начала',
     path: ['ended_at']
-  });
-
+});
 type ProfileFormValues = z.infer<typeof profileSchema>;
-type CompanyFormValues = z.infer<typeof companySchema>;
 type NotificationContactsFormValues = z.infer<typeof notificationContactsSchema>;
 type UnavailabilityFormValues = z.infer<typeof unavailabilitySchema>;
-
 type ProfileButtonProps = {
-  iconOnly?: boolean;
-  sidebar?: boolean;
+    iconOnly?: boolean;
+    sidebar?: boolean;
 };
-
 const NOTIFICATION_TYPE_META: Array<{
-  type: NotificationPreferenceType;
-  label: string;
-  description: string;
+    type: NotificationPreferenceType;
+    label: string;
+    description: string;
 }> = [
-  {
-    type: 'chat',
-    label: 'Сообщения',
-    description: 'Новые сообщения в чатах по заявкам и коммерческим предложениям.'
-  },
-  {
-    type: 'request',
-    label: 'Заявки',
-    description: 'Новые заявки и изменения по заявкам, которые вам доступны.'
-  },
-  {
-    type: 'offer',
-    label: 'КП',
-    description: 'Изменения статусов и важные события по коммерческим предложениям.'
-  }
+    {
+        type: 'request',
+        label: 'Заявки',
+        description: 'Новые заявки и изменения по заявкам, которые вам доступны.'
+    },
+    {
+        type: 'offer',
+        label: 'КП',
+        description: 'Изменения статусов и важные события по коммерческим предложениям.'
+    }
 ];
-
-const DataRow = ({ label, value }: { label: string; value: string | null }) => (
-  <Stack
-    direction={{ xs: 'column', sm: 'row' }}
-    spacing={{ xs: 0.5, sm: 2 }}
-    alignItems={{ xs: 'flex-start', sm: 'center' }}
-  >
+const DataRow = ({ label, value }: {
+    label: string;
+    value: string | null;
+}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }}>
     <Typography sx={{ width: { sm: 170 }, color: 'text.primary' }}>{label}</Typography>
     <Typography color={value ? 'text.primary' : 'text.secondary'}>{value ?? fallbackText}</Typography>
-  </Stack>
-);
-
-const InfoTooltip = ({ title, iconSize = 18 }: { title: ReactNode; iconSize?: number }) => (
-  <Tooltip title={title} arrow placement="top" describeChild componentsProps={infoTooltipComponentsProps}>
-    <Box
-      component="span"
-      sx={{
+  </Stack>);
+const InfoTooltip = ({ title, iconSize = 18 }: {
+    title: ReactNode;
+    iconSize?: number;
+}) => (<Tooltip title={title} arrow placement="top" describeChild componentsProps={infoTooltipComponentsProps}>
+    <Box component="span" sx={{
         display: 'inline-flex',
         alignItems: 'center',
         verticalAlign: 'middle',
         lineHeight: 0
-      }}
-    >
+    }}>
       <IconButton size="small" sx={{ color: 'text.secondary', p: 0.25 }} tabIndex={0}>
-        <InfoOutlinedIcon sx={{ fontSize: iconSize }} />
+        <InfoOutlinedIcon sx={{ fontSize: iconSize }}/>
       </IconButton>
     </Box>
-  </Tooltip>
-);
-
-const NotificationChannelRow = ({
-  label,
-  value,
-  onEdit,
-  editVariant = 'outlined'
-}: {
-  label: string;
-  value: string;
-  onEdit: () => void;
-  editVariant?: 'outlined' | 'contained';
-}) => (
-  <Stack
-    direction={{ xs: 'column', sm: 'row' }}
-    spacing={{ xs: 1, sm: 2 }}
-    alignItems={{ xs: 'flex-start', sm: 'center' }}
-    justifyContent="space-between"
-  >
-    <Stack
-      direction={{ xs: 'column', sm: 'row' }}
-      spacing={{ xs: 0.5, sm: 2 }}
-      alignItems={{ xs: 'flex-start', sm: 'center' }}
-      sx={{ minWidth: 0, flex: 1 }}
-    >
+  </Tooltip>);
+const NotificationChannelRow = ({ label, value, onEdit, editVariant = 'outlined' }: {
+    label: string;
+    value: string;
+    onEdit: () => void;
+    editVariant?: 'outlined' | 'contained';
+}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems={{ xs: 'flex-start', sm: 'center' }} sx={{ minWidth: 0, flex: 1 }}>
       <Typography sx={{ width: { sm: 80 }, flexShrink: 0, fontWeight: 600 }}>{label}</Typography>
-      <Typography
-        color={value === fallbackText ? 'text.secondary' : 'text.primary'}
-        sx={{ minWidth: 0, wordBreak: 'break-word' }}
-      >
+      <Typography color={value === fallbackText ? 'text.secondary' : 'text.primary'} sx={{ minWidth: 0, wordBreak: 'break-word' }}>
         {value}
       </Typography>
     </Stack>
-    <Button
-      variant={editVariant}
-      size="small"
-      startIcon={<EditOutlined fontSize="small" />}
-      sx={smallEditButtonSx}
-      onClick={onEdit}
-      aria-label={`Изменить ${label}`}
-    />
-  </Stack>
-);
-
-const SectionHeader = ({
-  title,
-  onEdit,
-  showEdit = false,
-  infoContent
-}: {
-  title: string;
-  onEdit?: () => void;
-  showEdit?: boolean;
-  infoContent?: ReactNode;
-}) => (
-  <Stack
-    direction={{ xs: 'column', sm: 'row' }}
-    spacing={1}
-    alignItems={{ xs: 'flex-start', sm: 'center' }}
-    justifyContent="space-between"
-  >
+    <Button variant={editVariant} size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit} aria-label={`Изменить ${label}`}/>
+  </Stack>);
+const SectionHeader = ({ title, onEdit, showEdit = false, infoContent }: {
+    title: string;
+    onEdit?: () => void;
+    showEdit?: boolean;
+    infoContent?: ReactNode;
+}) => (<Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
     <Stack direction="row" spacing={0.75} alignItems="center">
       <Typography variant="h5" fontWeight={600} lineHeight={1}>
         {title}
       </Typography>
-      {infoContent ? <InfoTooltip title={infoContent} /> : null}
+      {infoContent ? <InfoTooltip title={infoContent}/> : null}
     </Stack>
-    {showEdit && onEdit ? (
-      <Button
-        variant="outlined"
-        size="small"
-        startIcon={<EditOutlined fontSize="small" />}
-        sx={smallEditButtonSx}
-        onClick={onEdit}
-      />
-    ) : null}
-  </Stack>
-);
-
+    {showEdit && onEdit ? (<Button variant="outlined" size="small" startIcon={<EditOutlined fontSize="small"/>} sx={smallEditButtonSx} onClick={onEdit}/>) : null}
+  </Stack>);
 const normalizeOptional = (value: string) => {
-  const trimmed = value.trim();
-  if (trimmed.length === 0 || isPlaceholderValue(trimmed)) {
-    return undefined;
-  }
-  return trimmed;
+    const trimmed = value.trim();
+    if (trimmed.length === 0 || isPlaceholderValue(trimmed)) {
+        return undefined;
+    }
+    return trimmed;
 };
-
 const sanitizeDefaultValue = (value: string | null) => (value && isPlaceholderValue(value) ? '' : value ?? '');
-
-const renderNotificationInfo = (
-  <Box sx={{ maxWidth: 340, py: 0.5 }}>
+const renderNotificationInfo = (<Box sx={{ maxWidth: 340, py: 0.5 }}>
     <Typography variant="body2" sx={{ mb: 1 }}>
       Для каждого типа уведомлений можно отдельно включить или отключить доставку по email.
     </Typography>
-  </Box>
-);
-
+  </Box>);
 export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButtonProps) => {
-  const theme = useTheme();
-  const { session } = useAuth();
-  const { showSuccessToast, showSystemToast } = useSystemToasts();
-  const [open, setOpen] = useState(false);
-  const [openProfile, setOpenProfile] = useState(false);
-  const [openCompany, setOpenCompany] = useState(false);
-  const [openNotificationContacts, setOpenNotificationContacts] = useState(false);
-  const [openUnavailability, setOpenUnavailability] = useState(false);
-  const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
-  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSavingNotificationPreferences, setIsSavingNotificationPreferences] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useToastMessageEffect({ message: error });
-
-  const {
-    register: registerProfile,
-    handleSubmit: handleProfileSubmit,
-    formState: { errors: profileErrors, isSubmitting: isSubmittingProfile },
-    reset: resetProfile
-  } = useLiveValidatedForm<ProfileFormValues>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { full_name: '', phone: '', mail: '' }
-  });
-
-  const {
-    register: registerCompany,
-    handleSubmit: handleCompanySubmit,
-    formState: { errors: companyErrors, isSubmitting: isSubmittingCompany },
-    reset: resetCompany
-  } = useLiveValidatedForm<CompanyFormValues>({
-    resolver: zodResolver(companySchema),
-    defaultValues: { inn: '', company_name: '', company_phone: '', company_mail: '', address: '', note: '' }
-  });
-
-  const {
-    register: registerNotificationContacts,
-    handleSubmit: handleNotificationContactsSubmit,
-    formState: {
-      errors: notificationContactsErrors,
-      isSubmitting: isSubmittingNotificationContacts
-    },
-    reset: resetNotificationContacts
-  } = useLiveValidatedForm<NotificationContactsFormValues>({
-    resolver: zodResolver(notificationContactsSchema),
-    defaultValues: { notification_email: '' }
-  });
-
-  const {
-    register: registerUnavailability,
-    handleSubmit: handleUnavailabilitySubmit,
-    watch: watchUnavailability,
-    setValue: setUnavailabilityValue,
-    formState: { errors: unavailabilityErrors, isSubmitting: isSubmittingUnavailability },
-    reset: resetUnavailability
-  } = useLiveValidatedForm<UnavailabilityFormValues>({
-    resolver: zodResolver(unavailabilitySchema),
-    defaultValues: { status: 'unavailable', started_at: '', ended_at: '' }
-  });
-
-  useEffect(() => {
-    if (!profile) {
-      return;
-    }
-
-    resetProfile({
-      full_name: profile.fullName ?? '',
-      phone: profile.phone ?? '',
-      mail: sanitizeDefaultValue(profile.mail)
+    const theme = useTheme();
+    const { session } = useAuth();
+    const { showSuccessToast, showSystemToast } = useSystemToasts();
+    const [open, setOpen] = useState(false);
+    const [openProfile, setOpenProfile] = useState(false);
+    const [openNotificationContacts, setOpenNotificationContacts] = useState(false);
+    const [openUnavailability, setOpenUnavailability] = useState(false);
+    const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
+    const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSavingNotificationPreferences, setIsSavingNotificationPreferences] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    useToastMessageEffect({ message: error });
+    const { register: registerProfile, handleSubmit: handleProfileSubmit, formState: { errors: profileErrors, isSubmitting: isSubmittingProfile }, reset: resetProfile } = useLiveValidatedForm<ProfileFormValues>({
+        resolver: zodResolver(profileSchema),
+        defaultValues: { full_name: '', phone: '', mail: '' }
     });
-
-    resetCompany({
-      inn: profile.company.inn ?? '',
-      company_name: profile.company.companyName ?? '',
-      company_phone: profile.company.phone ?? '',
-      company_mail: sanitizeDefaultValue(profile.company.mail),
-      address: sanitizeDefaultValue(profile.company.address),
-      note: sanitizeDefaultValue(profile.company.note)
+    const { register: registerNotificationContacts, handleSubmit: handleNotificationContactsSubmit, formState: { errors: notificationContactsErrors, isSubmitting: isSubmittingNotificationContacts }, reset: resetNotificationContacts } = useLiveValidatedForm<NotificationContactsFormValues>({
+        resolver: zodResolver(notificationContactsSchema),
+        defaultValues: { notification_email: '' }
     });
-
-    resetNotificationContacts({
-      notification_email: sanitizeDefaultValue(notificationPreferences?.email ?? profile.mail)
+    const { register: registerUnavailability, handleSubmit: handleUnavailabilitySubmit, watch: watchUnavailability, setValue: setUnavailabilityValue, formState: { errors: unavailabilityErrors, isSubmitting: isSubmittingUnavailability }, reset: resetUnavailability } = useLiveValidatedForm<UnavailabilityFormValues>({
+        resolver: zodResolver(unavailabilitySchema),
+        defaultValues: { status: 'unavailable', started_at: '', ended_at: '' }
     });
-
-    resetUnavailability({
-      status: 'unavailable',
-      started_at: '',
-      ended_at: ''
-    });
-  }, [
-    profile,
-    notificationPreferences,
-    resetCompany,
-    resetNotificationContacts,
-    resetProfile,
-    resetUnavailability
-  ]);
-
-  const loadProfile = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await getCurrentUserProfile();
-      const preferences = await getMyNotificationPreferences();
-      setProfile(data);
-      setNotificationPreferences(preferences);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить профиль');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const openDialog = async () => {
-    setOpen(true);
-    if (isLoading || profile) {
-      return;
-    }
-    await loadProfile();
-  };
-
-  const showCompanyInfo = (profile?.roleId ?? session?.roleId) === ROLE.CONTRACTOR;
-  const showContractorNotificationSettings = (profile?.roleId ?? session?.roleId) === ROLE.CONTRACTOR;
-  const canEditProfile = Boolean(profile?.actions.manage_own_profile);
-  const canEditCompany = Boolean(profile?.actions.manage_company_contacts);
-  const canSetUnavailability = Boolean(profile?.actions.manage_own_unavailability);
-
-  const notificationRows = useMemo(() => NOTIFICATION_TYPE_META, []);
-
-  const onSubmitProfile = async (values: ProfileFormValues) => {
-    setError(null);
-    try {
-      const normalizedMail = normalizeOptional(values.mail);
-      const currentMail = normalizeOptional(profile?.mail ?? '');
-      const normalizedMailLower = normalizedMail?.toLowerCase();
-      const currentMailLower = currentMail?.toLowerCase() ?? '';
-      const shouldRequestVerification = Boolean(normalizedMailLower) && normalizedMailLower !== currentMailLower;
-      const nextProfile = await updateMyProfile({
-        full_name: values.full_name.trim(),
-        phone: values.phone.trim(),
-        mail: normalizedMail
-      });
-      let verificationDetail: string | null = null;
-      if (shouldRequestVerification && normalizedMail) {
-        const verificationResult = (session?.emailEnabled ?? true) ? await requestEmailVerification(normalizedMail) : { detail: 'Email сохранён. Почтовый сервис отключён.' };
-        verificationDetail = verificationResult.detail;
-      }
-      setProfile(nextProfile);
-      setOpenProfile(false);
-      if (verificationDetail) {
-        showSystemToast({ severity: 'info', message: verificationDetail });
-      }
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить личные данные');
-    }
-  };
-
-  const onSubmitCompany = async (values: CompanyFormValues) => {
-    setError(null);
-    try {
-      const nextProfile = await updateMyCompanyContacts({
-        inn: values.inn.trim(),
-        company_name: values.company_name.trim(),
-        company_phone: values.company_phone.trim(),
-        company_mail: normalizeOptional(values.company_mail),
-        address: normalizeOptional(values.address),
-        note: normalizeOptional(values.note)
-      });
-      setProfile(nextProfile);
-      setOpenCompany(false);
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить данные компании');
-    }
-  };
-
-  const onSubmitNotificationContacts = async (values: NotificationContactsFormValues) => {
-    if (!profile) {
-      return;
-    }
-
-    setError(null);
-    try {
-      const normalizedEmail = normalizeOptional(values.notification_email);
-      const currentEmail = normalizeOptional(notificationPreferences?.email ?? profile.mail ?? '');
-
-      let nextProfile = profile;
-      let verificationDetail: string | null = null;
-
-      if (normalizedEmail && normalizedEmail.toLowerCase() !== (currentEmail ?? '').toLowerCase()) {
-        nextProfile = await updateMyProfile({
-          full_name: profile.fullName ?? '',
-          phone: profile.phone ?? '',
-          mail: normalizedEmail
+    useEffect(() => {
+        if (!profile) {
+            return;
+        }
+        resetProfile({
+            full_name: profile.fullName ?? '',
+            phone: profile.phone ?? '',
+            mail: sanitizeDefaultValue(profile.mail)
         });
-      }
 
-      if (normalizedEmail) {
-        const verificationResult = (session?.emailEnabled ?? true) ? await requestEmailVerification(normalizedEmail) : { detail: 'Email сохранён. Почтовый сервис отключён.' };
-        verificationDetail = verificationResult.detail;
-      }
-
-      const nextPreferences = await getMyNotificationPreferences();
-      setProfile(nextProfile);
-      setNotificationPreferences(nextPreferences);
-      setOpenNotificationContacts(false);
-
-      if (verificationDetail) {
-        showSystemToast({ severity: 'info', message: verificationDetail });
-      }
-      showSuccessToast('Email для уведомлений обновлён.');
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить способы уведомлений');
-    }
-  };
-
-  const saveNotificationPreferences = async (
-    nextPreferences: Partial<Record<NotificationPreferenceType, { email?: boolean }>>
-  ) => {
-    setError(null);
-    setIsSavingNotificationPreferences(true);
-    try {
-      const updatedPreferences = await updateMyNotificationPreferences({ preferences: nextPreferences });
-      setNotificationPreferences(updatedPreferences);
-      showSuccessToast('Настройки уведомлений сохранены.');
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось сохранить настройки уведомлений');
-    } finally {
-      setIsSavingNotificationPreferences(false);
-    }
-  };
-
-  const handleNotificationTypeChannelChange = (
-    notificationType: NotificationPreferenceType,
-    checked: boolean
-  ) => {
-    void saveNotificationPreferences({
-      [notificationType]: {
-        email: checked
-      }
-    });
-  };
-
-  const onSubmitUnavailability = async (values: UnavailabilityFormValues) => {
-    setError(null);
-    try {
-      const nextProfile = await setMyUnavailabilityPeriod({
-        status: values.status,
-        started_at: new Date(values.started_at).toISOString(),
-        ended_at: new Date(values.ended_at).toISOString()
-      });
-      setProfile(nextProfile);
-      setOpenUnavailability(false);
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить нерабочий период');
-    }
-  };
-
-  return (
-    <>
-      {sidebar ? (
-        <Tooltip title="Профиль" placement="right" enterDelay={150} disableHoverListener={!iconOnly}>
+        resetNotificationContacts({
+            notification_email: sanitizeDefaultValue(notificationPreferences?.email ?? profile.mail)
+        });
+        resetUnavailability({
+            status: 'unavailable',
+            started_at: '',
+            ended_at: ''
+        });
+    }, [
+        profile,
+        notificationPreferences,
+        resetNotificationContacts,
+        resetProfile,
+        resetUnavailability
+    ]);
+    const loadProfile = async () => {
+        setIsLoading(true);
+        setError(null);
+        try {
+            const data = await getCurrentUserProfile();
+            const preferences = await getMyNotificationPreferences();
+            setProfile(data);
+            setNotificationPreferences(preferences);
+        }
+        catch (loadError) {
+            setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить профиль');
+        }
+        finally {
+            setIsLoading(false);
+        }
+    };
+    const openDialog = async () => {
+        setOpen(true);
+        if (isLoading || profile) {
+            return;
+        }
+        await loadProfile();
+    };
+    const showNotificationSettings = Boolean(profile);
+    const canEditProfile = Boolean(profile?.actions.manage_own_profile);
+    const canSetUnavailability = Boolean(profile?.actions.manage_own_unavailability);
+    const notificationRows = useMemo(() => NOTIFICATION_TYPE_META, []);
+    const onSubmitProfile = async (values: ProfileFormValues) => {
+        setError(null);
+        try {
+            const normalizedMail = normalizeOptional(values.mail);
+            const currentMail = normalizeOptional(profile?.mail ?? '');
+            const normalizedMailLower = normalizedMail?.toLowerCase();
+            const currentMailLower = currentMail?.toLowerCase() ?? '';
+            const shouldRequestVerification = Boolean(normalizedMailLower) && normalizedMailLower !== currentMailLower;
+            const nextProfile = await updateMyProfile({
+                full_name: values.full_name.trim(),
+                phone: values.phone.trim(),
+                mail: normalizedMail
+            });
+            let verificationDetail: string | null = null;
+            if (shouldRequestVerification && normalizedMail) {
+                const verificationResult = (session?.emailEnabled ?? true) ? await requestEmailVerification(normalizedMail) : { detail: 'Email сохранён. Почтовый сервис отключён.' };
+                verificationDetail = verificationResult.detail;
+            }
+            setProfile(nextProfile);
+            setOpenProfile(false);
+            if (verificationDetail) {
+                showSystemToast({ severity: 'info', message: verificationDetail });
+            }
+        }
+        catch (submitError) {
+            setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить личные данные');
+        }
+    };
+    const onSubmitNotificationContacts = async (values: NotificationContactsFormValues) => {
+        if (!profile) {
+            return;
+        }
+        setError(null);
+        try {
+            const normalizedEmail = normalizeOptional(values.notification_email);
+            const currentEmail = normalizeOptional(notificationPreferences?.email ?? profile.mail ?? '');
+            let nextProfile = profile;
+            let verificationDetail: string | null = null;
+            if (normalizedEmail && normalizedEmail.toLowerCase() !== (currentEmail ?? '').toLowerCase()) {
+                nextProfile = await updateMyProfile({
+                    full_name: profile.fullName ?? '',
+                    phone: profile.phone ?? '',
+                    mail: normalizedEmail
+                });
+            }
+            if (normalizedEmail) {
+                const verificationResult = (session?.emailEnabled ?? true) ? await requestEmailVerification(normalizedEmail) : { detail: 'Email сохранён. Почтовый сервис отключён.' };
+                verificationDetail = verificationResult.detail;
+            }
+            const nextPreferences = await getMyNotificationPreferences();
+            setProfile(nextProfile);
+            setNotificationPreferences(nextPreferences);
+            setOpenNotificationContacts(false);
+            if (verificationDetail) {
+                showSystemToast({ severity: 'info', message: verificationDetail });
+            }
+            showSuccessToast('Email для уведомлений обновлён.');
+        }
+        catch (submitError) {
+            setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить способы уведомлений');
+        }
+    };
+    const saveNotificationPreferences = async (nextPreferences: Partial<Record<NotificationPreferenceType, {
+        email?: boolean;
+    }>>) => {
+        setError(null);
+        setIsSavingNotificationPreferences(true);
+        try {
+            const updatedPreferences = await updateMyNotificationPreferences({ preferences: nextPreferences });
+            setNotificationPreferences(updatedPreferences);
+            showSuccessToast('Настройки уведомлений сохранены.');
+        }
+        catch (submitError) {
+            setError(submitError instanceof Error ? submitError.message : 'Не удалось сохранить настройки уведомлений');
+        }
+        finally {
+            setIsSavingNotificationPreferences(false);
+        }
+    };
+    const handleNotificationTypeChannelChange = (notificationType: NotificationPreferenceType, checked: boolean) => {
+        void saveNotificationPreferences({
+            [notificationType]: {
+                email: checked
+            }
+        });
+    };
+    const onSubmitUnavailability = async (values: UnavailabilityFormValues) => {
+        setError(null);
+        try {
+            const nextProfile = await setMyUnavailabilityPeriod({
+                status: values.status,
+                started_at: new Date(values.started_at).toISOString(),
+                ended_at: new Date(values.ended_at).toISOString()
+            });
+            setProfile(nextProfile);
+            setOpenUnavailability(false);
+        }
+        catch (submitError) {
+            setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить нерабочий период');
+        }
+    };
+    return (<>
+      {sidebar ? (<Tooltip title="Профиль" placement="right" enterDelay={150} disableHoverListener={!iconOnly}>
           <Box component="span" sx={{ display: 'block', width: '100%' }}>
-            <ActionButton
-              kind="custom"
-              showNavigationIcons={false}
-              onClick={() => void openDialog()}
-              aria-label="Открыть профиль"
-              sx={{
+            <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
                 width: '100%',
                 minHeight: 42,
                 minWidth: 0,
@@ -587,39 +381,29 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
                 px: iconOnly ? 0 : 1.75,
                 gap: iconOnly ? 0 : 1.25,
                 transition: 'padding 0.32s ease, gap 0.32s ease'
-              }}
-            >
+            }}>
               <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
-                <PersonOutlineRounded fontSize="small" />
+                <PersonOutlineRounded fontSize="small"/>
               </Box>
-              <Typography
-                sx={{
-                  maxWidth: iconOnly ? 0 : 160,
-                  opacity: iconOnly ? 0 : 1,
-                  transform: iconOnly ? 'translateX(-4px)' : 'translateX(0)',
-                  overflow: 'hidden',
-                  textOverflow: 'clip',
-                  whiteSpace: 'nowrap',
-                  fontSize: 14,
-                  fontWeight: 500,
-                  lineHeight: 1.2,
-                  transition: 'max-width 0.34s ease, opacity 0.24s ease, transform 0.34s ease'
-                }}
-              >
+              <Typography sx={{
+                maxWidth: iconOnly ? 0 : 160,
+                opacity: iconOnly ? 0 : 1,
+                transform: iconOnly ? 'translateX(-4px)' : 'translateX(0)',
+                overflow: 'hidden',
+                textOverflow: 'clip',
+                whiteSpace: 'nowrap',
+                fontSize: 14,
+                fontWeight: 500,
+                lineHeight: 1.2,
+                transition: 'max-width 0.34s ease, opacity 0.24s ease, transform 0.34s ease'
+            }}>
                 Профиль
               </Typography>
             </ActionButton>
           </Box>
-        </Tooltip>
-      ) : iconOnly ? (
-        <Tooltip title="Профиль" placement="right" enterDelay={150}>
+        </Tooltip>) : iconOnly ? (<Tooltip title="Профиль" placement="right" enterDelay={150}>
           <Box component="span" sx={{ display: 'block', width: '100%' }}>
-            <ActionButton
-              kind="custom"
-              showNavigationIcons={false}
-              onClick={() => void openDialog()}
-              aria-label="Открыть профиль"
-              sx={{
+            <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
                 width: '100%',
                 minHeight: 42,
                 minWidth: 0,
@@ -627,219 +411,112 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
                 justifyContent: 'center',
                 px: 0,
                 gap: 0
-              }}
-            >
+            }}>
               <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
-                <PersonOutlineRounded fontSize="small" />
+                <PersonOutlineRounded fontSize="small"/>
               </Box>
             </ActionButton>
           </Box>
-        </Tooltip>
-      ) : (
-        <Button
-          variant="outlined"
-          onClick={() => void openDialog()}
-          startIcon={<PersonOutlineRounded fontSize="small" />}
-          sx={{ minWidth: 124 }}
-        >
+        </Tooltip>) : (<Button variant="outlined" onClick={() => void openDialog()} startIcon={<PersonOutlineRounded fontSize="small"/>} sx={{ minWidth: 124 }}>
           Профиль
-        </Button>
-      )}
+        </Button>)}
 
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: dialogPaperSx }}>
         <DialogContent sx={dialogContentSx}>
-          {isLoading ? (
-            <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 240 }}>
-              <CircularProgress size={28} />
-            </Stack>
-          ) : !profile ? (
-            <Stack spacing={2} alignItems="flex-start" sx={{ minHeight: 240, justifyContent: 'center' }}>
+          {isLoading ? (<Stack alignItems="center" justifyContent="center" sx={{ minHeight: 240 }}>
+              <CircularProgress size={28}/>
+            </Stack>) : !profile ? (<Stack spacing={2} alignItems="flex-start" sx={{ minHeight: 240, justifyContent: 'center' }}>
               <Typography variant="body2" color="text.secondary">
                 Не удалось загрузить профиль. Попробуйте еще раз.
               </Typography>
               <Button variant="outlined" onClick={() => void loadProfile()}>
                 Повторить
               </Button>
-            </Stack>
-          ) : (
-            <Stack spacing={2}>
+            </Stack>) : (<Stack spacing={2}>
               <Stack spacing={1.5}>
-                <SectionHeader
-                  title="Личные данные"
-                  showEdit={canEditProfile}
-                  onEdit={() => setOpenProfile(true)}
-                />
-                <DataRow label="Логин" value={session?.login ?? profile?.userId ?? null} />
-                <DataRow label="ФИО" value={profile?.fullName ?? null} />
-                <DataRow label="Телефон" value={profile?.phone ?? null} />
-                <DataRow label="E-mail" value={profile?.mail ?? null} />
+                <SectionHeader title="Личные данные" showEdit={canEditProfile} onEdit={() => setOpenProfile(true)}/>
+                <DataRow label="Логин" value={session?.login ?? profile?.userId ?? null}/>
+                <DataRow label="ФИО" value={profile?.fullName ?? null}/>
+                <DataRow label="Телефон" value={profile?.phone ?? null}/>
+                <DataRow label="E-mail" value={profile?.mail ?? null}/>
               </Stack>
 
-              {open && profile.actions.manage_credentials ? (
-                <>
+              {open && profile.actions.manage_credentials ? (<>
                   <Divider />
                   <PasswordChangeForm />
-                </>
-              ) : null}
+                </>) : null}
 
-              {showCompanyInfo ? <Divider /> : null}
+              {null}
 
-              {canSetUnavailability ? (
-                <>
+              {canSetUnavailability ? (<>
                   <Stack spacing={1.5}>
-                    <UnavailabilityManagementSection
-                      currentPeriod={profile?.unavailablePeriod ?? null}
-                      periods={profile?.unavailablePeriods ?? []}
-                      canEdit
-                      isDialogOpen={openUnavailability}
-                      onOpenDialog={() => setOpenUnavailability(true)}
-                      onCloseDialog={() => setOpenUnavailability(false)}
-                      onSubmit={handleUnavailabilitySubmit((values) => void onSubmitUnavailability(values))}
-                      isSubmitting={isSubmittingUnavailability}
-                      dialogTitle="Установить нерабочий период"
-                      triggerLabel="Установить нерабочий период"
-                      submitLabel="Сохранить период"
-                      editor={
-                        <UnavailabilityPeriodEditor
-                          statusField={registerUnavailability('status')}
-                          statusValue={watchUnavailability('status')}
-                          startedAtField={registerUnavailability('started_at')}
-                          endedAtField={registerUnavailability('ended_at')}
-                          startedAtValue={watchUnavailability('started_at') ?? ''}
-                          endedAtValue={watchUnavailability('ended_at') ?? ''}
-                          onStartedAtChange={(value: string) =>
-                            setUnavailabilityValue('started_at', value, { shouldValidate: true, shouldDirty: true })
-                          }
-                          onEndedAtChange={(value: string) =>
-                            setUnavailabilityValue('ended_at', value, { shouldValidate: true, shouldDirty: true })
-                          }
-                          statusError={unavailabilityErrors.status?.message}
-                          startedAtError={unavailabilityErrors.started_at?.message}
-                          endedAtError={unavailabilityErrors.ended_at?.message}
-                        />
-                      }
-                    />
+                    <UnavailabilityManagementSection currentPeriod={profile?.unavailablePeriod ?? null} periods={profile?.unavailablePeriods ?? []} canEdit isDialogOpen={openUnavailability} onOpenDialog={() => setOpenUnavailability(true)} onCloseDialog={() => setOpenUnavailability(false)} onSubmit={handleUnavailabilitySubmit((values) => void onSubmitUnavailability(values))} isSubmitting={isSubmittingUnavailability} dialogTitle="Установить нерабочий период" triggerLabel="Установить нерабочий период" submitLabel="Сохранить период" editor={<UnavailabilityPeriodEditor statusField={registerUnavailability('status')} statusValue={watchUnavailability('status')} startedAtField={registerUnavailability('started_at')} endedAtField={registerUnavailability('ended_at')} startedAtValue={watchUnavailability('started_at') ?? ''} endedAtValue={watchUnavailability('ended_at') ?? ''} onStartedAtChange={(value: string) => setUnavailabilityValue('started_at', value, { shouldValidate: true, shouldDirty: true })} onEndedAtChange={(value: string) => setUnavailabilityValue('ended_at', value, { shouldValidate: true, shouldDirty: true })} statusError={unavailabilityErrors.status?.message} startedAtError={unavailabilityErrors.started_at?.message} endedAtError={unavailabilityErrors.ended_at?.message}/>}/>
                   </Stack>
                   <Divider />
-                </>
-              ) : null}
+                </>) : null}
 
-              {showCompanyInfo ? (
-                <Stack spacing={1.5}>
-                  <SectionHeader
-                    title="Данные компании"
-                    showEdit={canEditCompany}
-                    onEdit={() => setOpenCompany(true)}
-                  />
-                  <DataRow label="ИНН" value={profile?.company.inn ?? null} />
-                  <DataRow label="Наименование" value={profile?.company.companyName ?? null} />
-                  <DataRow label="Телефон" value={profile?.company.phone ?? null} />
-                  <DataRow label="E-mail" value={profile?.company.mail ?? null} />
-                  <DataRow label="Адрес" value={profile?.company.address ?? null} />
-                  <DataRow label="Доп. информация" value={profile?.company.note ?? null} />
-                </Stack>
-              ) : null}
+              {null}
 
-              {showCompanyInfo && showContractorNotificationSettings ? <Divider /> : null}
+              {null}
 
-              {showContractorNotificationSettings && notificationPreferences ? (
-                <Stack spacing={1.5}>
-                  <SectionHeader title="Уведомления" infoContent={renderNotificationInfo} />
+              {showNotificationSettings && notificationPreferences ? (<Stack spacing={1.5}>
+                  <SectionHeader title="Уведомления" infoContent={renderNotificationInfo}/>
                   <Typography variant="body2" color="text.secondary">
                     Настройте каналы отдельно для каждого типа уведомлений.
                   </Typography>
                   <Stack spacing={1.25}>
-                    <NotificationChannelRow
-                      label="Email"
-                      value={notificationPreferences.email ?? fallbackText}
-                      onEdit={() => setOpenNotificationContacts(true)}
-                    />
+                    <NotificationChannelRow label="Email" value={notificationPreferences.email ?? fallbackText} onEdit={() => setOpenNotificationContacts(true)}/>
                   </Stack>
                   <Box sx={notificationMatrixSx}>
-                    <Box sx={{ ...notificationMatrixHeaderCellSx, borderRight: '1px solid', borderColor: 'divider' }} />
+                    <Box sx={{ ...notificationMatrixHeaderCellSx, borderRight: '1px solid', borderColor: 'divider' }}/>
 
                     <Box sx={notificationMatrixHeaderCellSx}>
                       <Typography fontWeight={700}>Email</Typography>
                     </Box>
 
                     {notificationRows.flatMap((item, index) => {
-                      const isLastRow = index === notificationRows.length - 1;
-                      return [
-                        <Box
-                          key={`${item.type}-label`}
-                          sx={{
-                            ...notificationMatrixCellSx,
-                            borderBottom: isLastRow ? 'none' : '1px solid',
-                            borderColor: 'divider'
-                          }}
-                        >
+                    const isLastRow = index === notificationRows.length - 1;
+                    return [
+                        <Box key={`${item.type}-label`} sx={{
+                                ...notificationMatrixCellSx,
+                                borderBottom: isLastRow ? 'none' : '1px solid',
+                                borderColor: 'divider'
+                            }}>
                           <Stack direction="row" spacing={0.5} alignItems="center">
                             <Typography fontWeight={600} sx={{ fontSize: { xs: 14, sm: 14 } }}>
                               {item.label}
                             </Typography>
-                            <InfoTooltip title={item.description} iconSize={16} />
+                            <InfoTooltip title={item.description} iconSize={16}/>
                           </Stack>
                         </Box>,
-                        <Box
-                          key={`${item.type}-email`}
-                          sx={{
-                            ...notificationMatrixCellSx,
-                            justifyContent: 'center',
-                            borderBottom: isLastRow ? 'none' : '1px solid',
-                            borderRight: '1px solid',
-                            borderColor: 'divider'
-                          }}
-                        >
-                          <Switch
-                            checked={notificationPreferences.preferences[item.type].email}
-                            onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)}
-                            disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences}
-                          />
+                        <Box key={`${item.type}-email`} sx={{
+                                ...notificationMatrixCellSx,
+                                justifyContent: 'center',
+                                borderBottom: isLastRow ? 'none' : '1px solid',
+                                borderRight: '1px solid',
+                                borderColor: 'divider'
+                            }}>
+                          <Switch checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences}/>
                         </Box>
-                      ];
-                    })}
+                    ];
+                })}
                   </Box>
-                </Stack>
-              ) : null}
-            </Stack>
-          )}
+                </Stack>) : null}
+            </Stack>)}
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={openNotificationContacts}
-        onClose={() => setOpenNotificationContacts(false)}
-        fullWidth
-        maxWidth="sm"
-        PaperProps={{ sx: dialogPaperSx }}
-      >
+      <Dialog open={openNotificationContacts} onClose={() => setOpenNotificationContacts(false)} fullWidth maxWidth="sm" PaperProps={{ sx: dialogPaperSx }}>
         <DialogContent sx={dialogContentSx}>
-          <Stack
-            spacing={2}
-            component="form"
-            onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}
-          >
+          <Stack spacing={2} component="form" onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}>
             <Typography variant="h5" fontWeight={600} lineHeight={1}>
               Изменение почты для уведомлений
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Здесь можно указать новую почту и заново отправить письмо на подтверждение.
             </Typography>
-            <ValidatedTextField
-              label="Email для уведомлений"
-              fieldName="notification_email"
-              registration={registerNotificationContacts('notification_email')}
-              error={Boolean(notificationContactsErrors.notification_email)}
-              helperText={notificationContactsErrors.notification_email?.message}
-              sx={inputFieldSx}
-            />
-            <Button
-              type="submit"
-              variant="contained"
-              fullWidth
-              sx={submitButtonSx}
-              disabled={isSubmittingNotificationContacts}
-            >
+            <ValidatedTextField label="Email для уведомлений" fieldName="notification_email" registration={registerNotificationContacts('notification_email')} error={Boolean(notificationContactsErrors.notification_email)} helperText={notificationContactsErrors.notification_email?.message} sx={inputFieldSx}/>
+            <Button type="submit" variant="contained" fullWidth sx={submitButtonSx} disabled={isSubmittingNotificationContacts}>
               Сохранить и подтвердить
             </Button>
           </Stack>
@@ -852,30 +529,9 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
             <Typography variant="h5" fontWeight={600} lineHeight={1}>
               Личные данные
             </Typography>
-            <ValidatedTextField
-              label="ФИО"
-              fieldName="full_name"
-              registration={registerProfile('full_name')}
-              error={Boolean(profileErrors.full_name)}
-              helperText={profileErrors.full_name?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Телефон"
-              fieldName="phone"
-              registration={registerProfile('phone')}
-              error={Boolean(profileErrors.phone)}
-              helperText={profileErrors.phone?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Электронная почта"
-              fieldName="mail"
-              registration={registerProfile('mail')}
-              error={Boolean(profileErrors.mail)}
-              helperText={profileErrors.mail?.message}
-              sx={inputFieldSx}
-            />
+            <ValidatedTextField label="ФИО" fieldName="full_name" registration={registerProfile('full_name')} error={Boolean(profileErrors.full_name)} helperText={profileErrors.full_name?.message} sx={inputFieldSx}/>
+            <ValidatedTextField label="Телефон" fieldName="phone" registration={registerProfile('phone')} error={Boolean(profileErrors.phone)} helperText={profileErrors.phone?.message} sx={inputFieldSx}/>
+            <ValidatedTextField label="Электронная почта" fieldName="mail" registration={registerProfile('mail')} error={Boolean(profileErrors.mail)} helperText={profileErrors.mail?.message} sx={inputFieldSx}/>
             <Button type="submit" variant="contained" fullWidth sx={submitButtonSx} disabled={isSubmittingProfile}>
               Сохранить изменения
             </Button>
@@ -883,68 +539,6 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
         </DialogContent>
       </Dialog>
 
-      <Dialog open={openCompany} onClose={() => setOpenCompany(false)} fullWidth maxWidth="sm" PaperProps={{ sx: dialogPaperSx }}>
-        <DialogContent sx={dialogContentSx}>
-          <Stack spacing={2} component="form" onSubmit={handleCompanySubmit((values) => void onSubmitCompany(values))}>
-            <Typography variant="h5" fontWeight={600} lineHeight={1}>
-              Юридические данные компании
-            </Typography>
-            <ValidatedTextField
-              label="ИНН"
-              fieldName="inn"
-              registration={registerCompany('inn')}
-              error={Boolean(companyErrors.inn)}
-              helperText={companyErrors.inn?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Наименование"
-              fieldName="company_name"
-              registration={registerCompany('company_name')}
-              error={Boolean(companyErrors.company_name)}
-              helperText={companyErrors.company_name?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Телефон"
-              fieldName="company_phone"
-              registration={registerCompany('company_phone')}
-              error={Boolean(companyErrors.company_phone)}
-              helperText={companyErrors.company_phone?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Электронная почта"
-              fieldName="company_mail"
-              registration={registerCompany('company_mail')}
-              error={Boolean(companyErrors.company_mail)}
-              helperText={companyErrors.company_mail?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Адрес"
-              fieldName="address"
-              registration={registerCompany('address')}
-              error={Boolean(companyErrors.address)}
-              helperText={companyErrors.address?.message}
-              sx={inputFieldSx}
-            />
-            <ValidatedTextField
-              label="Дополнительная информация"
-              fieldName="note"
-              multiline
-              minRows={3}
-              registration={registerCompany('note')}
-              error={Boolean(companyErrors.note)}
-              helperText={companyErrors.note?.message}
-              sx={inputFieldSx}
-            />
-            <Button type="submit" variant="contained" fullWidth sx={submitButtonSx} disabled={isSubmittingCompany}>
-              Сохранить изменения
-            </Button>
-          </Stack>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+
+    </>);
 };

@@ -4,7 +4,6 @@ export { ProjectManagerDashboardPage, ProjectManagerPlanPage, ProjectManagerSavi
 export { FeedbackPage } from './feedback';
 export { OfferWorkspacePage } from './offers';
 export {
-  ContractorRequestDetailsPage,
   CreateRequestPage,
   RequestDetailsPage,
   RequestsPage

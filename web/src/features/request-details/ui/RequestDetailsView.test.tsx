@@ -11,6 +11,10 @@ import { appTheme } from "@shared/theme/appTheme";
 
 const routeState = vi.hoisted(() => ({ requestId: 17 }));
 
+vi.mock('@app/providers/AuthProvider', () => ({
+  useAuth: () => ({ session: { userId: 'request-details-viewer' } }),
+}));
+
 vi.mock("@features/request-details/model/useRequestDetails", () => ({
   useRequestDetails: () => ({
     navigate: vi.fn(),
@@ -180,7 +184,6 @@ const buildRequestDetails = (overrides?:
   actions: {
     view_details: true,
     view_amounts: overrides?.requestActions?.view_amounts ?? true,
-    open_contractor_view: false,
     edit: overrides?.requestActions?.edit ?? true,
     update_status: overrides?.requestActions?.update_status ?? true,
     change_owner: overrides?.requestActions?.change_owner ?? true,

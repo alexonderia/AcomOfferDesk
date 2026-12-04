@@ -16,10 +16,8 @@ from shared.reliable_consumer import PermanentMessageError
 logger = logging.getLogger(__name__)
 
 BATCH_OPERATION_KIND_REQUEST_ADDITIONAL = "request.additional_email"
-BATCH_OPERATION_KIND_CONTRACTOR_INVITE = "contractor.invite"
 _BATCH_OPERATION_KINDS = {
     BATCH_OPERATION_KIND_REQUEST_ADDITIONAL,
-    BATCH_OPERATION_KIND_CONTRACTOR_INVITE,
 }
 _TRACKING_NOTIFICATION_TYPE = "system.warning"
 _TRACKING_FLAG_TRUE = "true"
@@ -64,8 +62,6 @@ def _operation_context(
     request_id: str | None,
     offer_id: int | None,
 ) -> tuple[str | None, int | None, str | None]:
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        return None, None, "/contractors"
     if request_id is not None:
         request_entity_id = _as_optional_int(request_id)
         return "request", request_entity_id, f"/requests/{request_id}"
@@ -129,14 +125,9 @@ def _summary_notification_content(
     failure_count: int,
     first_error_message: str | None,
 ) -> tuple[str, str, str]:
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        base_success_title = "Приглашения контрагентам отправлены"
-        base_partial_title = "Приглашения контрагентам отправлены частично"
-        base_failure_title = "Приглашения контрагентам не отправлены"
-    else:
-        base_success_title = "Дополнительная рассылка завершена"
-        base_partial_title = "Дополнительная рассылка завершена частично"
-        base_failure_title = "Дополнительная рассылка не выполнена"
+    base_success_title = "Дополнительная рассылка завершена"
+    base_partial_title = "Дополнительная рассылка завершена частично"
+    base_failure_title = "Дополнительная рассылка не выполнена"
 
     if failure_count == 0:
         return (
@@ -244,10 +235,7 @@ async def _finalize_tracker_if_ready(
         failure_count=immediate_failure_count + delivery_failure_count,
         first_error_message=first_error_message,
     )
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        title = "Результат отправки приглашений"
-    else:
-        title = "Результат дополнительной рассылки"
+    title = "Результат дополнительной рассылки"
 
     payload["tracking_only"] = _TRACKING_FLAG_FALSE
     payload["toast_channel"] = _TOAST_CHANNEL_SYSTEM

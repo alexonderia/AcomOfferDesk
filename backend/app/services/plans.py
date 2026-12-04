@@ -39,33 +39,6 @@ from app.services.unit_hierarchy import UnitHierarchyService
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 class PlanService:
     def __init__(
         self,

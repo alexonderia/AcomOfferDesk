@@ -1,6 +1,6 @@
-﻿import { fetchJson } from '../client';
-import type { ContractorRequestViewFile } from '../requests/getContractorRequestView';
-import { normalizeChatActions, normalizeOfferActions, normalizeRequestActions, type ChatActions, type OfferActions, type RequestActions } from '../mappers';
+import { fetchJson } from '../client';
+import type { RequestDetailsFile as ContractorRequestViewFile } from '../requests/getRequestDetails';
+import { normalizeOfferActions, normalizeRequestActions, type OfferActions, type RequestActions } from '../mappers';
 
 export type WorkspaceOfferItem = {
   offer_id: number;
@@ -51,7 +51,6 @@ export type OfferWorkspace = {
     address: string;
     note: string;
   } | null;
-  chatActions: ChatActions;
 };
 
 type ApiOfferItem = Omit<WorkspaceOfferItem, 'actions' | 'files'> & {
@@ -76,7 +75,6 @@ type ApiResponse = {
       actions?: {
         can_view_details?: boolean;
         can_view_amounts?: boolean;
-        can_open_contractor_view?: boolean;
         can_edit?: boolean;
         can_update_status?: boolean;
         can_change_owner?: boolean;
@@ -89,13 +87,6 @@ type ApiResponse = {
     };
     offer: ApiOfferItem;
     offers?: ApiOfferItem[];
-    chat_actions?: {
-      can_view_messages?: boolean;
-      can_send_message?: boolean;
-      can_attach_files?: boolean;
-      can_mark_messages_received?: boolean;
-      can_mark_messages_read?: boolean;
-    };
     contractor?: {
       user_id: string;
       status?: string | null;
@@ -161,6 +152,5 @@ export const getOfferWorkspace = async (offerId: number): Promise<OfferWorkspace
           note: response.data.contractor.note ?? ''
         }
       : null,
-    chatActions: normalizeChatActions(response.data.chat_actions)
   };
 };

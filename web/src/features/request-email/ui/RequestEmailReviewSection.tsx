@@ -1,0 +1,26 @@
+import { useId, useState, type ReactNode } from 'react';
+import { Box, ButtonBase, Collapse, Stack, Typography } from '@mui/material';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+
+export const RequestEmailReviewSection = ({ title, summary, children, defaultExpanded = false }: {
+  title: string; summary?: string; children: ReactNode; defaultExpanded?: boolean;
+}) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const id = useId();
+  return <Box component="section" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+    <Typography component="h3" sx={{ m: 0 }}>
+      <ButtonBase id={`${id}-heading`} onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls={id}
+        sx={{ width: '100%', minHeight: 48, px: 1.5, py: 1, textAlign: 'left', justifyContent: 'space-between', gap: 1,
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
+        <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+          <Typography component="span" variant="body2" fontWeight={600}>{title}</Typography>
+          {summary ? <Typography component="span" variant="caption" color="text.secondary">{summary}</Typography> : null}
+        </Stack>
+        <ExpandMoreRounded sx={{ flexShrink: 0, color: 'text.secondary', transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+      </ButtonBase>
+    </Typography>
+    <Collapse in={expanded}>
+      <Box id={id} role="region" aria-labelledby={`${id}-heading`} sx={{ px: 1.5, pb: 1.5 }}>{children}</Box>
+    </Collapse>
+  </Box>;
+};

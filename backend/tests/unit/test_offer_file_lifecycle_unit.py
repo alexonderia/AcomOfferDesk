@@ -18,9 +18,8 @@ async def test_offer_mutation_observes_request_closed_while_waiting(operation, s
     offers = AsyncMock()
     offers.get_by_id.return_value = offer
     file_service = AsyncMock()
-    service = OfferService(
+    service = OfferService(files=AsyncMock(),
         requests=requests, offers=offers, users=AsyncMock(), units=AsyncMock(),
-        chats=AsyncMock(), files=AsyncMock(), messages=AsyncMock(),
         profiles=AsyncMock(), company_contacts=AsyncMock(), file_service=file_service,
     )
 

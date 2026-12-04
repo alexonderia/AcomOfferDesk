@@ -1,30 +1,13 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Awaitable, Callable
 
 from app.core.config import settings
-from app.domain.request_models import (
-    REQUEST_STATUS_LABELS,
-    OFFER_STATUS_LABELS,
-    format_request_status,
-    format_offer_status,
-    format_request_owner_warning,
-    RequestEditInput,
-    EligibleRequestOwnerItem,
-    RequestFileItem,
-    RequestHiddenFileItem,
-    RequestListItem,
-    OpenRequestListItem,
-    OfferedRequestOfferItem,
-    OfferItem,
-    RequestDetailItem,
-    DeletedAlertViewedResult,
-    RequestEmailNotificationResult,
-)
+from app.domain.request_models import REQUEST_STATUS_LABELS, OFFER_STATUS_LABELS, format_request_status, format_offer_status, format_request_owner_warning, RequestEditInput, EligibleRequestOwnerItem, RequestFileItem, RequestHiddenFileItem, RequestListItem, OfferItem, RequestDetailItem, DeletedAlertViewedResult, RequestEmailNotificationResult
 from app.domain.amounts import validate_amount
 from app.core.datetime_utils import normalize_to_utc, utc_now, utc_now_naive
 from app.domain.authorization import has_permission, require_any_permission, require_permission
@@ -49,15 +32,10 @@ from app.services.unit_hierarchy import UnitHierarchyService
 from app.services.files import FileService, PreparedUpload
 from app.services.request_specification import RequestSpecificationService
 from app.services.notifications import NotificationService
-from app.services.contractor_outbound_notifications import (
-    RequestEventKind,
-    notify_contractors_with_offers_about_request,
-)
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
 
 PARTNER_CARD_NORMATIVE_ID = 1
 EDITABLE_REQUEST_STATUSES = {"open", "review", "closed", "cancelled"}
-
 
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -73,34 +51,6 @@ def _utcnow_naive() -> datetime:
 
 def _normalize_to_utc(value: datetime) -> datetime:
     return normalize_to_utc(value)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class RequestService:
@@ -148,26 +98,6 @@ class RequestService:
         )
         return True
 
-    def _schedule_contractor_request_outbound(
-        self,
-        *,
-        request_id: str,
-        event_kind: RequestEventKind,
-        actor_user_id: str | None = None,
-        previous_status: str | None = None,
-        new_status: str | None = None,
-    ) -> None:
-        if self._after_commit_hook_registrar is None:
-            return
-        self._after_commit_hook_registrar(
-            lambda: notify_contractors_with_offers_about_request(
-                request_id=request_id,
-                event_kind=event_kind,
-                actor_user_id=actor_user_id,
-                previous_status=previous_status,
-                new_status=new_status,
-            )
-        )
 
     async def check_request_id_available(self, *, request_id: str) -> tuple[bool, str | None]:
         normalized_id = request_id.strip()
@@ -436,6 +366,24 @@ class RequestService:
             include_verified_contractors=is_draft,
             email_options=email_options,
         )
+        contractor_scope = self._contractor_unit_service()
+        recipient_access: dict[str, bool] = {}
+        messages = []
+        for message in result.messages:
+            recipient_id = message.recipient_user_id
+            if recipient_id is not None and recipient_id not in recipient_access:
+                recipient_access[recipient_id] = (
+                    UserPolicy.can_read_contractor_profile(current_user)
+                    and await contractor_scope.can_access_contractor(
+                        current_user=current_user, contractor_user_id=recipient_id,
+                    )
+                )
+            can_view_recipient = recipient_access.get(recipient_id, False)
+            messages.append(replace(
+                message, can_view_recipient=can_view_recipient,
+                recipient_user_id=recipient_id if can_view_recipient else None,
+            ))
+        result = replace(result, messages=messages)
         if unavailable_files:
             return RequestEmailPreview(messages=result.messages, warnings=[
                 *result.warnings, "Недоступные файлы не войдут в письма: " + ", ".join(unavailable_files),
@@ -596,14 +544,6 @@ class RequestService:
                 chosen_offer_id=chosen_offer_id,
             )
             if status_changed:
-                self._schedule_contractor_request_outbound(
-                    request_id=request.id,
-                    event_kind="status_changed",
-                    actor_user_id=current_user.user_id,
-                    previous_status=previous_status,
-                    new_status=data.status,
-                )
-            if status_changed:
                 event = build_process_notification_event(
                     event_type="request.status_changed",
                     actor_user_id=current_user.user_id,
@@ -646,11 +586,6 @@ class RequestService:
                 },
             )
             self._schedule_process_notification_event(deadline_event)
-            self._schedule_contractor_request_outbound(
-                request_id=request.id,
-                event_kind="deadline_changed",
-                actor_user_id=current_user.user_id,
-            )
 
         if data.owner_user_id is not None:
             owner = await self._users.get_by_id(data.owner_user_id)
@@ -824,11 +759,6 @@ class RequestService:
                 },
             )
         )
-        self._schedule_contractor_request_outbound(
-            request_id=request.id,
-            event_kind="files_changed",
-            actor_user_id=current_user.user_id,
-        )
         return db_file.id
 
     async def remove_file(
@@ -868,11 +798,6 @@ class RequestService:
                     "changed_file_count": 1,
                 },
             )
-        )
-        self._schedule_contractor_request_outbound(
-            request_id=request.id,
-            event_kind="files_changed",
-            actor_user_id=current_user.user_id,
         )
 
     async def _attach_normative_file_copy(self, *, request_id: str, normative_file_id: int) -> int:
@@ -938,145 +863,12 @@ class RequestService:
                 count_deleted_alert=stats.count_deleted_alert if stats else 0,
                 count_accepted_total=stats.count_accepted_total if stats else 0,
                 count_rejected_total=stats.count_rejected_total if stats else 0,
-                unread_messages_count=unread_messages_count,
-                files=[],
-            )
-            for request, stats, profile, unread_messages_count in rows
-        ]
-
-
-    async def list_open_requests_for_contractor(self, *, current_user: CurrentUser) -> list[OpenRequestListItem]:
-        UserPolicy.ensure_can_view_open_requests(current_user)
-        rows = await self._requests.list_open_with_files_for_contractor(
-            contractor_user_id=current_user.user_id,
-        )
-        owner_role_ids = dict(
-            await self._users.list_role_ids_by_user_ids(
-                user_ids=list({request.id_user for request, _ in rows}),
-            )
-        )
-        rows = [
-            row
-            for row in rows
-            if RequestPolicy.is_contractor_request_lifecycle_eligible(
-                request_owner_role_id=owner_role_ids.get(row[0].id_user),
-            )
-        ]
-        rows = await self._contractor_unit_service().filter_rows_by_request_owner_scope(
-            contractor_user_id=current_user.user_id,
-            rows=rows,
-            owner_user_id_getter=lambda row: row[0].id_user,
-        )
-        latest_offers_by_request_id = {
-            offer.id_request: offer
-            for offer in await self._offers.list_latest_contractor_offers_by_request_ids(
-                contractor_user_id=current_user.user_id,
-                request_ids=[request.id for request, _ in rows],
-            )
-        }
-
-        return [
-            OpenRequestListItem(
-                request_id=request.id,
-                description=request.description,
-                status=request.status,
-                status_label=format_request_status(request.status),
-                deadline_at=request.deadline_at,
-                created_at=request.created_at,
-                updated_at=request.updated_at,
-                closed_at=request.closed_at,
-                owner_user_id=request.id_user,
-                owner_full_name=profile.full_name if profile else None,
-                chosen_offer_id=request.id_offer,
-                id_plan=request.id_plan,
-                files=[],
-                latest_offer_id=latest_offers_by_request_id.get(request.id).id if request.id in latest_offers_by_request_id else None,
-                latest_offer_status=latest_offers_by_request_id.get(request.id).status if request.id in latest_offers_by_request_id else None,
-            )
-            for request, profile in rows
-        ]
-
-
-    async def list_offered_requests_for_contractor(self, *, current_user: CurrentUser) -> list[OpenRequestListItem]:
-        UserPolicy.ensure_can_view_offered_requests(current_user)
-        rows = await self._contractor_unit_service().filter_rows_by_request_owner_scope(
-            contractor_user_id=current_user.user_id,
-            rows=await self._requests.list_with_offers_for_contractor(contractor_user_id=current_user.user_id),
-            owner_user_id_getter=lambda row: row[0].id_user,
-        )
-
-        grouped: dict[str, OpenRequestListItem] = {}
-        request_offer_ids: dict[str, set[int]] = {}
-        for request, offer, profile, unread_messages_count in rows:
-            existing = grouped.get(request.id)
-
-            if existing is None:
-                existing = OpenRequestListItem(
-                    request_id=request.id,
-                    description=request.description,
-                    status=request.status,
-                    status_label=format_request_status(request.status),
-                    deadline_at=request.deadline_at,
-                    created_at=request.created_at,
-                    updated_at=request.updated_at,
-                    closed_at=request.closed_at,
-                    owner_user_id=request.id_user,
-                    owner_full_name=profile.full_name if profile else None,
-                    chosen_offer_id=None,
-                    id_plan=request.id_plan,
-                    files=[],
-                    offers=[],
-                    latest_offer_id=offer.id,
-                    latest_offer_status=offer.status,
-                )
-                grouped[request.id] = existing
-                request_offer_ids[request.id] = set()
-
-            if offer.id not in request_offer_ids[request.id]:
-                request_offer_ids[request.id].add(offer.id)
-                existing.offers.append(
-                    OfferedRequestOfferItem(
-                        offer_id=offer.id,
-                        status=offer.status,
-                        unread_messages_count=unread_messages_count,
-                    )
-                )
-
-
-        return list(grouped.values())
-
-
-    async def list_open_requests(self, *, current_user: CurrentUser) -> list[RequestListItem]:
-        UserPolicy.ensure_can_view_open_requests(current_user)
-        owner_scope_ids = await self._resolve_visible_owner_ids_for_staff_scope(current_user=current_user)
-        if owner_scope_ids is not None:
-            rows = await self._requests.list_open_with_stats_and_files_by_owner_ids(owner_ids=owner_scope_ids)
-        else:
-            rows = await self._requests.list_open_with_stats_and_files()
-
-        return [
-            RequestListItem(
-                request_id=request.id,
-                description=request.description,
-                status=request.status,
-                status_label=format_request_status(request.status),
-                deadline_at=request.deadline_at,
-                created_at=request.created_at,
-                updated_at=request.updated_at,
-                closed_at=request.closed_at,
-                owner_user_id=request.id_user,
-                owner_full_name=profile.full_name if profile else None,
-                chosen_offer_id=request.id_offer,
-                id_plan=request.id_plan,
-                count_submitted=stats.count_submitted if stats else 0,
-                count_deleted_alert=stats.count_deleted_alert if stats else 0,
-                count_accepted_total=stats.count_accepted_total if stats else 0,
-                count_rejected_total=stats.count_rejected_total if stats else 0,
-                unread_messages_count=0,
                 files=[],
             )
             for request, stats, profile in rows
         ]
+
+
 
 
     async def get_request_details(self, *, current_user: CurrentUser, request_id: str) -> RequestDetailItem:
@@ -1106,7 +898,7 @@ class RequestService:
         ]
 
         # Within one department requests are visible together with their offers;
-        # edit/chat checks are enforced separately per action.
+        # Edit permissions are enforced separately per action.
         can_view_offers = current_user.role_id != settings.contractor_role_id
 
         offer_rows = []
@@ -1124,7 +916,7 @@ class RequestService:
             format_request_owner_warning(request_status=request.status, owner_status=user_statuses.get(request.id_user))
             if can_view_offers else None
         )
-        for offer, offer_file, profile, company_contact, unread_messages_count in offer_rows:
+        for offer, offer_file, profile, company_contact in offer_rows:
             offer_item = offers_by_id.get(offer.id)
             if offer_item is None:
                 offer_item = OfferItem(
@@ -1149,7 +941,6 @@ class RequestService:
                     contractor_address=company_contact.address if company_contact else None,
                     contractor_note=company_contact.note if company_contact else None,
                     files=[],
-                    unread_messages_count=unread_messages_count,
                 )
                 offers_by_id[offer.id] = offer_item
 
@@ -1179,7 +970,6 @@ class RequestService:
             count_deleted_alert=stats.count_deleted_alert if stats else 0,
             count_accepted_total=stats.count_accepted_total if stats else 0,
             count_rejected_total=stats.count_rejected_total if stats else 0,
-            unread_messages_count=sum(offer_item.unread_messages_count for offer_item in offers_by_id.values()),
             files=request_file_items,
             offers=list(offers_by_id.values()),
         )

@@ -6,7 +6,6 @@ import { App } from '@app/App';
 import { appTheme } from '@shared/theme/appTheme';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '@app/providers/AuthProvider';
-import { ChatRealtimeProvider } from '@app/providers/ChatRealtimeProvider';
 import { SnackbarProvider } from 'notistack';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -15,7 +14,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <CssBaseline />
       <BrowserRouter>
         <AuthProvider>
-          <ChatRealtimeProvider>
             <SnackbarProvider
               maxSnack={2}
               autoHideDuration={5000}
@@ -25,7 +23,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             >
               <App />
             </SnackbarProvider>
-          </ChatRealtimeProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

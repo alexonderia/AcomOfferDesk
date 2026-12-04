@@ -14,15 +14,12 @@ export const RequestsPageView = () => {
   const {
     canCreateRequest,
     canEditOwner,
-    chatAlertsMap,
     errorMessage,
     handleOwnerChange,
-    isContractor,
     isLoading,
     ownerOptionsByRequestId,
     requests,
     successToastEvent,
-    shouldLoadOpenRequests
   } = useRequestsPage();
 
   useEffect(() => {
@@ -55,19 +52,13 @@ export const RequestsPageView = () => {
         isLoading={isLoading}
         onRowClick={(request) =>
           navigate(
-            isContractor
-              ? `/requests/${request.id}/contractor?tab=${shouldLoadOpenRequests ? 'open' : 'my'}`
-              : `/requests/${request.id}`,
-            isContractor ? undefined : { state: { request } }
+            `/requests/${request.id}`,
+            { state: { request } }
           )
         }
-        chatAlertsMap={chatAlertsMap}
         ownerOptionsByRequestId={ownerOptionsByRequestId}
         canEditOwner={canEditOwner}
         onOwnerChange={(request, ownerUserId) => void handleOwnerChange(request, ownerUserId)}
-        isContractor={isContractor}
-        showContractorOffersColumn={isContractor && !shouldLoadOpenRequests}
-        showContractorNotificationColumn={isContractor && !shouldLoadOpenRequests}
         onAddClick={
           canCreateRequest
             ? () => navigate('/requests/create', { state: { backgroundLocation: location } })

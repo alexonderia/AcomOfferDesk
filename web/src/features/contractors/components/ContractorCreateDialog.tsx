@@ -19,8 +19,6 @@ import { useLiveValidatedForm } from '@shared/lib/forms';
 import { formatRuPhone, isValidRuPhone } from '@shared/lib/phone';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { sectionTitleSx } from '@shared/theme/sectionTitleSx';
-import { InitialAccountFields, type InitialAccountValues } from '@shared/components/InitialAccountFields';
-import { AccountAccessSection } from '@shared/components/AccountAccessSection';
 import { normalizeOptionalContractorValue } from '@shared/lib/manualContractorEditing';
 import { ManualContractorDuplicatePanel } from './ManualContractorDuplicatePanel';
 
@@ -28,7 +26,6 @@ type ContractorCreateDialogProps = {
   open: boolean;
   onClose: () => void;
   onCreated: () => Promise<void>;
-  emailEnabled?: boolean;
 };
 
 const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -58,8 +55,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled = true }: ContractorCreateDialogProps) => {
-  const [account, setAccount] = useState<InitialAccountValues>({ login: '', password: '', password_confirmation: '' });
+export const ContractorCreateDialog = ({ open, onClose, onCreated }: ContractorCreateDialogProps) => {
   const [existingUserId, setExistingUserId] = useState<string | undefined>();
   const { showSuccessToast, showErrorToast } = useSystemToasts();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -111,7 +107,6 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
   useEffect(() => {
     if (!open) {
       reset(defaultValues);
-      setAccount({ login: '', password: '', password_confirmation: '' });
       setExistingUserId(undefined);
       setSubmitError(null);
     }
@@ -137,7 +132,6 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
         address: values.address?.trim() || undefined,
         note: values.note?.trim() || undefined,
         existing_user_id: existingUserId,
-        ...(!emailEnabled && (account.login || account.password || account.password_confirmation) ? { login: account.login.trim(), password: account.password, password_confirmation: account.password_confirmation } : {}),
       });
       await onCreated();
       showSuccessToast(created.outcome === 'duplicate_found' ? `Использован существующий контрагент ${created.userId}` : `Контрагент ${created.userId} создан`);
@@ -236,7 +230,6 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
             fullWidth
           />
           {submitError ? <Alert severity="error">{submitError}</Alert> : null}
-          {emailEnabled ? <AccountAccessSection emailEnabled /> : <InitialAccountFields values={account} onChange={(field, value) => setAccount((old) => ({ ...old, [field]: value }))} disabled={isSubmitting} />}
         </Stack>
         </Box>
         <ManualContractorDuplicatePanel
@@ -244,7 +237,6 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
           disabled={isSubmitting}
           onSelect={(item) => {
             setExistingUserId(item.userId);
-            setAccount({ login: '', password: '', password_confirmation: '' });
             reset({
               companyName: normalizeOptionalContractorValue(item.companyName),
               inn: normalizeOptionalContractorValue(item.inn),

@@ -574,7 +574,6 @@ const inlineStatusOptions: Array<StatusFormValues['user_status']> = ['review', '
 const delegationGroupTitles: Record<string, string> = {
   requests: 'Заявки',
   offers: 'КП / офферы',
-  chats: 'Чаты',
   dashboard: 'Аналитика',
   plans: 'Планы',
 };
@@ -1115,7 +1114,7 @@ export const UsersTable = ({
   );
   const contractorColumnsTemplate = useMemo<TableTemplateColumn<UserListItem>[]>(
     () => [
-      { id: 'login', header: 'Логин', field: 'user_id', minWidth: 170 },
+      { id: 'login', header: isContractorsTab ? 'Код контрагента' : 'Логин', field: 'user_id', minWidth: 170 },
       { id: 'full_name', header: 'ФИО', field: 'full_name', minWidth: 190, renderValue: (value) => <Typography variant="body2">{String(value ?? '—')}</Typography> },
       { id: 'phone', header: 'Телефон', field: 'phone', minWidth: 150, renderValue: (value) => <Typography variant="body2">{formatPhoneForView(value as string | null | undefined) ?? '—'}</Typography> },
       { id: 'mail', header: 'E-mail', field: 'mail', minWidth: 190, width: '240px', renderCell: (row) => (
@@ -1517,7 +1516,7 @@ export const UsersTable = ({
                         gap: 1.5
                       }}
                     >
-                      <InfoRow label="Логин" value={selectedUser.user_id} />
+                      <InfoRow label={selectedUser.role_id === ROLE.CONTRACTOR ? "Код контрагента" : "Логин"} value={selectedUser.user_id} />
                       <Stack spacing={0.2} sx={{ alignItems: 'flex-start' }}>
                         <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                           Статус
@@ -1605,7 +1604,7 @@ export const UsersTable = ({
                     }}
                   >
                     <TextField
-                      label="Логин"
+                      label="Код контрагента"
                       value={selectedUser.user_id}
                       InputProps={{ readOnly: true }}
                       sx={{ '& .MuiInputBase-input': { cursor: 'default' } }}

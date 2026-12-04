@@ -92,7 +92,7 @@ async def test_password_reset_issues_iam_action_and_schedules_email(monkeypatch)
     monkeypatch.setattr(auth, "IamClient", Client)
     monkeypatch.setattr("app.services.account_recovery.IamClient", Client)
     uow = _Uow(
-        user=SimpleNamespace(id="known-user"),
+        user=SimpleNamespace(id="known-user", id_role=6),
         profile=SimpleNamespace(mail="known@example.com"),
         binding=SimpleNamespace(external_subject_id="00000000-0000-4000-8000-000000000001"),
         channel=SimpleNamespace(channel_value="known@example.com", is_verified=True),
@@ -136,7 +136,7 @@ async def test_password_reset_without_password_uses_first_access(monkeypatch) ->
 
     EmailVerificationService._request_locks.clear()
     uow = _Uow(
-        user=SimpleNamespace(id="manual-user"),
+        user=SimpleNamespace(id="manual-user", id_role=6),
         profile=SimpleNamespace(mail="manual@example.com"),
         binding=SimpleNamespace(external_subject_id="00000000-0000-4000-8000-000000000001"),
         channel=SimpleNamespace(channel_value="manual@example.com", is_verified=False),

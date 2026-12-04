@@ -7,7 +7,7 @@ Focus:
 """
 
 from app.core.config import settings
-from app.api.action_flags import ChatActionBuilder, ContractorActionBuilder, OfferActionBuilder, RequestActionBuilder, UserActionBuilder
+from app.api.action_flags import ContractorActionBuilder, OfferActionBuilder, RequestActionBuilder, UserActionBuilder
 from app.domain.permissions import PermissionCodes
 import pytest
 
@@ -28,7 +28,6 @@ def test_request_action_builder_reflects_permissions_and_status(make_current_use
         permissions={
             PermissionCodes.REQUESTS_READ,
             PermissionCodes.REQUESTS_AMOUNTS_READ,
-            PermissionCodes.REQUESTS_CONTRACTOR_VIEW_READ,
             PermissionCodes.REQUESTS_UPDATE,
             PermissionCodes.REQUESTS_PRICING_UPDATE,
             PermissionCodes.REQUESTS_DEADLINE_UPDATE,
@@ -52,7 +51,6 @@ def test_request_action_builder_reflects_permissions_and_status(make_current_use
 
     assert actions.can_view_details is True
     assert actions.can_view_amounts is True
-    assert actions.can_open_contractor_view is True
     assert actions.can_update_status is True
     assert actions.can_upload_files is True
     assert actions.can_delete_files is True
@@ -84,36 +82,16 @@ def test_request_action_builder_hides_edit_actions_outside_management_scope(make
     assert actions.can_upload_files is False
 
 
-def test_offer_action_builder_contractor_does_not_get_internal_accept_reject(make_current_user):
-    contractor = make_current_user(
-        user_id="c-1",
-        role_id=settings.contractor_role_id,
-        permissions={
-            PermissionCodes.OFFERS_WORKSPACE_READ,
-            PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
-            PermissionCodes.OFFERS_UPDATE,
-            PermissionCodes.OFFERS_AMOUNT_UPDATE,
-            PermissionCodes.OFFERS_STATUS_UPDATE,
-            PermissionCodes.OFFERS_FILES_UPLOAD,
-            PermissionCodes.OFFERS_FILES_DELETE,
-        },
-    )
-
-    actions = OfferActionBuilder.build(
-        contractor,
-        offer_owner_user_id="c-1",
-        request_owner_user_id="owner-1",
-        contractor_user_id="c-1",
-        offer_status="submitted",
-        can_manage_in_scope=True,
-    )
-
-    assert actions.can_open_workspace is True
-    assert actions.can_edit_amount is True
-    assert actions.can_upload_files is True
-    assert actions.can_delete_files is True
-    assert actions.can_accept is False
-    assert actions.can_reject is False
+def test_contractor_has_no_offer_actions_even_with_explicit_permissions(make_current_user):
+    user = make_current_user(role_id=settings.contractor_role_id, permissions={
+        PermissionCodes.OFFERS_WORKSPACE_READ, PermissionCodes.OFFERS_UPDATE,
+        PermissionCodes.OFFERS_STATUS_UPDATE, PermissionCodes.OFFERS_AMOUNT_UPDATE,
+        PermissionCodes.OFFERS_DETAILS_UPDATE, PermissionCodes.REQUESTS_UPDATE,
+    })
+    actions = OfferActionBuilder.build(user, offer_owner_user_id=user.user_id,
+        request_owner_user_id=user.user_id, contractor_user_id=user.user_id,
+        offer_status="submitted", request_status="open", can_manage_in_scope=True)
+    assert not any(actions.model_dump().values())
 
 
 @pytest.mark.parametrize("request_status, offer_status", [
@@ -168,56 +146,6 @@ def test_offer_action_builder_hides_accept_when_another_offer_is_accepted(make_c
     assert actions.can_accept is False
 
 
-def test_chat_action_builder_reflects_chat_permissions(make_current_user):
-    user = make_current_user(
-        role_id=settings.lead_economist_role_id,
-        permissions={
-            PermissionCodes.CHAT_READ,
-            PermissionCodes.CHAT_MESSAGE_SEND,
-            PermissionCodes.CHAT_MESSAGE_ATTACH,
-            PermissionCodes.CHAT_RECEIPTS_MARK_RECEIVED,
-            PermissionCodes.CHAT_RECEIPTS_MARK_READ,
-        },
-    )
-
-    actions = ChatActionBuilder.build(
-        user,
-        offer_owner_user_id="contractor-1",
-        request_owner_user_id=user.user_id,
-        can_acknowledge_messages=True,
-        can_view_in_scope=True,
-        can_send_in_scope=True,
-    )
-
-    assert actions.can_view_messages is True
-    assert actions.can_send_message is True
-    assert actions.can_attach_files is True
-    assert actions.can_mark_messages_received is True
-    assert actions.can_mark_messages_read is True
-
-
-def test_chat_action_builder_department_view_scope_does_not_grant_send_or_attachments(make_current_user):
-    user = make_current_user(
-        role_id=settings.economist_role_id,
-        permissions={PermissionCodes.DEPARTMENT_CHATS_READ},
-    )
-
-    actions = ChatActionBuilder.build(
-        user,
-        offer_owner_user_id="contractor-1",
-        request_owner_user_id="owner-1",
-        can_acknowledge_messages=False,
-        can_view_in_scope=False,
-        can_send_in_scope=False,
-        has_department_chat_view_scope=True,
-        has_department_chat_send_scope=False,
-    )
-
-    assert actions.can_view_messages is True
-    assert actions.can_send_message is False
-    assert actions.can_attach_files is False
-
-
 def test_offer_action_builder_manual_offer_permission_does_not_grant_file_actions(make_current_user):
     user = make_current_user(
         role_id=settings.lead_economist_role_id,
@@ -236,7 +164,6 @@ def test_offer_action_builder_manual_offer_permission_does_not_grant_file_action
         contractor_user_id="contractor-1",
         offer_status="submitted",
         can_manage_in_scope=True,
-        offer_is_manual=True,
     )
 
     assert actions.can_upload_files is False
@@ -329,8 +256,8 @@ def test_offer_action_builder_hides_edit_actions_outside_hierarchy_scope_without
             PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
             PermissionCodes.OFFERS_UPDATE,
             PermissionCodes.OFFERS_AMOUNT_UPDATE,
-            PermissionCodes.OFFERS_FILES_UPLOAD,
-            PermissionCodes.OFFERS_FILES_DELETE,
+            PermissionCodes.OFFERS_DETAILS_UPDATE,
+            PermissionCodes.OFFERS_DETAILS_UPDATE,
             PermissionCodes.REQUESTS_UPDATE,
         },
     )
@@ -518,7 +445,7 @@ def test_contractor_action_builder_denies_status_without_iam_permission(make_cur
         permissions=set(),
     )
 
-    actions = ContractorActionBuilder.build_contractor_actions(lead, is_manual=False)
+    actions = ContractorActionBuilder.build_contractor_actions(lead, )
 
     assert actions.can_update_status is False
 
@@ -535,13 +462,13 @@ def test_contractor_action_builder_allows_manual_edit_only_for_manual_rows(make_
         },
     )
 
-    manual_actions = ContractorActionBuilder.build_contractor_actions(current_user, is_manual=True)
-    external_account_actions = ContractorActionBuilder.build_contractor_actions(current_user, is_manual=False)
+    manual_actions = ContractorActionBuilder.build_contractor_actions(current_user, )
+    external_account_actions = ContractorActionBuilder.build_contractor_actions(current_user, )
 
     assert manual_actions.can_view_profile is True
     assert manual_actions.can_update_status is True
     assert manual_actions.can_manage_manual_contractor is True
-    assert external_account_actions.can_manage_manual_contractor is False
+    assert external_account_actions.can_manage_manual_contractor is True
 
 
 def test_contractor_action_builder_allows_status_with_delegation_permission(make_current_user):
@@ -556,7 +483,7 @@ def test_contractor_action_builder_allows_status_with_delegation_permission(make
         },
     )
 
-    actions = ContractorActionBuilder.build_contractor_actions(current_user, is_manual=True)
+    actions = ContractorActionBuilder.build_contractor_actions(current_user, )
 
     assert actions.can_view_profile is True
     assert actions.can_manage_manual_contractor is True

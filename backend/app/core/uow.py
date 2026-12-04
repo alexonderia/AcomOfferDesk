@@ -6,12 +6,11 @@ from typing import Awaitable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.chats import ChatRepository
 from app.repositories.background_work import BackgroundWorkRepository
 from shared.process_notifications import ProcessNotificationEvent
 from app.infrastructure.db import SessionLocal
 from app.repositories.files import FileRepository
-from app.repositories.messages import MessageRepository
+from app.repositories.inbound_offer_emails import InboundOfferEmailRepository
 from app.repositories.economy_plans import EconomyPlanRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.company_contacts import CompanyContactRepository
@@ -39,8 +38,7 @@ class UnitOfWork:
         self.requests: RequestRepository | None = None
         self.files: FileRepository | None = None
         self.offers: OfferRepository | None = None
-        self.chats: ChatRepository | None = None
-        self.messages: MessageRepository | None = None
+        self.inbound_offer_emails: InboundOfferEmailRepository | None = None
         self.feedback: FeedBackRepository | None = None
         self.notifications: NotificationRepository | None = None
         self.user_status_periods: UserStatusPeriodRepository | None = None
@@ -62,8 +60,7 @@ class UnitOfWork:
         self.requests = RequestRepository(self.session)
         self.files = FileRepository(self.session)
         self.offers = OfferRepository(self.session)
-        self.chats = ChatRepository(self.session)
-        self.messages = MessageRepository(self.session)
+        self.inbound_offer_emails = InboundOfferEmailRepository(self.session)
         self.feedback = FeedBackRepository(self.session)
         self.notifications = NotificationRepository(self.session)
         self.user_status_periods = UserStatusPeriodRepository(self.session)

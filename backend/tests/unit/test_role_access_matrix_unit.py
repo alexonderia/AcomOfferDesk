@@ -73,7 +73,7 @@ def test_review_contractor_has_only_onboarding_safe_permissions(
         permissions=set(get_known_permissions()),
     )
 
-    assert has_permission(review_user, permission) is (permission in REVIEW_ALLOWED_PERMISSIONS)
+    assert has_permission(review_user, permission) is False
 
 
 @pytest.mark.parametrize("status", ["inactive", "blacklist"])
@@ -109,7 +109,6 @@ def test_operator_role_can_read_offers_on_request_without_workspace() -> None:
     assert PermissionCodes.REQUESTS_READ in operator_permissions
     assert PermissionCodes.OFFERS_CONTRACTOR_INFO_READ in operator_permissions
     assert PermissionCodes.OFFERS_WORKSPACE_READ not in operator_permissions
-    assert PermissionCodes.CHAT_READ not in operator_permissions
 
 
 def test_project_manager_role_is_read_only_for_requests_offers_and_chats() -> None:
@@ -118,11 +117,9 @@ def test_project_manager_role_is_read_only_for_requests_offers_and_chats() -> No
 
     assert PermissionCodes.REQUESTS_READ in pm_permissions
     assert PermissionCodes.OFFERS_WORKSPACE_READ in pm_permissions
-    assert PermissionCodes.CHAT_READ in pm_permissions
     assert PermissionCodes.REQUESTS_OWNER_CHANGE in pm_permissions
     assert PermissionCodes.REQUESTS_UPDATE not in pm_permissions
     assert PermissionCodes.OFFERS_STATUS_UPDATE not in pm_permissions
-    assert PermissionCodes.CHAT_MESSAGE_SEND not in pm_permissions
 
 
 def test_staff_roles_can_read_contractors_without_status_update_rights() -> None:
@@ -139,17 +136,9 @@ def test_staff_roles_can_read_contractors_without_status_update_rights() -> None
         assert PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE not in permissions
 
 
-def test_economist_roles_can_invite_contractors() -> None:
-    role_map = get_role_permissions_map()
-
-    for role_id in (settings.lead_economist_role_id, settings.economist_role_id):
-        assert PermissionCodes.USERS_REGISTRATION_INVITE in role_map[role_id]
-
-
 def test_admin_can_read_normative_files_for_contractor_invites() -> None:
     role_map = get_role_permissions_map()
 
-    assert PermissionCodes.USERS_REGISTRATION_INVITE in role_map[settings.admin_role_id]
     assert PermissionCodes.NORMATIVE_FILES_READ in role_map[settings.admin_role_id]
 
 
@@ -164,7 +153,6 @@ def test_security_officer_role_has_only_expected_permissions() -> None:
             PermissionCodes.CONTRACTORS_READ,
             PermissionCodes.CONTRACTORS_PROFILE_READ,
             PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE,
-            PermissionCodes.USERS_REGISTRATION_INVITE,
             PermissionCodes.USERS_REGISTRATION_APPROVE,
             PermissionCodes.NORMATIVE_FILES_READ,
         }
@@ -202,7 +190,6 @@ def test_units_permissions_are_granted_to_hierarchy_roles_for_subtree_management
         PermissionCodes.CONTRACTORS_READ,
         PermissionCodes.CONTRACTORS_PROFILE_READ,
         PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE,
-        PermissionCodes.USERS_REGISTRATION_INVITE,
         PermissionCodes.USERS_REGISTRATION_APPROVE,
         PermissionCodes.NORMATIVE_FILES_READ,
     }

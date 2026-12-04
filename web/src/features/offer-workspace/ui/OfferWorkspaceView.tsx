@@ -15,19 +15,15 @@ import {
   Typography
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { useMediaQuery } from '@mui/material';
 import { useIsMobileViewport } from '@shared/lib/responsive';
 import { formatDate, formatAmount } from '@shared/lib/formatters';
 import { getFileKey } from '@shared/lib/files';
 import { downloadFile } from '@shared/api/fileDownload';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
 import { useSystemToasts } from '@shared/ui/toasts';
-import { OfferWorkspaceChatPanel } from './OfferWorkspaceChatPanel';
-import { OFFER_WORKSPACE_CHAT_WIDTH_PX, OfferWorkspaceChatDock } from './OfferWorkspaceChatDock';
 import { useOfferWorkspace } from '../model/useOfferWorkspace';
 import { RequestDetailsMainCard } from '@features/request-details/ui/RequestDetailsMainCard';
 import { statusOptions, type RequestStatus } from '@features/request-details/model/requestDetailsUtils';
-import { ContractorLoginAccessBadge } from '@features/contractors/components/ContractorLoginAccessBadge';
 import { ContractorStatusPill } from '@features/contractors/components/contractorUi';
 import { StatusPill, type StatusPillTone } from '@shared/ui/StatusPill';
 import { themeTokens } from '@shared/theme/tokens';
@@ -72,7 +68,6 @@ const getOfferStatusLabel = (status: string | null) => {
 
 export const OfferWorkspaceView = () => {
   const theme = useTheme();
-  const isDesktopWithSidebar = useMediaQuery(theme.breakpoints.up('lg'));
   const isMobileViewport = useIsMobileViewport();
   const { showErrorToast, showSystemToast } = useSystemToasts();
   const descriptionTextRef = useRef<HTMLParagraphElement | null>(null);
@@ -85,8 +80,6 @@ export const OfferWorkspaceView = () => {
     session,
     workspace,
     contractorInfo,
-    contractorLoginAccess,
-    isContractorAccessLoading,
     selectedOffer,
     sortedOffers,
     setSelectedOfferId,
@@ -94,27 +87,15 @@ export const OfferWorkspaceView = () => {
     isLoading,
     isUploading,
     errorMessage,
-    isChatOpen,
-    setIsChatOpen,
     offerDecisionStatus,
     isUpdatingOfferStatus,
     isUpdatingOfferAmount,
     lastOfferSaveSuccessAt,
-    messages,
-    typingUserIds,
-    isSending,
     canUpload,
     canDeleteFile,
-    canSendMessage,
-    canViewMessages,
-    retryChat,
-    canSendMessageWithAttachments,
-    canSetReadMessages,
-    canSetReceivedMessages,
     canEditOfferStatus,
     canEditOfferAmount,
     canDeleteOffer,
-    isContractor,
     acceptedOfferId,
     offerAmountInput,
     setOfferAmountInput,
@@ -129,20 +110,11 @@ export const OfferWorkspaceView = () => {
     handleStatusChange,
     handleOfferAmountSave,
     handleDeleteOffer,
-    handleCreateNewOffer,
-    onSendMessage,
-    onMessageInputClick,
-    onMessageDraftChange
   } = useOfferWorkspace();
 
   const canViewRequestAmounts = Boolean(workspace?.request.actions.view_amounts);
   const canViewContractorInfo = Boolean(selectedOffer?.actions.view_contractor_info);
   const contractorStatus = contractorInfo?.status ?? workspace?.profile?.status;
-  const accessState = contractorLoginAccess?.state;
-  const hasEquivalentAccessStatus = (contractorStatus === 'active' && accessState === 'available')
-    || (['inactive', 'blacklist'].includes(contractorStatus ?? '') && accessState === 'blocked')
-    || (contractorStatus === 'review' && accessState === 'pending');
-  const showLoginAccess = isContractorAccessLoading || !hasEquivalentAccessStatus;
   const hasOfferUpdatePermission = Boolean(session?.permissions.includes('offers.update'));
   const hasDepartmentOfferUpdateDelegation = Boolean(session?.permissions.includes('department.offers.update'));
   const requestStatus = (workspace?.request.status ?? 'open') as RequestStatus;
@@ -153,11 +125,7 @@ export const OfferWorkspaceView = () => {
       && (canEditOfferAmount || canUpload || canDeleteFile))
   );
   const canEditOfferDecision = canModifyOffer && canEditOfferStatus;
-  const normalizedErrorMessage = (errorMessage ?? '').toLowerCase();
-  const isChatAccessError = normalizedErrorMessage.includes('просмотра чата') || normalizedErrorMessage.includes('доступ') && normalizedErrorMessage.includes('чат');
-  const visibleErrorMessage = !canViewMessages && isChatAccessError ? null : errorMessage;
-
-  const canCreateNewOffer = Boolean(workspace?.request.actions.create_offer);
+  const visibleErrorMessage = errorMessage;
 
   const statusTone = requestStatus === 'open'
     ? 'success'
@@ -170,24 +138,11 @@ export const OfferWorkspaceView = () => {
       ? theme.palette.warning.main
       : theme.palette.text.secondary;
 
-  useEffect(() => {
-    const chatOffset = isDesktopWithSidebar && isChatOpen ? `${OFFER_WORKSPACE_CHAT_WIDTH_PX}px` : '0px';
-    document.documentElement.style.setProperty('--offer-workspace-chat-offset', chatOffset);
-
-    return () => {
-      document.documentElement.style.setProperty('--offer-workspace-chat-offset', '0px');
-    };
-  }, [isChatOpen, isDesktopWithSidebar]);
 
   useEffect(() => {
     setIsOfferEditMode(false);
   }, [selectedOffer?.offer_id]);
 
-  useEffect(() => {
-    if (!canViewMessages && isChatOpen) {
-      setIsChatOpen(false);
-    }
-  }, [canViewMessages, isChatOpen, setIsChatOpen]);
 
   useEffect(() => {
     if (isOfferEditMode && !canEnterOfferEditMode) {
@@ -247,8 +202,6 @@ export const OfferWorkspaceView = () => {
         sx={{
           flex: 1,
           minWidth: 0,
-          width: { lg: isChatOpen ? `calc(100% - ${OFFER_WORKSPACE_CHAT_WIDTH_PX}px)` : '100%' },
-          maxWidth: { lg: isChatOpen ? `calc(100% - ${OFFER_WORKSPACE_CHAT_WIDTH_PX}px)` : '100%' },
           p: 0,
           pr: 0,
           overflowY: { xs: 'visible', lg: 'auto' },
@@ -334,8 +287,6 @@ export const OfferWorkspaceView = () => {
           </Typography>
           <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
             {contractorStatus ? <ContractorStatusPill value={contractorStatus} /> : null}
-            {showLoginAccess ? <ContractorLoginAccessBadge access={contractorLoginAccess}
-              loading={isContractorAccessLoading} iconOnly={Boolean(contractorStatus)} /> : null}
           </Stack>
           <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'stretch',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
@@ -417,18 +368,6 @@ export const OfferWorkspaceView = () => {
         </Paper>
         ) : null}
 
-        {isContractor && canCreateNewOffer ? (
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent={{ xs: 'stretch', sm: 'flex-end' }} sx={{ mt: 2.5 }}>
-            <Button
-              variant="contained"
-              disabled={isUpdatingOfferStatus}
-              onClick={() => void handleCreateNewOffer()}
-              sx={{ width: { xs: '100%', sm: 'auto' } }}
-            >
-              Новый отклик
-            </Button>
-          </Stack>
-        ) : null}
 
         {sortedOffers.map((offerItem) => {
           const isCurrent = offerItem.offer_id === selectedOffer.offer_id;
@@ -488,7 +427,7 @@ export const OfferWorkspaceView = () => {
                         }
                       })}
                     >
-                      {isContractor ? 'Удалить отклик' : 'Удалить КП'}
+                      Удалить КП
                     </Button>
                   ) : null}
                   {canEditOfferDecision && isCurrent ? (
@@ -723,32 +662,6 @@ export const OfferWorkspaceView = () => {
         <ConfirmationDialog {...confirmation} open isPending={isUpdatingOfferStatus} onCancel={closeConfirmation} />
       ) : null}
 
-      {canViewMessages ? (
-        <OfferWorkspaceChatDock isOpen={isChatOpen} onOpen={() => setIsChatOpen(true)}>
-          {visibleErrorMessage ? <Button onClick={() => void retryChat()}>Повторить загрузку чата</Button> : null}
-          <OfferWorkspaceChatPanel
-            offerId={selectedOffer.offer_id}
-            readOnlyNotice={!canSendMessage && !canSendMessageWithAttachments && !canSetReadMessages && !canSetReceivedMessages ? '\u0414\u043b\u044f \u0432\u0430\u0441 \u0447\u0430\u0442 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0430.' : null}
-            isOpen
-            onToggleOpen={setIsChatOpen}
-            messages={messages}
-            typingUserIds={typingUserIds}
-            sessionLogin={session?.login}
-            canSendMessage={canSendMessage}
-            canSendMessageWithAttachments={canSendMessageWithAttachments}
-            isSending={isSending}
-            onSendMessage={onSendMessage}
-            onMessageInputClick={onMessageInputClick}
-            onMessageDraftChange={onMessageDraftChange}
-            onDownloadAttachment={(downloadUrl, name) => {
-              return downloadFile(downloadUrl, name);
-            }}
-            contractorUserId={selectedOffer.contractor_user_id}
-            contractorLoginAccess={canViewContractorInfo && !isContractor ? contractorLoginAccess : undefined}
-            isContractorAccessLoading={isContractorAccessLoading}
-          />
-        </OfferWorkspaceChatDock>
-      ) : null}
     </Stack>
   );
 };

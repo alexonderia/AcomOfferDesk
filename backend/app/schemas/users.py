@@ -309,13 +309,6 @@ class UpdateMyProfileRequest(BaseModel):
     mail: str | None = None
 
 
-class UpdateMyCompanyContactsRequest(BaseModel):
-    company_name: str | None = None
-    inn: str | None = None
-    company_phone: str | None = None
-    company_mail: str | None = None
-    address: str | None = None
-    note: str | None = None
 
 
 class NotificationPreferencesData(BaseModel):
@@ -345,27 +338,16 @@ class SetMyUnavailabilityPeriodResponse(BaseModel):
 
 
 class ManualContractorCreateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
     company_name: str = Field(..., min_length=1, max_length=256)
     inn: str = Field(..., min_length=1, max_length=32)
     company_phone: str = Field(..., min_length=1, max_length=64)
     company_mail: str | None = Field(default=None, max_length=256)
     address: str | None = Field(default=None, max_length=256)
     note: str | None = Field(default=None, max_length=1024)
-    login: str | None = Field(default=None, min_length=3, max_length=128)
-    password: SecretStr | None = Field(default=None, min_length=12, max_length=128)
-    password_confirmation: SecretStr | None = Field(default=None, min_length=12, max_length=128)
     existing_user_id: str | None = Field(default=None, min_length=3, max_length=128)
 
-    @model_validator(mode="after")
-    def _credentials(self):
-        if self.login is not None:
-            self.login = self.login.strip()
-            if len(self.login) < 3:
-                raise ValueError("Логин должен содержать от 3 до 128 символов")
-        if self.login is not None or self.password is not None or self.password_confirmation is not None:
-            if not self.login or self.password is None or self.password_confirmation is None or self.password.get_secret_value() != self.password_confirmation.get_secret_value():
-                raise ValueError("Укажите логин и совпадающие пароли")
-        return self
 
     @field_validator("company_name", "inn", "company_phone", mode="before")
     @classmethod

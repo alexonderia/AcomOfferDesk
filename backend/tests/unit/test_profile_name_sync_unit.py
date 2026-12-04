@@ -9,7 +9,9 @@ from app.services.users import UserSelfService
 
 
 @pytest.mark.asyncio
-async def test_profile_update_is_local_only() -> None:
+async def test_profile_update_is_local_only(monkeypatch) -> None:
+    monkeypatch.setattr("app.services.user_self.IamClient", lambda: SimpleNamespace(complete_required_action=AsyncMock()))
+    monkeypatch.setattr("app.services.email_verification.EmailVerificationService", lambda *args, **kwargs: SimpleNamespace(request_profile_verification=AsyncMock()))
     profile = SimpleNamespace(
         id="contractor-1",
         full_name="Старое имя",
@@ -32,10 +34,10 @@ async def test_profile_update_is_local_only() -> None:
             user_id=profile.id,
             iam_account_id="00000000-0000-4000-8000-000000000001",
             iam_session_id="00000000-0000-4000-8000-000000000002",
-            system_role="contractor",
-            role_id=settings.contractor_role_id,
-            status="review",
-            permissions=frozenset(),
+            system_role="economist",
+            role_id=settings.economist_role_id,
+            status="active",
+            permissions=frozenset(), required_actions=frozenset({"complete_profile"}),
         ),
         full_name="Новое имя",
         phone="+79990001122",

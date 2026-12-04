@@ -31,7 +31,6 @@ async def test_get_state_defaults_to_email_only_when_email_is_available() -> Non
     assert state.mode == "email_only"
     assert state.email_available is True
     assert state.email == "user@example.com"
-    assert state.preferences["chat"].email is True
     assert state.preferences["system"].email is True
 
 
@@ -56,13 +55,11 @@ async def test_update_mode_creates_email_channel_for_profile_only_email() -> Non
     preferences.list_by_channel_ids.side_effect = [
         [],
         [
-            SimpleNamespace(id_contact_channel=10, notification_type="chat", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="request", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="offer", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="system", is_enabled=False),
         ],
         [
-            SimpleNamespace(id_contact_channel=10, notification_type="chat", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="request", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="offer", is_enabled=False),
             SimpleNamespace(id_contact_channel=10, notification_type="system", is_enabled=False),
@@ -80,7 +77,7 @@ async def test_update_mode_creates_email_channel_for_profile_only_email() -> Non
         is_verified=False,
         is_primary=True,
     )
-    assert preferences.upsert.await_count == 4
+    assert preferences.upsert.await_count == 3
     for call in preferences.upsert.await_args_list:
         assert call.kwargs["channel_id"] == 10
         assert call.kwargs["is_enabled"] is False
@@ -106,7 +103,6 @@ async def test_update_preferences_persists_detailed_matrix() -> None:
     preferences.list_by_channel_ids.side_effect = [
         [],
         [
-            SimpleNamespace(id_contact_channel=11, notification_type="chat", is_enabled=True),
             SimpleNamespace(id_contact_channel=11, notification_type="request", is_enabled=True),
             SimpleNamespace(id_contact_channel=11, notification_type="offer", is_enabled=False),
             SimpleNamespace(id_contact_channel=11, notification_type="system", is_enabled=True),
@@ -118,16 +114,14 @@ async def test_update_preferences_persists_detailed_matrix() -> None:
     state = await service.update_preferences(
         user_id="user-1",
         preferences={
-            "chat": {"email": True},
             "request": {"email": True},
             "offer": {"email": False},
             "system": {"email": True},
         },
     )
 
-    assert preferences.upsert.await_count == 4
+    assert preferences.upsert.await_count == 3
     assert state.mode == "custom"
-    assert state.preferences["chat"].email is True
     assert state.preferences["offer"].email is False
 
 

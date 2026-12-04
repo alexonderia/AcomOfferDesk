@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -239,7 +239,6 @@ class _FakeUsersRepoForSendUseCase(_FakeUsersRepo):
     pass
 
 
-
 @pytest.mark.asyncio
 async def test_create_request_triggers_email_notification_event(make_current_user, monkeypatch):
     monkeypatch.setattr(RequestSpecificationService, "verify", lambda self, **kwargs: SimpleNamespace(public_source_indices=(), extraction_indices=()))
@@ -380,7 +379,6 @@ async def test_send_use_case_generates_informational_emails_for_all_recipients(m
     monkeypatch.setattr(settings, "reply_email_token_secret", "reply-secret")
     monkeypatch.setattr(settings, "reply_email_ttl_seconds", 1800)
     monkeypatch.setattr(settings, "public_backend_base_url", None)
-    monkeypatch.setattr(settings, "invitation_portal_url", None)
     monkeypatch.setattr(settings, "web_base_url", None)
 
     request_row = SimpleNamespace(
@@ -440,7 +438,6 @@ async def test_send_use_case_generates_informational_emails_for_all_recipients(m
     assert invite_item["operation_kind"] == BATCH_OPERATION_KIND_REQUEST_ADDITIONAL
     assert invite_item["operation_expected_total"] == 2
     assert verified_item["operation_id"] == invite_item["operation_id"]
-
 
 
 @pytest.mark.asyncio
@@ -570,6 +567,11 @@ async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens
     )
     assert outbox.outbox == []
     assert [item.to_email for item in preview.messages] == (['registered@example.com'] if customized else ['registered@example.com', 'invite@example.com'])
+    assert preview.messages[0].recipient_user_id == 'contractor-1'
+    assert preview.messages[0].recipient_kind == 'contractor'
+    if not customized:
+        assert preview.messages[1].recipient_user_id is None
+        assert preview.messages[1].recipient_kind == 'additional'
     if customized:
         reviewed, = preview.messages
         assert reviewed.subject == 'Custom subject'

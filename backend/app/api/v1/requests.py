@@ -20,40 +20,7 @@ from app.domain.authorization import has_permission
 from app.domain.exceptions import Forbidden, NotFound
 from app.domain.permissions import PermissionCodes
 from app.domain.policies import CurrentUser, OfferPolicy, RequestPolicy, UserPolicy
-from app.schemas.requests import (
-    DeletedAlertViewed,
-    DeletedAlertViewedResponse,
-    EligibleRequestOwnerListData,
-    EligibleRequestOwnerListResponse,
-    EligibleRequestOwnerSchema,
-    OfferItemSchema,
-    OfferedRequestOfferSchema,
-    OpenRequestItemSchema,
-    OpenRequestListData,
-    OpenRequestListResponse,
-    RequestCreateResponse,
-    RequestIdAvailabilityResponse,
-    RequestDetailsResponse,
-    RequestDetailsResponseData,
-    RequestDetailsSchema,
-    RequestEditPayload,
-    RequestEmailNotificationPayload,
-    RequestEmailOptionsPayload,
-    RequestEmailNotificationResponse,
-    RequestDraftEmailPreviewPayload,
-    RequestEmailPreviewResponse,
-    RequestFileMutationResponse,
-    RequestFileSchema,
-    RequestItemSchema,
-    RequestListData,
-    RequestListResponse,
-    RequestMutationResponse,
-    RequestOfferStatsSchema,
-    RequestStatsSchema,
-    RequestHiddenFilesResponse,
-    RequestHiddenFileSchema,
-    RequestSpecificationPreviewResponse,
-)
+from app.schemas.requests import DeletedAlertViewed, DeletedAlertViewedResponse, EligibleRequestOwnerListData, EligibleRequestOwnerListResponse, EligibleRequestOwnerSchema, OfferItemSchema, RequestCreateResponse, RequestIdAvailabilityResponse, RequestDetailsResponse, RequestDetailsResponseData, RequestDetailsSchema, RequestEditPayload, RequestEmailNotificationPayload, RequestEmailOptionsPayload, RequestEmailNotificationResponse, RequestDraftEmailPreviewPayload, RequestEmailPreviewResponse, RequestFileMutationResponse, RequestFileSchema, RequestItemSchema, RequestListData, RequestListResponse, RequestMutationResponse, RequestOfferStatsSchema, RequestStatsSchema, RequestHiddenFilesResponse, RequestHiddenFileSchema, RequestSpecificationPreviewResponse
 from app.services.email_notifications import EmailNotificationService
 from app.services.files import FileService, PreparedUpload
 from app.services.file_download import FileDownloadService
@@ -180,7 +147,6 @@ def _request_item_schema(
         chosen_offer_id=item.chosen_offer_id,
         id_plan=item.id_plan,
         stats=_request_stats_schema(item),
-        unread_messages_count=item.unread_messages_count,
         files=[_request_file_schema(file_item) for file_item in item.files],
         actions=RequestActionBuilder.build(
             current_user,
@@ -194,64 +160,6 @@ def _request_item_schema(
     )
 
 
-def _open_request_item_schema(
-    current_user: CurrentUser,
-    item,
-    *,
-    can_manage_in_scope: bool,
-    can_update_status_in_scope: bool,
-    can_change_owner_in_scope: bool,
-) -> OpenRequestItemSchema:
-    can_create_offer = (
-        current_user.role_id == settings.contractor_role_id
-        and item.status == "open"
-        and item.latest_offer_status in {None, "deleted"}
-    )
-    return OpenRequestItemSchema(
-        request_id=_request_id_as_str(item.request_id),
-        description=item.description,
-        status=item.status,
-        status_label=item.status_label,
-        deadline_at=item.deadline_at,
-        created_at=item.created_at,
-        updated_at=item.updated_at,
-        closed_at=item.closed_at,
-        owner_user_id=item.owner_user_id,
-        owner_full_name=item.owner_full_name,
-        chosen_offer_id=(None if current_user.role_id == settings.contractor_role_id else item.chosen_offer_id),
-        id_plan=item.id_plan,
-        files=[_request_file_schema(file_item) for file_item in item.files],
-        offers=[
-            OfferedRequestOfferSchema(
-                offer_id=offer.offer_id,
-                status=offer.status,
-                unread_messages_count=offer.unread_messages_count,
-                actions=OfferActionBuilder.build(
-                    current_user,
-                    offer_owner_user_id=current_user.user_id,
-                    request_owner_user_id=item.owner_user_id,
-                    contractor_user_id=current_user.user_id,
-                    offer_status=offer.status,
-                    request_status=item.status,
-                    can_manage_in_scope=True,
-                    has_other_accepted_offer=any(
-                        other.offer_id != offer.offer_id and other.status == "accepted"
-                        for other in item.offers
-                    ),
-                ),
-            )
-            for offer in item.offers
-        ],
-        actions=RequestActionBuilder.build(
-            current_user,
-            owner_user_id=item.owner_user_id,
-            status=item.status,
-            can_manage_in_scope=can_manage_in_scope,
-            can_update_status_in_scope=can_update_status_in_scope,
-            can_change_owner_in_scope=can_change_owner_in_scope,
-            can_create_offer=can_create_offer,
-        ),
-    )
 
 
 async def _can_manage_request_in_scope(
@@ -469,87 +377,6 @@ async def list_requests(
     )
 
 
-@router.get("/requests/open", response_model=OpenRequestListResponse)
-@router.get("/requests/open/", response_model=OpenRequestListResponse, include_in_schema=False)
-async def list_open_requests(
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> OpenRequestListResponse:
-    async with uow:
-        service = _build_request_service(uow)
-        if current_user.role_id == settings.contractor_role_id:
-            items = await service.list_open_requests_for_contractor(current_user=current_user)
-            schema_items = [
-                _open_request_item_schema(
-                    current_user,
-                    item,
-                    can_manage_in_scope=False,
-                    can_update_status_in_scope=False,
-                    can_change_owner_in_scope=False,
-                )
-                for item in items
-            ]
-        else:
-            items = await service.list_open_requests(current_user=current_user)
-            manageable_owner_ids = await _resolve_manageable_owner_ids_in_scope(
-                uow=uow,
-                current_user=current_user,
-                owner_user_ids={item.owner_user_id for item in items},
-            )
-            schema_items = []
-            for item in items:
-                can_manage_in_scope = item.owner_user_id in manageable_owner_ids
-                can_update_status_in_scope = await _can_update_request_status_in_scope(
-                    uow=uow,
-                    current_user=current_user,
-                    request_owner_user_id=item.owner_user_id,
-                )
-                can_change_owner_in_scope = await _can_change_request_owner_in_scope(
-                    uow=uow,
-                    current_user=current_user,
-                    request_owner_user_id=item.owner_user_id,
-                )
-                schema_items.append(
-                    _open_request_item_schema(
-                        current_user,
-                        item,
-                        can_manage_in_scope=can_manage_in_scope,
-                        can_update_status_in_scope=can_update_status_in_scope,
-                        can_change_owner_in_scope=can_change_owner_in_scope,
-                    )
-                )
-
-    return OpenRequestListResponse(
-        data=OpenRequestListData(
-            items=schema_items,
-        ),
-    )
-
-
-@router.get("/requests/offered", response_model=OpenRequestListResponse)
-@router.get("/requests/offered/", response_model=OpenRequestListResponse, include_in_schema=False)
-async def list_offered_requests(
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> OpenRequestListResponse:
-    async with uow:
-        service = _build_request_service(uow)
-        items = await service.list_offered_requests_for_contractor(current_user=current_user)
-
-    return OpenRequestListResponse(
-        data=OpenRequestListData(
-            items=[
-                _open_request_item_schema(
-                    current_user,
-                    item,
-                    can_manage_in_scope=False,
-                    can_update_status_in_scope=False,
-                    can_change_owner_in_scope=False,
-                )
-                for item in items
-            ],
-        ),
-    )
 
 
 @router.get("/requests/check-id", response_model=RequestIdAvailabilityResponse)
@@ -670,7 +497,6 @@ async def get_request_details(
                 contractor_address=offer.contractor_address,
                 contractor_note=offer.contractor_note,
                 files=[_request_file_schema(file_item) for file_item in offer.files],
-                unread_messages_count=offer.unread_messages_count,
                 actions=OfferActionBuilder.build(
                     current_user,
                     offer_owner_user_id=offer.contractor_user_id,
@@ -713,7 +539,6 @@ async def get_request_details(
                 id_plan=item.id_plan,
                 plan_name=item.plan_name,
                 stats=_request_stats_schema(item),
-                unread_messages_count=item.unread_messages_count,
                 files=[_request_file_schema(file_item) for file_item in item.files],
                 actions=request_actions,
                 offers=offer_schemas,

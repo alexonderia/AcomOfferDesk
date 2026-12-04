@@ -27,9 +27,8 @@ def manual_offer_context(make_current_user):
     offers = AsyncMock()
     offers.get_contractor_offer_for_request.return_value = None
     offers.create.return_value = SimpleNamespace(id=60)
-    service = OfferService(
+    service = OfferService(files=AsyncMock(),
         requests=requests, offers=offers, users=users, units=AsyncMock(),
-        chats=AsyncMock(), files=AsyncMock(), messages=AsyncMock(),
         profiles=AsyncMock(), company_contacts=AsyncMock(),
     )
     return SimpleNamespace(
@@ -207,7 +206,7 @@ async def test_request_duplicate_search_uses_offer_permission_and_selection_flag
     assert items[0].can_select is (offer_status != "submitted")
     assert bool(items[0].disabled_reason) is (offer_status == "submitted")
     # Directory permission is independent and must remain protected.
-    directory = ManualContractorService(ctx.users, AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())
+    directory = ManualContractorService(ctx.users, AsyncMock(), AsyncMock(), AsyncMock())
     with pytest.raises(Forbidden):
         await directory.list_possible_duplicates(current_user=ctx.actor, **query)
 

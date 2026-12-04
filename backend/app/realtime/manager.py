@@ -17,7 +17,6 @@ class ConnectionState:
     websocket: WebSocket
     user_id: str
     connected_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    subscriptions: set[int] = field(default_factory=set)
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -51,13 +50,6 @@ class WebSocketConnectionManager:
             if not connection_ids:
                 self._connection_ids_by_user.pop(state.user_id, None)
 
-    async def subscribe(self, *, connection_id: str, chat_id: int) -> None:
-        state = await self._get_state(connection_id)
-        state.subscriptions.add(chat_id)
-
-    async def unsubscribe(self, *, connection_id: str, chat_id: int) -> None:
-        state = await self._get_state(connection_id)
-        state.subscriptions.discard(chat_id)
 
     async def send_to_connection(self, *, connection_id: str, event: OutboundEnvelope) -> bool:
         state = await self._get_state(connection_id)
@@ -101,36 +93,6 @@ class WebSocketConnectionManager:
                 delivered_user_ids.add(state.user_id)
         return delivered_user_ids
 
-    async def broadcast_to_chat(
-        self,
-        *,
-        chat_id: int,
-        event: OutboundEnvelope,
-        exclude_user_ids: set[str] | None = None,
-        allowed_user_ids: set[str] | None = None,
-    ) -> set[str]:
-        async with self._lock:
-            targets = [
-                state
-                for state in self._connections.values()
-                if chat_id in state.subscriptions and state.user_id not in (exclude_user_ids or set())
-                and (allowed_user_ids is None or state.user_id in allowed_user_ids)
-            ]
-
-        delivered_user_ids: set[str] = set()
-        payload = event.model_dump(mode="json")
-        for state in targets:
-            if await self._send(state=state, payload=payload):
-                delivered_user_ids.add(state.user_id)
-        return delivered_user_ids
-
-    async def subscribed_user_ids(self, *, chat_id: int) -> set[str]:
-        async with self._lock:
-            return {state.user_id for state in self._connections.values() if chat_id in state.subscriptions}
-
-    async def is_user_subscribed(self, *, user_id: str, chat_id: int) -> bool:
-        async with self._lock:
-            return any(state.user_id == user_id and chat_id in state.subscriptions for state in self._connections.values())
 
     async def _get_state(self, connection_id: str) -> ConnectionState:
         async with self._lock:

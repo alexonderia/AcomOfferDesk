@@ -183,7 +183,6 @@ class UserQueryService:
                     full_name=profile.full_name if profile else None,
                     phone=profile.phone if profile else None,
                     mail=profile.mail if profile else None,
-                    is_manual=_legacy_user is None and legacy_account_id is None,
                     company_name=company.company_name if company else None,
                     inn=company.inn if company else None,
                     company_phone=company.phone if company else None,

@@ -236,26 +236,6 @@ async def test_handler_offer_created_creates_notification_for_owner(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_handler_message_created_excludes_actor(monkeypatch):
-    repo = _FakeNotificationsRepo()
-    monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, chat_recipients=["user-1", "user-2", "user-3"]))
-    handler = module.ProcessNotificationEventHandler()
-
-    event = build_process_notification_event(
-        event_type="message.created",
-        actor_user_id="user-1",
-        request_id=11,
-        offer_id=12,
-        chat_id=12,
-        message_id=77,
-        dedupe_key="message.created:77",
-    )
-    await handler.handle(payload=event.to_payload())
-
-    assert sorted(item.user_id for item in repo.created) == ["user-2", "user-3"]
-
-
-@pytest.mark.asyncio
 async def test_handler_request_status_changed_excludes_actor(monkeypatch):
     repo = _FakeNotificationsRepo()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, owner_id="owner-1"))
@@ -354,8 +334,8 @@ async def test_handler_offer_status_events_create_notifications(monkeypatch, new
     )
     await handler.handle(payload=event.to_payload())
 
-    assert len(repo.created) == 2
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-2"]
+    assert len(repo.created) == 1
+    assert sorted(item.user_id for item in repo.created) == ["owner-2"]
     assert all(item.title == expected_title for item in repo.created)
     assert all(item.type == "offer.status_changed" for item in repo.created)
 
@@ -440,7 +420,7 @@ async def test_handler_offer_status_event_does_not_depend_on_legacy_auth_binding
     )
     await handler.handle(payload=event.to_payload())
 
-    assert [item.user_id for item in repo.created] == ["owner-2", "contractor-1"]
+    assert [item.user_id for item in repo.created] == ["owner-2"]
     assert {item.type for item in repo.created} == {"offer.status_changed"}
 
 
@@ -487,7 +467,7 @@ async def test_handler_request_created_keeps_non_numeric_request_id_out_of_entit
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-9"]
+    assert sorted(item.user_id for item in repo.created) == ["owner-9"]
     assert all(item.entity_id is None for item in repo.created)
     assert all(item.link_url == "/requests/REQ-77" for item in repo.created)
 
@@ -520,7 +500,7 @@ async def test_handler_request_created_filters_contractors_outside_bound_root_un
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-9"]
+    assert sorted(item.user_id for item in repo.created) == ["owner-9"]
 
 
 @pytest.mark.asyncio
@@ -569,7 +549,7 @@ async def test_handler_request_files_changed_notifies_responsible_and_submitted_
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-accepted", "contractor-submitted"]
+    assert sorted(item.user_id for item in repo.created) == []
 
 
 @pytest.mark.asyncio

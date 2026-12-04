@@ -62,7 +62,7 @@ async def test_disabled_mail_preferences_are_unavailable_and_preserved_for_reena
         id=1, channel_type='email', channel_value='user@example.com', is_active=True,
     )]))
     preferences = SimpleNamespace(list_by_channel_ids=AsyncMock(return_value=[SimpleNamespace(
-        id_contact_channel=1, notification_type='chat', is_enabled=True,
+        id_contact_channel=1, notification_type='request', is_enabled=True,
     )]), upsert=AsyncMock())
     service = UserNotificationPreferencesService(channels, preferences)
     state = await service.get_state(user_id='user')
@@ -73,4 +73,4 @@ async def test_disabled_mail_preferences_are_unavailable_and_preserved_for_reena
     preferences.upsert.assert_not_awaited()
     monkeypatch.setattr(settings, 'email_enabled', True)
     state = await service.get_state(user_id='user')
-    assert state.email_available is True and state.preferences['chat'].email is True
+    assert state.email_available is True and state.preferences['request'].email is True

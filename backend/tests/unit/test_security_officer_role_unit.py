@@ -223,7 +223,6 @@ async def test_security_officer_can_filter_contractors_table(make_current_user):
     assert result.total == 1
     assert result.limit == 10
     assert result.offset == 0
-    assert result.items[0].is_manual is True
     assert result.items[0].created_at is None
 
 
@@ -273,15 +272,6 @@ async def test_security_officer_can_update_only_contractor_status(make_current_u
             return SimpleNamespace(is_verified=True, channel_value="contractor@example.com")
 
     service = UserStatusService(users_repo, profiles_repo, user_contact_channels=_Channels())
-    async def _fake_notify_contractor_status_changed_email(*, to_email: str, user_status: str, recipient_user_id: str, initiator_user_id: str) -> bool:
-        _ = (to_email, user_status, recipient_user_id, initiator_user_id)
-        return True
-
-    monkeypatch.setattr(
-        users_module,
-        "notify_contractor_status_changed_email",
-        _fake_notify_contractor_status_changed_email,
-    )
     current_user = make_current_user(
         user_id="security-1",
         role_id=settings.security_officer_role_id,

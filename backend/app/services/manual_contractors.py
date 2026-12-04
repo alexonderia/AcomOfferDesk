@@ -1,7 +1,6 @@
 from __future__ import annotations
 import unicodedata
 from datetime import datetime
-from typing import Awaitable, Callable
 from app.core.config import settings
 from app.domain.contractor_validation import validate_inn, validate_optional_email, validate_ru_phone
 from app.domain.exceptions import Conflict, NotFound
@@ -9,11 +8,8 @@ from app.domain.policies import CurrentUser, UserPolicy
 from app.models.orm_models import CompanyContact, Profile, User
 from app.repositories.company_contacts import CompanyContactRepository
 from app.repositories.profiles import ProfileRepository
-from app.repositories.user_auth_accounts import UserAuthAccountRepository
 from app.repositories.units import UnitRepository
 from app.repositories.users import UserRepository
-from app.infrastructure.iam_client import IamClient
-from app.services.iam_bindings import ensure_user_iam_account
 from app.services.contractor_units import ContractorUnitService
 from app.domain.user_models import ManualContractorCreateInput, ManualContractorCreateResult, ManualContractorDuplicateItem, ManualContractorUpdateInput
 from app.services.user_rules import PLACEHOLDER_TEXT, _CYRILLIC_TO_LATIN, _LOGIN_CLEANUP_PATTERN, _LOGIN_COLLAPSE_PATTERN
@@ -25,20 +21,14 @@ class ManualContractorService:
         users: UserRepository,
         profiles: ProfileRepository,
         company_contacts: CompanyContactRepository,
-        user_auth_accounts: UserAuthAccountRepository,
         units: UnitRepository | None = None,
         user_contact_channels=None,
-        after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
-        iam_client: IamClient | None = None,
     ) -> None:
         self._users = users
         self._profiles = profiles
         self._company_contacts = company_contacts
-        self._user_auth_accounts = user_auth_accounts
         self._units = units
         self._user_contact_channels = user_contact_channels
-        self._after_commit_hook_registrar = after_commit_hook_registrar
-        self._iam_client = iam_client
 
     def _contractor_unit_service(self) -> ContractorUnitService:
         if self._units is None:
@@ -102,7 +92,6 @@ class ManualContractorService:
             company_mail=company_mail,
             address=address,
             note=note,
-            login=(data.login or "").strip() or None,
             existing_user_id=data.existing_user_id,
         )
 
@@ -145,7 +134,7 @@ class ManualContractorService:
                 return login_candidate
             index += 1
             if index > 1000:
-                raise Conflict("Не удалось сгенерировать уникальный логин для ручного контрагента")
+                raise Conflict("Не удалось сформировать уникальный код контрагента")
 
     async def _find_existing_manual_contractor_user_id(
         self,
@@ -187,11 +176,11 @@ class ManualContractorService:
         )
 
     async def _create_manual_contractor(self, *, data: ManualContractorCreateInput) -> str:
-        login = data.login or await self._build_manual_login(company_name=data.company_name)
+        login = await self._build_manual_login(company_name=data.company_name)
         if not 3 <= len(login) <= 128:
-            raise Conflict("Логин должен содержать от 3 до 128 символов")
+            raise Conflict("Код контрагента должен содержать от 3 до 128 символов")
         if await self._users.exists(login):
-            raise Conflict("Логин уже занят")
+            raise Conflict("Код контрагента уже используется")
         await self._users.add(
             User(
                 id=login,
@@ -233,18 +222,15 @@ class ManualContractorService:
         *,
         current_user: CurrentUser,
         data: ManualContractorCreateInput,
-        initial_password: str | None = None,
     ) -> ManualContractorCreateResult:
         UserPolicy.ensure_can_create_manual_contractors(current_user)
-        if initial_password is not None and settings.email_enabled:
-            raise Conflict("Начальный пароль задаётся при создании в режиме без почты")
 
         normalized_data = self._validate_manual_contractor_create_data(data=data)
         return await self._create_or_reuse_validated(
-            current_user=current_user, data=normalized_data, initial_password=initial_password,
+            current_user=current_user, data=normalized_data,
         )
 
-    async def _create_or_reuse_validated(self, *, current_user: CurrentUser, data: ManualContractorCreateInput, initial_password: str | None = None) -> ManualContractorCreateResult:
+    async def _create_or_reuse_validated(self, *, current_user: CurrentUser, data: ManualContractorCreateInput) -> ManualContractorCreateResult:
         # Authorization belongs to the calling use case (directory or request offer).
         normalized_data = data
         lock = getattr(self._users, "lock_contractor_identity", None)
@@ -263,13 +249,10 @@ class ManualContractorService:
                 raise Conflict("Реквизиты не соответствуют выбранному контрагенту. Выберите запись повторно")
             existing_contractor_user_id = existing_user.id
         if existing_contractor_user_id is not None:
-            if data.login and data.login != existing_contractor_user_id:
-                raise Conflict("Компания уже существует. Используйте её существующую учётную запись")
             await self._bind_to_creator_root_units_if_needed(
                 current_user=current_user,
                 contractor_user_id=existing_contractor_user_id,
             )
-            await self._synchronize_iam_account(user_id=existing_contractor_user_id, initial_password=initial_password, is_new_user=False)
             return ManualContractorCreateResult(
                 user_id=existing_contractor_user_id,
                 created=False,
@@ -285,7 +268,6 @@ class ManualContractorService:
             current_user=current_user,
             contractor_user_id=login,
         )
-        await self._synchronize_iam_account(user_id=login, initial_password=initial_password, is_new_user=True)
         return ManualContractorCreateResult(
             user_id=login,
             created=True,
@@ -294,23 +276,6 @@ class ManualContractorService:
             company_mail=normalized_data.company_mail,
         )
 
-    async def _synchronize_iam_account(self, *, user_id: str, initial_password: str | None, is_new_user: bool) -> None:
-        if self._user_auth_accounts is None:
-            raise RuntimeError("Manual contractor creation requires IAM binding repository")
-        user = await self._users.get_by_id(user_id)
-        if user is None:
-            raise NotFound("Контрагент не найден")
-        company = await self._company_contacts.get_by_id(user_id)
-        try:
-            email = validate_optional_email(company.mail, allow_placeholder=False) if company else None
-        except ValueError:
-            # Identity synchronization does not depend on legacy contact data.
-            email = None
-        await ensure_user_iam_account(
-            user_auth_accounts=self._user_auth_accounts, user_id=user.id,
-            role_id=user.id_role, user_status=user.status, email=email,
-            initial_password=initial_password, is_new_user=is_new_user, iam_client=self._iam_client,
-        )
 
     async def list_possible_duplicates(
         self,
@@ -419,15 +384,16 @@ class ManualContractorService:
         data: ManualContractorUpdateInput,
     ) -> str:
         UserPolicy.ensure_can_manage_manual_contractors(current_user)
-        original_user_id = user_id
 
         user = await self._users.get_by_id(user_id)
         if user is None:
             raise NotFound("Пользователь не найден")
         if user.id_role != settings.contractor_role_id:
             raise Conflict("Через этот endpoint можно обновлять только контрагента")
-        if await self._users.has_legacy_messenger_account(user_id=user.id):
-            raise Conflict("Через этот endpoint можно обновлять только вручную созданного контрагента")
+        if self._units is not None:
+            await self._contractor_unit_service().ensure_can_access_contractor(
+                current_user=current_user, contractor_user_id=user.id,
+            )
 
         profile = await self._profiles.get_by_id(user.id)
         if profile is None:

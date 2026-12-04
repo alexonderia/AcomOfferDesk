@@ -1,44 +1,22 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
-from datetime import datetime
+from dataclasses import replace
 from decimal import Decimal
 from typing import Awaitable, Callable
 
-from app.domain.message_receipts import resolve_message_type, resolve_message_status, build_read_by
 from app.core.config import settings
-from app.domain.offer_models import (
-    ContractorInfo,
-    ContractorRequestView,
-    ExistingAttachmentFileInput,
-    ExistingOfferPreview,
-    ManualContractorCreateInput,
-    ManualOfferCreateResult,
-    ManualOfferEligibleContractor,
-    OfferMessageAckResult,
-    OfferMessageItem,
-    OfferMessageMutationResult,
-    OfferMessageReader,
-    OfferWorkspace,
-    OfferWorkspaceOffer,
-    OfferWorkspaceRequest,
-    UploadedMessageAttachment,
-)
+from app.domain.offer_models import ContractorInfo, ManualContractorCreateInput, ManualOfferCreateResult, ManualOfferEligibleContractor, OfferWorkspace, OfferWorkspaceOffer, OfferWorkspaceRequest
 from app.domain.amounts import validate_amount
 from app.domain.contractor_validation import validate_inn, validate_optional_email, validate_ru_phone
 from app.domain.authorization import has_permission, require_permission
 from app.domain.exceptions import Conflict, Forbidden, NotFound
 from app.domain.permissions import PermissionCodes
-from app.domain.policies import CurrentUser, OfferPolicy, RequestPolicy, UserPolicy
-from app.repositories.chats import ChatRepository, ChatState
+from app.domain.policies import CurrentUser, OfferPolicy, RequestPolicy
 from app.repositories.company_contacts import CompanyContactRepository
 from app.repositories.files import FileRepository
-from app.repositories.messages import MessageReceiptRow, MessageRepository, strip_email_message_marker
 from app.repositories.offers import OfferRepository
 from app.repositories.profiles import ProfileRepository
 from app.repositories.requests import RequestRepository
-from app.repositories.user_auth_accounts import UserAuthAccountRepository
 from app.repositories.units import UnitRepository
 from app.repositories.users import UserRepository
 from app.infrastructure.notification_publisher import publish_process_notification_event
@@ -50,53 +28,9 @@ from app.services.notifications import NotificationService
 from app.domain.user_models import ManualContractorDuplicateItem
 from app.services.manual_contractors import ManualContractorService
 from app.domain.request_models import RequestFileItem, format_offer_status, format_request_status
-from app.infrastructure.delayed_notification_publisher import schedule_unread_chat_email_notification
-from app.services.contractor_outbound_notifications import notify_contractor_offer_updated
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
 
-DEFAULT_PARTNER_CARD_PATH = (
-    "uploads/"
-    "КАРТА_ПАРТНЕРА_"
-    "01_04_2023_"
-    "АКТУАЛЬНАЯ_1_4_2.pdf"
-)
-DEFAULT_PARTNER_CARD_NAME = (
-    "КАРТА_ПАРТНЕРА_"
-    "01_04_2023_"
-    "АКТУАЛЬНАЯ_1_4_2.pdf"
-)
 EDITABLE_OFFER_STATUSES = {"submitted", "accepted", "rejected", "deleted"}
-MAX_CHAT_MESSAGE_LENGTH = 3000
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class OfferService:
@@ -104,14 +38,11 @@ class OfferService:
         self,
         requests: RequestRepository,
         offers: OfferRepository,
-        chats: ChatRepository,
         files: FileRepository,
-        messages: MessageRepository,
         profiles: ProfileRepository,
         company_contacts: CompanyContactRepository,
         users: UserRepository,
         units: UnitRepository | None = None,
-        user_auth_accounts: UserAuthAccountRepository | None = None,
         file_service: FileService | None = None,
         notifications: NotificationService | None = None,
         after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
@@ -120,14 +51,11 @@ class OfferService:
     ):
         self._requests = requests
         self._offers = offers
-        self._chats = chats
         self._files = files
-        self._messages = messages
         self._profiles = profiles
         self._company_contacts = company_contacts
         self._users = users
         self._units = units
-        self._user_auth_accounts = user_auth_accounts
         self._file_service = file_service or FileService(files)
         self._notifications = notifications
         self._after_commit_hook_registrar = after_commit_hook_registrar
@@ -152,90 +80,6 @@ class OfferService:
         )
         return True
 
-    def _schedule_contractor_offer_updated_outbound(
-        self,
-        *,
-        contractor_user_id: str,
-        request_id: str,
-        offer_id: int,
-        actor_user_id: str | None,
-    ) -> None:
-        if actor_user_id is not None and actor_user_id == contractor_user_id:
-            return
-        if self._after_commit_hook_registrar is None:
-            return
-        self._after_commit_hook_registrar(
-            lambda: notify_contractor_offer_updated(
-                contractor_user_id=contractor_user_id,
-                request_id=request_id,
-                offer_id=offer_id,
-                actor_user_id=actor_user_id,
-            )
-        )
-
-    def _schedule_unread_chat_email_notifications(
-        self,
-        *,
-        message_id: int,
-        recipient_user_ids: list[str],
-        request_id: str,
-        offer_id: int,
-        author_user_id: str,
-    ) -> None:
-        if self._after_commit_hook_registrar is None:
-            return
-        delay_seconds = max(60, settings.chat_unread_email_delay_seconds)
-
-        async def _schedule_all() -> None:
-            for recipient_user_id in recipient_user_ids:
-                if recipient_user_id == author_user_id:
-                    continue
-                await schedule_unread_chat_email_notification(
-                    message_id=message_id,
-                    recipient_user_id=recipient_user_id,
-                    request_id=request_id,
-                    offer_id=offer_id,
-                    delay_seconds=delay_seconds,
-                )
-
-        self._after_commit_hook_registrar(_schedule_all)
-
-    def _build_read_only_chat_state(self, *, chat_id: int, last_message_id: int | None, last_message_at) -> ChatState:
-        return ChatState(
-            chat_id=chat_id,
-            last_message_id=last_message_id,
-            last_message_at=last_message_at,
-            participant_user_id="",
-            last_read_message_id=None,
-            last_read_at=last_message_at,
-            is_muted=False,
-            is_archived=False,
-        )
-
-    async def _ensure_request_visible_for_contractor(self, *, current_user: CurrentUser, request_id: str) -> None:
-        """Authorize historical offer access without reapplying discovery eligibility."""
-        if current_user.role_id != settings.contractor_role_id:
-            return
-        request = await self._requests.get_by_id(request_id=request_id)
-        if request is None:
-            raise NotFound("Request not found")
-        is_hidden = await self._requests.is_hidden_for_contractor(
-            request_id=request_id,
-            contractor_user_id=current_user.user_id,
-        )
-        if is_hidden:
-            raise NotFound("Request not found")
-        if not await self._contractor_unit_service().can_contractor_access_request_owner(
-            contractor_user_id=current_user.user_id,
-            request_owner_user_id=request.id_user,
-        ):
-            raise NotFound("Request not found")
-
-    async def _is_request_available_for_contractor_discovery(self, *, current_user: CurrentUser, request) -> bool:
-        return await self._is_request_available_for_contractor_user(
-            contractor_user_id=current_user.user_id,
-            request=request,
-        )
 
     async def _is_request_available_for_contractor_user(self, *, contractor_user_id: str, request) -> bool:
         """Return the BL-002 discovery eligibility for a concrete contractor.
@@ -289,8 +133,6 @@ class OfferService:
         request = await self._requests.get_by_id(request_id=offer.id_request)
         if request is None:
             raise NotFound("Request not found")
-        if current_user is not None:
-            await self._ensure_request_visible_for_contractor(current_user=current_user, request_id=request.id)
         return offer, request
 
     async def _load_offer_for_mutation(self, *, current_user: CurrentUser, offer_id: int):
@@ -313,86 +155,6 @@ class OfferService:
         ):
             raise Forbidden("Заявка находится вне вашей области управления")
 
-    async def _is_manual_offer(self, *, offer_owner_user_id: str) -> bool:
-        offer_owner = await self._users.get_by_id(user_id=offer_owner_user_id)
-        if offer_owner is None:
-            raise NotFound("Offer owner not found")
-        return offer_owner.id_role == settings.contractor_role_id and not await self._users.has_legacy_messenger_account(
-            user_id=offer_owner.id
-        )
-
-    async def _require_chat_context(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_id: int,
-        require_send: bool = False,
-    ):
-        offer, request = await self._load_offer_and_request(offer_id=offer_id, current_user=current_user)
-        if require_send:
-            await self._ensure_can_send_chat_message(
-                current_user=current_user,
-                offer_owner_user_id=offer.id_user,
-                request_owner_user_id=request.id_user,
-            )
-        else:
-            await self._ensure_can_view_chat(
-                current_user=current_user,
-                offer_owner_user_id=offer.id_user,
-                request_owner_user_id=request.id_user,
-            )
-
-        chat = await self._offers.get_chat(offer_id=offer.id)
-        if chat is None:
-            raise NotFound("Chat not found")
-
-        reconcile = getattr(self._chats, "reconcile_participants", None)
-        if callable(reconcile):
-            from app.services.unit_hierarchy import UnitHierarchyService
-            managers = await UnitHierarchyService(self._users).get_user_managers(user_id=request.id_user)
-            primary = {request.id_user, offer.id_user}
-            desired = primary | {manager.user_id for manager in managers if manager.status == "active"}
-            await reconcile(chat_id=chat.id, user_ids=desired, primary_user_ids=primary)
-        chat_state = await self._chats.get_chat_state_for_user(chat_id=chat.id, user_id=current_user.user_id)
-        if chat_state is None:
-            if await self._can_access_chat_without_participation(
-                current_user=current_user,
-                request_owner_user_id=request.id_user,
-                require_send=require_send,
-            ):
-                chat_state = self._build_read_only_chat_state(
-                    chat_id=chat.id,
-                    last_message_id=chat.last_message_id,
-                    last_message_at=chat.last_message_at,
-                )
-            else:
-                raise Forbidden("Insufficient permissions to view chat")
-
-        return offer, request, chat, chat_state
-
-    async def _can_access_chat_without_participation(
-        self,
-        *,
-        current_user: CurrentUser,
-        request_owner_user_id: str,
-        require_send: bool,
-    ) -> bool:
-        if current_user.role_id == settings.superadmin_role_id:
-            return True
-        if require_send:
-            return has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_SEND_MESSAGE) and await self._is_user_inside_current_department_scope(current_user=current_user, target_user_id=request_owner_user_id)
-        if current_user.role_id == settings.project_manager_role_id:
-            return not require_send
-        has_department_chat_permission = has_permission(
-            current_user,
-            PermissionCodes.DEPARTMENT_CHATS_READ,
-        )
-        if not has_department_chat_permission:
-            return False
-        return await self._is_user_inside_current_department_scope(
-            current_user=current_user,
-            target_user_id=request_owner_user_id,
-        )
 
     def _normalize_required_text(self, value: str | None, *, field_name: str, max_length: int | None = None) -> str:
         normalized = (value or "").strip()
@@ -454,14 +216,11 @@ class OfferService:
         )
 
 
-
-
-
     async def _create_manual_contractor(self, *, current_user: CurrentUser, contractor_data: ManualContractorCreateInput) -> tuple[str, bool]:
         from app.services.manual_contractors import ManualContractorService
         from app.domain.user_models import ManualContractorCreateInput as SharedContractorInput
 
-        service = ManualContractorService(self._users, self._profiles, self._company_contacts, self._user_auth_accounts, self._units)
+        service = ManualContractorService(self._users, self._profiles, self._company_contacts, self._units)
         data = SharedContractorInput(
             company_name=contractor_data.company_name, inn=contractor_data.inn,
             company_phone=contractor_data.company_phone, company_mail=contractor_data.company_mail,
@@ -472,120 +231,6 @@ class OfferService:
         )
         return result.user_id, result.created
 
-    async def get_request_view(self, *, current_user: CurrentUser, request_id: str) -> ContractorRequestView:
-        require_permission(
-            current_user,
-            PermissionCodes.REQUESTS_CONTRACTOR_VIEW_READ,
-            message="Insufficient permissions to view contractor request details",
-        )
-
-        # A contractor may open a historical (closed/cancelled) request when
-        # they already have an offer on it. Discovery and offer creation remain
-        # restricted to open requests below.
-        request = await self._requests.get_visible_by_id_for_contractor(
-            request_id=request_id,
-            contractor_user_id=current_user.user_id,
-        )
-        if request is None:
-            raise NotFound("Request not found")
-        owner_profile = await self._profiles.get_by_id(request.id_user)
-        request_files = await self._requests.list_files(request_id=request.id)
-        request_file_items = [RequestFileItem(id=f.id, path=f.path, name=f.name) for f in request_files]
-        existing_offer = await self._offers.get_contractor_offer_for_request(
-            request_id=request.id,
-            contractor_user_id=current_user.user_id,
-        )
-        if request.status == "open":
-            if not await self._is_request_available_for_contractor_discovery(
-                current_user=current_user,
-                request=request,
-            ):
-                raise NotFound("Request not found")
-        elif existing_offer is None:
-            # Closed requests without this contractor's offer must not become
-            # a way to bypass the normal contractor discovery scope.
-            raise NotFound("Request not found")
-        existing_offer_preview: ExistingOfferPreview | None = None
-        if existing_offer is not None:
-            offer_files = await self._offers.list_offer_files(offer_id=existing_offer.id)
-            existing_offer_preview = ExistingOfferPreview(
-                offer_id=existing_offer.id,
-                status=existing_offer.status,
-                status_label=format_offer_status(existing_offer.status),
-                files=[RequestFileItem(id=f.id, path=f.path, name=f.name) for f in offer_files],
-            )
-
-        return ContractorRequestView(
-            request_id=request.id,
-            description=request.description,
-            status=request.status,
-            status_label=format_request_status(request.status),
-            deadline_at=request.deadline_at,
-            owner_user_id=request.id_user,
-            owner_full_name=(owner_profile.full_name if owner_profile else None),
-            files=request_file_items,
-            existing_offer=existing_offer_preview,
-            latest_offer_id=existing_offer.id if existing_offer is not None else None,
-        )
-
-    async def create_offer(
-        self,
-        *,
-        current_user: CurrentUser,
-        request_id: str,
-        offer_amount: float | None = None,
-    ) -> int:
-        UserPolicy.ensure_can_create_offer(current_user)
-        self._validate_offer_amount(offer_amount)
-
-        await self._requests.lock_offer_lifecycle(request_id=request_id)
-        request = await self._requests.get_visible_open_by_id_for_contractor(
-            request_id=request_id,
-            contractor_user_id=current_user.user_id,
-        )
-        if request is None:
-            raise NotFound("Open request not found")
-        if not await self._is_request_available_for_contractor_discovery(
-            current_user=current_user,
-            request=request,
-        ):
-            raise NotFound("Open request not found")
-
-        await self._offers.lock_contractor_offer_creation(
-            request_id=request.id,
-            contractor_user_id=current_user.user_id,
-        )
-        existing_offer = await self._offers.get_contractor_offer_for_request(
-            request_id=request.id,
-            contractor_user_id=current_user.user_id,
-        )
-        if existing_offer and existing_offer.status != "deleted":
-            raise Conflict("Offer for this request already exists")
-
-        offer = await self._offers.create(
-            request_id=request.id,
-            contractor_user_id=current_user.user_id,
-            offer_amount=offer_amount,
-        )
-        event = build_process_notification_event(
-            event_type="offer.created",
-            actor_user_id=current_user.user_id,
-            entity_type="offer",
-            entity_id=offer.id,
-            request_id=request.id,
-            offer_id=offer.id,
-            dedupe_key=f"offer.created:{offer.id}",
-            payload={"recipient_user_id": request.id_user},
-        )
-        is_scheduled = self._schedule_process_notification_event(event)
-        if not is_scheduled and self._notifications is not None:
-            await self._notifications.notify_offer_created(
-                actor_user_id=current_user.user_id,
-                recipient_user_id=request.id_user,
-                request_id=request.id,
-                offer_id=offer.id,
-            )
-        return offer.id
 
     async def create_manual_offer(
         self,
@@ -661,8 +306,7 @@ class OfferService:
             )
             await self._offers.attach_file(offer_id=offer.id, file_id=db_file.id)
 
-        # Notify the responsible staff user (request owner) that a manual offer was created,
-        # matching the notification behaviour of the regular contractor-initiated create_offer flow.
+        # Notify the responsible employee after commit.
         event = build_process_notification_event(
             event_type="offer.created",
             actor_user_id=current_user.user_id,
@@ -756,7 +400,7 @@ class OfferService:
         options_by_id = {option.user_id: option for option in options}
         contractor_service = ManualContractorService(
             self._users, self._profiles, self._company_contacts,
-            self._user_auth_accounts, self._units,
+            self._units,
         )
         items = await contractor_service._find_possible_duplicates(
             current_user=current_user, company_name=company_name,
@@ -882,23 +526,14 @@ class OfferService:
             current_user=current_user,
             request_owner_user_id=request.id_user,
         )
-        if current_user.role_id == settings.contractor_role_id:
-            require_permission(
-                current_user,
-                PermissionCodes.OFFERS_FILES_UPLOAD,
-                message="Insufficient permissions to upload offer files",
-            )
-            OfferPolicy.ensure_can_manage_offer(
-                current_user,
-                offer_owner_user_id=offer.id_user,
-                request_owner_user_id=request.id_user,
-            )
-        elif not has_department_offer_update_scope:
+        if not has_department_offer_update_scope:
             require_permission(
                 current_user,
                 PermissionCodes.OFFERS_UPDATE,
                 message="Insufficient permissions to edit offer",
             )
+            require_permission(current_user, PermissionCodes.OFFERS_DETAILS_UPDATE,
+                message="Недостаточно прав для редактирования КП")
             await self._ensure_can_manage_offer_for_internal_user(
                 current_user=current_user,
                 request_owner_user_id=request.id_user,
@@ -906,12 +541,6 @@ class OfferService:
                 allow_department_request_update=False,
             )
 
-        if (
-            current_user.role_id == settings.contractor_role_id
-            and current_user.user_id == offer.id_user
-            and offer.status in {"accepted", "rejected"}
-        ):
-            raise Conflict("Cannot edit files for finalized offer")
 
         db_file = await self._file_service.create_offer_file(
             offer_id=offer.id,
@@ -939,12 +568,6 @@ class OfferService:
                 },
             )
         )
-        self._schedule_contractor_offer_updated_outbound(
-            contractor_user_id=offer.id_user,
-            request_id=request.id,
-            offer_id=offer.id,
-            actor_user_id=current_user.user_id,
-        )
         return db_file.id
 
     async def remove_file(self, *, current_user: CurrentUser, offer_id: int, file_id: int) -> None:
@@ -954,23 +577,14 @@ class OfferService:
             current_user=current_user,
             request_owner_user_id=request.id_user,
         )
-        if current_user.role_id == settings.contractor_role_id:
-            require_permission(
-                current_user,
-                PermissionCodes.OFFERS_FILES_DELETE,
-                message="Insufficient permissions to delete offer files",
-            )
-            OfferPolicy.ensure_can_manage_offer(
-                current_user,
-                offer_owner_user_id=offer.id_user,
-                request_owner_user_id=request.id_user,
-            )
-        elif not has_department_offer_update_scope:
+        if not has_department_offer_update_scope:
             require_permission(
                 current_user,
                 PermissionCodes.OFFERS_UPDATE,
                 message="Insufficient permissions to edit offer",
             )
+            require_permission(current_user, PermissionCodes.OFFERS_DETAILS_UPDATE,
+                message="Недостаточно прав для редактирования КП")
             await self._ensure_can_manage_offer_for_internal_user(
                 current_user=current_user,
                 request_owner_user_id=request.id_user,
@@ -1002,12 +616,6 @@ class OfferService:
                 },
             )
         )
-        self._schedule_contractor_offer_updated_outbound(
-            contractor_user_id=offer.id_user,
-            request_id=request.id,
-            offer_id=offer.id,
-            actor_user_id=current_user.user_id,
-        )
 
     async def update_status(self, *, current_user: CurrentUser, offer_id: int, status: str) -> str:
         offer, request = await self._load_offer_and_request(offer_id=offer_id, current_user=current_user)
@@ -1027,19 +635,12 @@ class OfferService:
             status=status,
         )
 
-        is_contractor_deleting_own_offer = (
-            current_user.role_id == settings.contractor_role_id
-            and current_user.user_id == offer.id_user
-            and status == "deleted"
-        )
-
-        if not is_contractor_deleting_own_offer:
-            if not has_department_status_scope:
-                await self._ensure_can_update_offer_status_without_department_scope(
-                    current_user=current_user,
-                    request_owner_user_id=request.id_user,
-                    offer_owner_user_id=offer.id_user,
-                )
+        if not has_department_status_scope:
+            await self._ensure_can_update_offer_status_without_department_scope(
+                current_user=current_user,
+                request_owner_user_id=request.id_user,
+                offer_owner_user_id=offer.id_user,
+            )
         status_changed = offer.status != status
         previous_status = offer.status
         if status == "accepted":
@@ -1064,7 +665,7 @@ class OfferService:
                 offer_id=offer.id,
                 dedupe_key=f"offer.status_changed:{offer.id}:{previous_status}->{status}",
                 payload={
-                    "recipient_user_ids": [offer.id_user, request.id_user],
+                    "recipient_user_ids": [request.id_user],
                     "old_status": previous_status,
                     "new_status": status,
                 },
@@ -1082,35 +683,20 @@ class OfferService:
             request_owner_user_id=request.id_user,
         )
 
-        if current_user.role_id == settings.contractor_role_id:
-            require_permission(
-                current_user,
-                PermissionCodes.OFFERS_AMOUNT_UPDATE,
-                message="Insufficient permissions to update offer amount",
-            )
-            OfferPolicy.ensure_can_manage_offer(
-                current_user,
-                offer_owner_user_id=offer.id_user,
-                request_owner_user_id=request.id_user,
-            )
-        elif not has_department_offer_update_scope:
+        if not has_department_offer_update_scope:
             require_permission(
                 current_user,
                 PermissionCodes.OFFERS_UPDATE,
                 message="Insufficient permissions to edit offer",
             )
+            require_permission(current_user, PermissionCodes.OFFERS_AMOUNT_UPDATE,
+                message="Недостаточно прав для редактирования КП")
             await self._ensure_can_manage_offer_for_internal_user(
                 current_user=current_user,
                 request_owner_user_id=request.id_user,
                 offer_owner_user_id=offer.id_user,
                 allow_department_request_update=False,
             )
-        if (
-            current_user.role_id == settings.contractor_role_id
-            and current_user.user_id == offer.id_user
-            and offer.status in {"accepted", "rejected"}
-        ):
-            raise Conflict("Cannot edit amount for finalized offer")
 
         old_offer_amount = offer.offer_amount
         await self._offers.update_amount(offer=offer, offer_amount=offer_amount)
@@ -1134,312 +720,8 @@ class OfferService:
                     },
                 )
             )
-            self._schedule_contractor_offer_updated_outbound(
-                contractor_user_id=offer.id_user,
-                request_id=request.id,
-                offer_id=offer.id,
-                actor_user_id=current_user.user_id,
-            )
         return float(Decimal(str(offer.offer_amount)))
 
-    async def list_messages(self, *, current_user: CurrentUser, offer_id: int) -> list[OfferMessageItem]:
-        _, _, chat, _ = await self._require_chat_context(current_user=current_user, offer_id=offer_id, require_send=False)
-
-        messages = await self._messages.list_by_chat(chat_id=chat.id)
-        message_ids = [item.id for item in messages]
-        files_map: dict[int, list[RequestFileItem]] = {msg_id: [] for msg_id in message_ids}
-        for message_id, db_file in await self._messages.list_files_by_message_ids(message_ids=message_ids):
-            files_map.setdefault(message_id, []).append(
-                RequestFileItem(id=db_file.id, path=db_file.path, name=db_file.name)
-            )
-
-        message_user_ids = list({item.id_user for item in messages})
-        profiles = await self._profiles.get_by_ids(message_user_ids)
-        full_name_by_user_id = {profile.id: profile.full_name for profile in profiles}
-        active_participant_user_ids = await self._chats.list_active_participant_user_ids(chat_id=chat.id)
-        receipts = await self._messages.list_receipts_by_message_ids(
-            message_ids=message_ids,
-            recipient_user_ids=active_participant_user_ids,
-        )
-        receipts_by_message_id: dict[int, dict[str, MessageReceiptRow]] = {}
-        for receipt in receipts:
-            receipts_by_message_id.setdefault(receipt.message_id, {})[receipt.user_id] = receipt
-
-        receipt_user_ids = list({receipt.user_id for receipt in receipts})
-        if receipt_user_ids:
-            receipt_profiles = await self._profiles.get_by_ids(receipt_user_ids)
-            for profile in receipt_profiles:
-                full_name_by_user_id.setdefault(profile.id, profile.full_name)
-
-        return [
-            OfferMessageItem(
-                id=item.id,
-                user_id=item.id_user,
-                user_full_name=full_name_by_user_id.get(item.id_user),
-                text=strip_email_message_marker(item.text),
-                type=item.type,
-                status=self._resolve_message_status(
-                    message_user_id=item.id_user,
-                    current_user_id=current_user.user_id,
-                    active_participant_user_ids=active_participant_user_ids,
-                    receipts_by_user=receipts_by_message_id.get(item.id, {}),
-                ),
-                created_at=item.created_at,
-                updated_at=item.updated_at,
-                read_by=self._build_read_by(
-                    message_user_id=item.id_user,
-                    current_user_id=current_user.user_id,
-                    active_participant_user_ids=active_participant_user_ids,
-                    receipts_by_user=receipts_by_message_id.get(item.id, {}),
-                    full_name_by_user_id=full_name_by_user_id,
-                ),
-                attachments=files_map.get(item.id, []),
-            )
-            for item in messages
-        ]
-
-    async def create_message_upload(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_id: int,
-        upload: PreparedUpload,
-    ) -> UploadedMessageAttachment:
-        offer, request, _chat, _ = await self._require_chat_context(
-            current_user=current_user,
-            offer_id=offer_id,
-            require_send=True,
-        )
-        if not await self._can_attach_chat_files(
-            current_user=current_user,
-            request_owner_user_id=request.id_user,
-        ):
-            raise Forbidden("Insufficient permissions to attach files to chat messages")
-        db_file = await self._file_service.create_chat_temp_file(
-            offer_id=offer.id,
-            upload=upload,
-        )
-        return UploadedMessageAttachment(file_id=db_file.id, path=db_file.path, name=db_file.name)
-
-    async def _filter_message_notification_recipients(
-        self,
-        *,
-        chat_id: int,
-        participant_user_ids: Sequence[str],
-    ) -> list[str]:
-        unique_participants: list[str] = []
-        seen: set[str] = set()
-        for user_id in participant_user_ids:
-            normalized_user_id = user_id.strip()
-            if not normalized_user_id or normalized_user_id in seen:
-                continue
-            seen.add(normalized_user_id)
-            unique_participants.append(normalized_user_id)
-
-        try:
-            # Local import avoids circular dependency between realtime runtime and offer service modules.
-            from app.realtime.runtime import get_chat_runtime
-
-            runtime = get_chat_runtime()
-        except Exception:
-            return unique_participants
-
-        recipients: list[str] = []
-        for user_id in unique_participants:
-            try:
-                is_subscribed = await runtime.manager.is_user_subscribed(user_id=user_id, chat_id=chat_id)
-            except Exception:
-                recipients.append(user_id)
-                continue
-
-            if not is_subscribed:
-                recipients.append(user_id)
-
-        return recipients
-
-    async def create_message(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_id: int,
-        text: str,
-        attachments: list[PreparedUpload] | None = None,
-        existing_file_refs: list[ExistingAttachmentFileInput] | None = None,
-    ) -> OfferMessageMutationResult:
-        normalized_text = text.strip()
-        if len(normalized_text) > MAX_CHAT_MESSAGE_LENGTH:
-            raise Conflict(f"Максимум {MAX_CHAT_MESSAGE_LENGTH} символов в сообщении")
-        offer, request, chat, _ = await self._require_chat_context(
-            current_user=current_user,
-            offer_id=offer_id,
-            require_send=True,
-        )
-
-        new_attachments = attachments or []
-        stored_file_refs = existing_file_refs or []
-        has_file_payload = bool(new_attachments or stored_file_refs)
-        if has_file_payload and not await self._can_attach_chat_files(
-            current_user=current_user,
-            request_owner_user_id=request.id_user,
-        ):
-            raise Forbidden("Insufficient permissions to attach files to chat messages")
-        if not normalized_text and not new_attachments and not stored_file_refs:
-            raise Conflict("Message text cannot be empty")
-
-        message_type = self._resolve_message_type(
-            has_text=bool(normalized_text),
-            has_attachments=bool(new_attachments or stored_file_refs),
-        )
-        message = await self._messages.create(
-            chat_id=chat.id,
-            user_id=current_user.user_id,
-            text=normalized_text,
-            message_type=message_type,
-        )
-        for attachment in new_attachments:
-            db_file = await self._file_service.create_chat_message_file(
-                offer_id=offer.id,
-                upload=attachment,
-            )
-            await self._messages.attach_file(message_id=message.id, file_id=db_file.id)
-        for file_ref in stored_file_refs:
-            db_file = await self._files.get_by_id(file_ref.file_id)
-            if db_file is None:
-                raise NotFound("File not found")
-            await self._messages.attach_file(message_id=message.id, file_id=db_file.id)
-
-        participant_user_ids = await self._chats.list_active_participant_user_ids(chat_id=chat.id)
-        notification_recipients = await self._filter_message_notification_recipients(
-            chat_id=chat.id,
-            participant_user_ids=participant_user_ids,
-        )
-        event = build_process_notification_event(
-            event_type="message.created",
-            actor_user_id=current_user.user_id,
-            entity_type="message",
-            entity_id=message.id,
-            request_id=request.id,
-            offer_id=offer.id,
-            chat_id=chat.id,
-            message_id=message.id,
-            dedupe_key=f"message.created:{message.id}",
-            payload={
-                "recipient_user_ids": notification_recipients,
-                "has_files": bool(new_attachments or stored_file_refs),
-                "file_count": len(new_attachments) + len(stored_file_refs),
-            },
-        )
-        is_scheduled = self._schedule_process_notification_event(event)
-        if not is_scheduled and self._notifications is not None:
-            await self._notifications.notify_message_created(
-                author_user_id=current_user.user_id,
-                recipient_user_ids=notification_recipients,
-                request_id=request.id,
-                offer_id=offer.id,
-                chat_id=chat.id,
-                message_id=message.id,
-            )
-
-        self._schedule_unread_chat_email_notifications(
-            message_id=message.id,
-            recipient_user_ids=notification_recipients,
-            request_id=request.id,
-            offer_id=offer.id,
-            author_user_id=current_user.user_id,
-        )
-
-        return OfferMessageMutationResult(
-            offer_id=offer.id,
-            chat_id=chat.id,
-            request_id=request.id,
-            message_id=message.id,
-        )
-
-    async def mark_messages_received(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_id: int,
-        message_ids: list[int] | None = None,
-        up_to_message_id: int | None = None,
-    ) -> OfferMessageAckResult:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_RECEIPTS_MARK_RECEIVED,
-            message="Insufficient permissions to acknowledge delivered chat messages",
-        )
-        _, _, chat, _ = await self._require_chat_context(
-            current_user=current_user,
-            offer_id=offer_id,
-            require_send=False,
-        )
-        updated_message_ids = await self._messages.mark_delivered(
-            chat_id=chat.id,
-            recipient_user_id=current_user.user_id,
-            message_ids=message_ids,
-            up_to_message_id=up_to_message_id,
-        )
-        return OfferMessageAckResult(
-            offer_id=offer_id,
-            chat_id=chat.id,
-            updated_message_ids=updated_message_ids,
-        )
-
-    async def mark_messages_read(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_id: int,
-        message_ids: list[int] | None = None,
-        up_to_message_id: int | None = None,
-    ) -> OfferMessageAckResult:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_RECEIPTS_MARK_READ,
-            message="Insufficient permissions to mark chat messages as read",
-        )
-        _, _, chat, _ = await self._require_chat_context(
-            current_user=current_user,
-            offer_id=offer_id,
-            require_send=False,
-        )
-        updated_message_ids = await self._messages.mark_read(
-            chat_id=chat.id,
-            recipient_user_id=current_user.user_id,
-            message_ids=message_ids,
-            up_to_message_id=up_to_message_id,
-        )
-
-        last_read_message_id = await self._chats.get_message_read_boundary(
-            chat_id=chat.id,
-            user_id=current_user.user_id,
-            up_to_message_id=up_to_message_id,
-            message_ids=updated_message_ids,
-        )
-        if last_read_message_id is not None:
-            await self._chats.advance_last_read(
-                chat_id=chat.id,
-                user_id=current_user.user_id,
-                message_id=last_read_message_id,
-            )
-
-        return OfferMessageAckResult(
-            offer_id=offer_id,
-            chat_id=chat.id,
-            updated_message_ids=updated_message_ids,
-            last_read_message_id=last_read_message_id,
-        )
-
-    async def get_chat_state(self, *, current_user: CurrentUser, offer_id: int) -> ChatState:
-        _, _, _, chat_state = await self._require_chat_context(current_user=current_user, offer_id=offer_id, require_send=False)
-        return chat_state
-
-    async def build_message_item(self, *, current_user: CurrentUser, offer_id: int, message_id: int) -> OfferMessageItem:
-        items = await self.list_messages(current_user=current_user, offer_id=offer_id)
-        for item in items:
-            if item.id == message_id:
-                return item
-        raise NotFound("Message not found")
 
     async def _ensure_can_access_offer_workspace(
         self,
@@ -1454,8 +736,7 @@ class OfferService:
                 offer_owner_user_id=offer_owner_user_id,
             )
             if (
-                current_user.role_id != settings.contractor_role_id
-                and not await self._staff_scope.can_view_request_owner(
+                not await self._staff_scope.can_view_request_owner(
                     current_user=current_user,
                     request_owner_user_id=request_owner_user_id,
                 )
@@ -1474,78 +755,6 @@ class OfferService:
             return
         raise Forbidden("Insufficient permissions to view offer workspace")
 
-    async def _ensure_can_view_chat(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> None:
-        if has_permission(current_user, PermissionCodes.CHAT_READ):
-            OfferPolicy.ensure_can_view_chat(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-            )
-            if (
-                current_user.role_id != settings.contractor_role_id
-                and not await self._staff_scope.can_view_chat_for_request(
-                    current_user=current_user,
-                    request_owner_user_id=request_owner_user_id,
-                )
-            ):
-                raise Forbidden("Insufficient permissions to view chat")
-            return
-        if (
-            has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_READ)
-            and await self._is_user_inside_current_department_scope(
-                current_user=current_user,
-                target_user_id=request_owner_user_id,
-            )
-        ):
-            return
-        raise Forbidden("Insufficient permissions to view chat")
-
-    async def _ensure_can_send_chat_message(
-        self,
-        *,
-        current_user: CurrentUser,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> None:
-        if (
-            has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_SEND_MESSAGE)
-            and await self._is_user_inside_current_department_scope(
-                current_user=current_user,
-                target_user_id=request_owner_user_id,
-            )
-        ):
-            return
-        if has_permission(current_user, PermissionCodes.CHAT_MESSAGE_SEND):
-            OfferPolicy.ensure_can_send_chat_message(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-                request_owner_user_id=request_owner_user_id,
-            )
-            if (
-                current_user.role_id != settings.contractor_role_id
-                and not await self._staff_scope.can_send_chat_for_request(
-                    current_user=current_user,
-                    request_owner_user_id=request_owner_user_id,
-                )
-            ):
-                raise Forbidden("Insufficient permissions to send chat message")
-            return
-        raise Forbidden("Insufficient permissions to send chat message")
-
-    async def _can_attach_chat_files(
-        self,
-        *,
-        current_user: CurrentUser,
-        request_owner_user_id: str,
-    ) -> bool:
-        if has_permission(current_user, PermissionCodes.CHAT_MESSAGE_ATTACH):
-            return True
-        return False
 
     async def _has_department_offer_update_scope(
         self,
@@ -1568,15 +777,6 @@ class OfferService:
         offer_owner_user_id: str | None = None,
         allow_department_request_update: bool = False,
     ) -> None:
-        if current_user.role_id == settings.contractor_role_id:
-            if offer_owner_user_id is None:
-                raise Forbidden("Insufficient permissions to manage offer")
-            OfferPolicy.ensure_can_manage_offer(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-                request_owner_user_id=request_owner_user_id,
-            )
-            return
 
         if (
             allow_department_request_update
@@ -1699,15 +899,7 @@ class OfferService:
             request_owner_user_id=request_owner_user_id,
         )
 
-    def _resolve_message_type(self, *, has_text: bool, has_attachments: bool) -> str:
-        return resolve_message_type(has_text=has_text, has_attachments=has_attachments)
 
     def _validate_offer_amount(self, value: float | None) -> None:
         if value is not None:
             validate_amount(value)
-
-    def _resolve_message_status(self, *, message_user_id: str, current_user_id: str, active_participant_user_ids: Sequence[str], receipts_by_user: dict[str, MessageReceiptRow]) -> str:
-        return resolve_message_status(message_user_id=message_user_id, current_user_id=current_user_id, active_participant_user_ids=active_participant_user_ids, receipts_by_user=receipts_by_user)
-
-    def _build_read_by(self, *, message_user_id: str, current_user_id: str, active_participant_user_ids: Sequence[str], receipts_by_user: dict[str, MessageReceiptRow], full_name_by_user_id: dict[str, str | None]) -> list[OfferMessageReader]:
-        return build_read_by(message_user_id=message_user_id, current_user_id=current_user_id, active_participant_user_ids=active_participant_user_ids, receipts_by_user=receipts_by_user, full_name_by_user_id=full_name_by_user_id)

@@ -81,8 +81,18 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-type ReviewSnapshot = FormValues & { specification?: PreparedRequestSpecification };
+type ReviewSnapshot = FormValues & { specification?: PreparedRequestSpecification; specificationPreparedAt?: number };
 const getPublicSourceFiles = (values: FormValues) => values.files.filter((file) => !values.hiddenFileKeys.includes(getFileKey(file)));
+
+const restoreReviewSnapshot = async (snapshot: ReviewSnapshot, signal: AbortSignal): Promise<ReviewSnapshot> => {
+  schema.parse(snapshot);
+  if (snapshot.specification?.file instanceof File && snapshot.specificationPreparedAt
+    && Date.now() - snapshot.specificationPreparedAt < 45 * 60 * 1000) return snapshot;
+  const extractionIndices = snapshot.files.flatMap((file, index) => snapshot.extractionKeys.includes(getFileKey(file)) ? [index] : []);
+  const publicSourceIndices = snapshot.files.flatMap((file, index) => snapshot.hiddenFileKeys.includes(getFileKey(file)) ? [] : [index]);
+  const specification = await prepareRequestSpecification(snapshot.requestNumber.trim(), snapshot.files, extractionIndices, publicSourceIndices, signal);
+  return { ...snapshot, specification, specificationPreparedAt: Date.now() };
+};
 
 const getContractorOptionLabel = (contractor: RequestContractorItem) => {
   const primaryLabel = contractor.company_name?.trim() || contractor.full_name?.trim() || contractor.user_id;
@@ -113,7 +123,8 @@ export const CreateRequestPage = () => {
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [hideFromContractorsEnabled, setHideFromContractorsEnabled] = useState(false);
   const [additionalEmailsEnabled, setAdditionalEmailsEnabled] = useState(false);
-  const { review, isLoadingReview, prepareReview, closeReview } = useRequestEmailReview<ReviewSnapshot>();
+  const { review, isLoadingReview, prepareReview, closeReview, persistenceWarning, restoreError, retryRestore } = useRequestEmailReview<ReviewSnapshot>(undefined,
+    { userId: session?.userId, scope: 'create', restoreSnapshot: restoreReviewSnapshot });
   const { showErrorToast, showSuccessToast, showSystemToast } = useSystemToasts();
 
   const {
@@ -124,6 +135,8 @@ export const CreateRequestPage = () => {
     setValue,
     setError,
     clearErrors,
+    reset,
+    getValues,
     formState: { errors },
   } = useLiveValidatedForm<FormValues>({
     resolver: zodResolver(schema),
@@ -140,6 +153,15 @@ export const CreateRequestPage = () => {
       hiddenContractorIds: [],
     },
   });
+
+  const restoredSnapshotRef = useRef<ReviewSnapshot | null>(null);
+  useEffect(() => {
+    if (!review?.restored || restoredSnapshotRef.current === review.snapshot || !schema.safeParse(review.snapshot).success) return;
+    restoredSnapshotRef.current = review.snapshot;
+    reset(review.snapshot);
+    setAdditionalEmailsEnabled(review.snapshot.additionalEmails.length > 0);
+    setHideFromContractorsEnabled(review.snapshot.hiddenContractorIds.length > 0);
+  }, [review, reset]);
 
   const requestNumberValue = watch('requestNumber');
   const normativeFileId = watch('normativeFileId');
@@ -168,7 +190,7 @@ export const CreateRequestPage = () => {
           return;
         }
         setActualNormativeFiles(items);
-        if (items.length === 1) {
+        if (items.length === 1 && !getValues('normativeFileId')) {
           setValue('normativeFileId', items[0].id, { shouldValidate: true });
         }
       } catch (error) {
@@ -187,7 +209,7 @@ export const CreateRequestPage = () => {
     return () => {
       isMounted = false;
     };
-  }, [setValue, showErrorToast]);
+  }, [getValues, setValue, showErrorToast]);
 
   useEffect(() => {
     const normalizedRequestNumber = requestNumberValue.trim();
@@ -399,7 +421,7 @@ export const CreateRequestPage = () => {
         additional_emails: snapshot.additionalEmails,
         hidden_contractor_ids: snapshot.hiddenContractorIds,
         }, signal);
-        return { preview, snapshot: { ...snapshot, specification } };
+        return { preview, snapshot: { ...snapshot, specification, specificationPreparedAt: Date.now() } };
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
@@ -419,7 +441,7 @@ export const CreateRequestPage = () => {
   };
 
   const handleConfirmCreation = async (emails: string[], options: RequestEmailOptions) => {
-    if (!review?.snapshot.specification || isSubmittingRequest) return;
+    if (!review?.snapshot.specification || isSubmittingRequest || isLoadingReview || restoreError) return;
     const values = review.snapshot;
     setIsSubmittingRequest(true);
 
@@ -438,6 +460,7 @@ export const CreateRequestPage = () => {
         hidden_contractor_ids: values.hiddenContractorIds,
       });
       showSuccessToast('Заявка создана');
+      closeReview();
       navigate('/requests');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось создать заявку';
@@ -841,8 +864,10 @@ export const CreateRequestPage = () => {
       </DialogContent>
     </Dialog>
     {review ? <RequestEmailReviewDialog
+      key={review.persistence?.id} editorKey={review.persistence?.editorKey} restored={review.restored}
+      persistenceWarning={persistenceWarning} restoreError={restoreError} onRetryRestore={retryRestore}
       additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={session?.emailEnabled !== false}
-      creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest} onCancel={closeReview} onConfirm={handleConfirmCreation}
+      creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest || isLoadingReview} onCancel={closeReview} onConfirm={handleConfirmCreation}
       pendingHint={showSlowFileCheckHint ? 'Проверка тяжёлых файлов может занять пару минут. Пожалуйста, не закрывайте страницу.' : undefined}
       localFiles={[...getPublicSourceFiles(review.snapshot), ...(review.snapshot.specification ? [review.snapshot.specification.file] : [])]}
       summary={{

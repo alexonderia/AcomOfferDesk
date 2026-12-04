@@ -27,20 +27,10 @@ def test_has_permission_active_user_without_permission_returns_false(make_curren
     assert has_permission(current_user, PermissionCodes.USERS_READ) is False
 
 
-def test_has_permission_review_contractor_allows_only_onboarding_permissions(make_current_user):
-    review_contractor = make_current_user(
-        role_id=settings.contractor_role_id,
-        status="review",
-        permissions={
-            PermissionCodes.PROFILE_MANAGE_OWN,
-            PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN,
-            PermissionCodes.REQUESTS_OPEN_READ,
-        },
-    )
-
-    assert has_permission(review_contractor, PermissionCodes.PROFILE_MANAGE_OWN) is True
-    assert has_permission(review_contractor, PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN) is True
-    assert has_permission(review_contractor, PermissionCodes.REQUESTS_OPEN_READ) is False
+def test_review_contractor_has_no_permissions(make_current_user):
+    user = make_current_user(role_id=settings.contractor_role_id, status="review",
+        permissions={PermissionCodes.PROFILE_MANAGE_OWN})
+    assert not has_permission(user, PermissionCodes.PROFILE_MANAGE_OWN)
 
 
 @pytest.mark.parametrize("status", ["inactive", "blacklist"])
@@ -93,26 +83,11 @@ def test_require_permission_rejects_non_active_statuses(make_current_user, statu
         require_permission(current_user, PermissionCodes.USERS_READ)
 
 
-def test_require_any_permission_respects_status_filters(make_current_user):
-    review_contractor = make_current_user(
-        role_id=settings.contractor_role_id,
-        status="review",
-        permissions={
-            PermissionCodes.PROFILE_MANAGE_OWN,
-            PermissionCodes.REQUESTS_OPEN_READ,
-        },
-    )
-
-    require_any_permission(
-        review_contractor,
-        (PermissionCodes.PROFILE_MANAGE_OWN, PermissionCodes.REQUESTS_OPEN_READ),
-    )
-
+def test_require_any_permission_rejects_contractor(make_current_user):
+    user = make_current_user(role_id=settings.contractor_role_id,
+        permissions={PermissionCodes.PROFILE_MANAGE_OWN})
     with pytest.raises(Forbidden):
-        require_any_permission(
-            review_contractor,
-            (PermissionCodes.REQUESTS_OPEN_READ, PermissionCodes.REQUESTS_OFFERED_READ),
-        )
+        require_any_permission(user, (PermissionCodes.PROFILE_MANAGE_OWN,))
 
 
 @pytest.mark.parametrize("status", ["inactive", "blacklist"])

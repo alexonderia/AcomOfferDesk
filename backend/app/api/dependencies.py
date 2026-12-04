@@ -25,6 +25,8 @@ async def resolve_iam_current_user(claims: IamAccessClaims) -> CurrentUser:
         user = await uow.users.get_by_id(binding.id_user)
         if user is None or user.status not in {"active", "review"}:
             raise Unauthorized("User is not active")
+        if user.id_role == settings.contractor_role_id or claims.role_id == settings.contractor_role_id:
+            raise Unauthorized("Контрагентам недоступен вход в систему")
         return CurrentUser(
             user_id=user.id,
             iam_account_id=claims.account_id,

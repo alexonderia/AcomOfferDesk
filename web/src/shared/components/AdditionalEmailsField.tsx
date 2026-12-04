@@ -23,6 +23,8 @@ export type AdditionalEmailsFieldHandle = {
 type AdditionalEmailsFieldProps = {
   emails: string[];
   onChange: (emails: string[]) => void;
+  initialInputValue?: string;
+  onInputValueChange?: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
   label?: string;
@@ -40,6 +42,8 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
     {
       emails,
       onChange,
+      initialInputValue = '',
+      onInputValueChange,
       disabled = false,
       required = false,
       label = 'Дополнительные e-mail для рассылки',
@@ -53,7 +57,7 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
     },
     ref
   ) => {
-    const [inputValue, setInputValue] = useState('');
+    const [inputValue, setInputValue] = useState(initialInputValue);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const commitPendingInput = () => {
@@ -73,6 +77,7 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
       const nextEmails = mergeAdditionalEmails(emails, parsedEmails);
       onChange(nextEmails);
       setInputValue('');
+      onInputValueChange?.('');
       setErrorMessage(null);
       return nextEmails;
     };
@@ -136,6 +141,7 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
             }
             onChange={(event) => {
               setInputValue(event.target.value);
+              onInputValueChange?.(event.target.value);
               if (errorMessage) {
                 setErrorMessage(null);
               }

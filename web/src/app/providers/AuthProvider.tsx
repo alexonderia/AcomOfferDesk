@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { setAuthRuntime, type AuthRefreshResult } from '@shared/api/client';
+import { clearRequestEmailReviews } from '@shared/lib/requestEmailReviewStorage';
 import {
   clearIamBrowserSession,
   getWebSession,
@@ -119,6 +120,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setStatus('signing_out');
     const task = (async () => {
       try {
+        if (session?.userId) await clearRequestEmailReviews(session.userId).catch(() => undefined);
         // Refresh rotates the cookie; revoke its result before leaving the page.
         await refreshPromiseRef.current;
         await issueCsrfToken();
@@ -138,7 +140,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         logoutPromiseRef.current = null;
       }
     });
-  }, []);
+  }, [session?.userId]);
 
   useEffect(() => {
     let cancelled = false;

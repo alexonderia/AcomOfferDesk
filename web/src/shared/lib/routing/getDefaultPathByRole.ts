@@ -1,11 +1,9 @@
 import { ROLE } from '@shared/constants/roles';
 
-/** Permissions that allow opening the requests list or contractor request tabs. */
+/** Permissions that allow opening the staff requests list. */
 export const REQUESTS_ROUTE_PERMISSIONS = [
   'requests.read',
   'department.requests.read',
-  'requests.open.read',
-  'requests.offered.read',
 ] as const;
 
 const canOpenRequestsArea = (permissions: string[]) =>

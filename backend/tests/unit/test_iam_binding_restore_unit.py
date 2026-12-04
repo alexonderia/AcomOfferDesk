@@ -30,7 +30,7 @@ def accounts():
     return store
 
 
-def iam_state(*, login=LOGIN, role="contractor", password_set=True, account_id=ACCOUNT):
+def iam_state(*, login=LOGIN, role="economist", password_set=True, account_id=ACCOUNT):
     return SimpleNamespace(get_credential_state=AsyncMock(return_value=IamCredentialState(
         id=str(account_id), login=login, role=role, auth_status="active", password_set=password_set,
     )))
@@ -40,7 +40,7 @@ def iam_state(*, login=LOGIN, role="contractor", password_set=True, account_id=A
 async def test_read_only_plan_then_restore_existing_iam_account_and_repeat(accounts):
     client = iam_state()
     options = dict(
-        user_auth_accounts=accounts, user_id=LOGIN, role_id=3,
+        user_auth_accounts=accounts, user_id=LOGIN, role_id=6,
         iam_client=client, iam_account_id=ACCOUNT,
     )
 
@@ -68,7 +68,7 @@ async def test_repairs_login_metadata_without_activating_a_disabled_binding(acco
         external_username=None, is_active=False, external_email="existing@example.invalid",
     )
     accounts.get_by_user_provider.return_value = binding
-    options = dict(user_auth_accounts=accounts, user_id=LOGIN, role_id=3, iam_client=iam_state(password_set=False))
+    options = dict(user_auth_accounts=accounts, user_id=LOGIN, role_id=6, iam_client=iam_state(password_set=False))
 
     assert (await sync_existing_iam_binding(**options, apply=False)).action == "update_binding_login"
     assert binding.external_username is None
@@ -88,11 +88,11 @@ async def test_never_binds_a_mismatched_iam_identity(accounts, mismatch):
     client = iam_state(
         account_id=UUID(int=2) if mismatch == "subject" else ACCOUNT,
         login="other-login" if mismatch == "login" else LOGIN,
-        role="economist" if mismatch == "role" else "contractor",
+        role="contractor" if mismatch == "role" else "economist",
     )
     with pytest.raises(Conflict):
         await sync_existing_iam_binding(
-            user_auth_accounts=accounts, user_id=LOGIN, role_id=3,
+            user_auth_accounts=accounts, user_id=LOGIN, role_id=6,
             iam_client=client, iam_account_id=ACCOUNT, apply=True,
         )
     accounts.add.assert_not_awaited()
@@ -104,14 +104,14 @@ async def test_existing_subject_cannot_be_reassigned_or_shared(accounts):
     accounts.get_conflicting_subject.return_value = object()
     with pytest.raises(Conflict):
         await sync_existing_iam_binding(
-            user_auth_accounts=accounts, user_id=LOGIN, role_id=3,
+            user_auth_accounts=accounts, user_id=LOGIN, role_id=6,
             iam_client=client, iam_account_id=ACCOUNT, apply=True,
         )
     accounts.get_conflicting_subject.return_value = None
     accounts.get_by_user_provider.return_value = SimpleNamespace(external_subject_id=str(UUID(int=2)))
     with pytest.raises(Conflict):
         await sync_existing_iam_binding(
-            user_auth_accounts=accounts, user_id=LOGIN, role_id=3,
+            user_auth_accounts=accounts, user_id=LOGIN, role_id=6,
             iam_client=client, iam_account_id=ACCOUNT, apply=True,
         )
     client.get_credential_state.assert_not_awaited()
@@ -123,7 +123,7 @@ async def test_absent_iam_account_is_reported_without_creating_anything(accounts
     client = SimpleNamespace(get_credential_state=AsyncMock(side_effect=NotFound("IAM account not found")))
     with pytest.raises(NotFound):
         await sync_existing_iam_binding(
-            user_auth_accounts=accounts, user_id=LOGIN, role_id=3, iam_client=client, apply=True,
+            user_auth_accounts=accounts, user_id=LOGIN, role_id=6, iam_client=client, apply=True,
         )
     client.get_credential_state.assert_awaited_once_with(account_id=str(stable_iam_account_id(LOGIN)))
     accounts.add.assert_not_awaited()

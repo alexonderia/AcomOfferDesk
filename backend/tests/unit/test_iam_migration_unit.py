@@ -14,7 +14,7 @@ from app.scripts.seed_iam_rbac import build_rbac_matrix
 
 def test_rbac_seed_matrix_is_derived_from_the_application_contract() -> None:
     matrix = build_rbac_matrix()
-    assert set(matrix) == set(ROLE_TECHNICAL_NAME_BY_ID.values())
+    assert set(matrix) == set(ROLE_TECHNICAL_NAME_BY_ID.values()) - {"contractor"}
     assert set().union(*(set(values) for values in matrix.values())) == set(get_known_permissions())
     assert all(values == sorted(set(values)) for values in matrix.values())
     assert not any(name.startswith("delegation.") for name in matrix)

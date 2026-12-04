@@ -1,4 +1,4 @@
-﻿import {
+import {
   GENERIC_ERROR_MESSAGE,
   NETWORK_ERROR_MESSAGE,
   NOT_FOUND_ERROR_MESSAGE,
@@ -38,7 +38,6 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'Request id cannot be empty': 'Укажите номер заявки',
   'Request with this id already exists': 'Заявка с таким номером уже существует',
   'Offer not found': 'КП не найдено',
-  'Chat not found': 'Чат не найден',
   'File not found': 'Файл не найден',
   'Message text cannot be empty': 'Текст сообщения не может быть пустым',
   'Too many attachments': 'Слишком много вложений',
@@ -69,8 +68,6 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
     'Недостаточно прав для удаления файлов заявки: требуется право удаления файлов и доступ к заявке',
   'Insufficient permissions to send request email notifications':
     'Недостаточно прав для отправки дополнительных уведомлений по заявке',
-  'Insufficient permissions to view chat': 'Недостаточно прав для просмотра чата',
-  'Insufficient permissions to send chat message': 'Недостаточно прав для отправки сообщения в чат',
   'Insufficient permissions to view workspace': 'Недостаточно прав для просмотра рабочего пространства',
   'Operator can update status only for own requests':
     'Изменение статуса оператором доступно только для собственных заявок',

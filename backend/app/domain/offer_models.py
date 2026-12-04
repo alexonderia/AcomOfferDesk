@@ -6,18 +6,6 @@ from app.domain.request_models import RequestFileItem
 
 
 @dataclass(frozen=True)
-class ExistingAttachmentFileInput:
-    file_id: int
-
-
-@dataclass(frozen=True)
-class UploadedMessageAttachment:
-    file_id: int
-    path: str
-    name: str
-
-
-@dataclass(frozen=True)
 class ContractorInfo:
     user_id: str
     full_name: str | None
@@ -30,28 +18,6 @@ class ContractorInfo:
     address: str | None
     note: str | None
     status: str | None = None
-
-
-@dataclass(frozen=True)
-class ExistingOfferPreview:
-    offer_id: int
-    status: str
-    status_label: str
-    files: list[RequestFileItem]
-
-
-@dataclass(frozen=True)
-class ContractorRequestView:
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    deadline_at: datetime
-    owner_user_id: str
-    owner_full_name: str | None
-    files: list[RequestFileItem]
-    existing_offer: ExistingOfferPreview | None
-    latest_offer_id: int | None
 
 
 @dataclass(frozen=True)
@@ -91,47 +57,6 @@ class OfferWorkspace:
     offer: OfferWorkspaceOffer
     offers: list[OfferWorkspaceOffer]
     contractor: ContractorInfo
-
-
-@dataclass(frozen=True)
-class OfferMessageItem:
-    id: int
-    user_id: str
-    user_full_name: str | None
-    text: str
-    type: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
-    read_by: list["OfferMessageReader"] = field(default_factory=list)
-    attachments: list[RequestFileItem] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class OfferMessageReader:
-    user_id: str
-    user_full_name: str | None
-    read_at: datetime
-
-
-@dataclass(frozen=True)
-class OfferMessageMutationResult:
-    offer_id: int
-    chat_id: int
-    request_id: str
-    message_id: int
-
-
-@dataclass(frozen=True)
-class OfferMessageAckResult:
-    offer_id: int
-    chat_id: int
-    updated_message_ids: list[int]
-    last_read_message_id: int | None = None
-
-    @property
-    def updated_count(self) -> int:
-        return len(self.updated_message_ids)
 
 
 @dataclass(frozen=True)

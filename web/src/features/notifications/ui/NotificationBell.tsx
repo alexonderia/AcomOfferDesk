@@ -1,4 +1,4 @@
-﻿import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
+import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
 import { Badge, Box, IconButton, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useAuth } from '@app/providers/AuthProvider';
@@ -21,12 +21,9 @@ type NotificationBellProps = {
   variant?: 'sidebar' | 'floating';
 };
 
-type NotificationFilter = 'all' | 'unread' | 'messages' | 'offers' | 'errors';
+type NotificationFilter = 'all' | 'unread' | 'offers' | 'errors';
 
 const buildGroupedTypeTitle = (type: string, count: number): string => {
-  if (type === 'message.created') {
-    return `Новые сообщения (${count})`;
-  }
   if (type === 'offer.created') {
     return `Новые КП (${count})`;
   }
@@ -37,9 +34,6 @@ const buildGroupedTypeTitle = (type: string, count: number): string => {
 };
 
 const buildGroupedTypeBody = (type: string, count: number): string => {
-  if (type === 'message.created') {
-    return `У вас ${count} новых сообщений.`;
-  }
   if (type === 'offer.created') {
     return `У вас ${count} новых коммерческих предложений.`;
   }
@@ -170,9 +164,6 @@ export const NotificationBell = ({
       if (activeFilter === 'unread') {
         return notification.read_at === null;
       }
-      if (activeFilter === 'messages') {
-        return notification.type === 'message.created';
-      }
       if (activeFilter === 'offers') {
         return notification.type === 'offer.created';
       }
@@ -285,7 +276,6 @@ export const NotificationBell = ({
     >
       <Tab value="all" label="Все" />
       <Tab value="unread" label="Непрочитанные" />
-      <Tab value="messages" label="Сообщения" />
       <Tab value="offers" label="КП" />
       <Tab value="errors" label="Ошибки" />
     </Tabs>

@@ -1,3 +1,4 @@
+from app.core.config import settings
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -28,6 +29,8 @@ async def sync_existing_iam_binding(
     apply: bool,
     iam_account_id: UUID | None = None,
 ) -> IamBindingSyncResult:
+    if role_id == settings.contractor_role_id:
+        raise Conflict("Контрагентам не выдаётся доступ в систему")
     """Restore local metadata from a verified IAM account without changing its credentials."""
     role = technical_role_name(role_id)
     if role is None:
@@ -80,6 +83,8 @@ async def ensure_user_iam_account(
     email: str | None = None, initial_password: str | None = None,
     is_new_user: bool = False, iam_client: IamClient | None = None,
 ):
+    if role_id == settings.contractor_role_id:
+        raise Conflict("Контрагентам не выдаётся доступ в систему")
     """Synchronize identity only; existing passwords and account status are preserved."""
     role = technical_role_name(role_id)
     if role is None:

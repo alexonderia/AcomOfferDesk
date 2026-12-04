@@ -23,6 +23,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
+        // Keep modules separate from URLs that could have cached maintenance HTML.
+        entryFileNames: "assets/modules/[name]-[hash].js",
+        chunkFileNames: "assets/modules/[name]-[hash].js",
         manualChunks(id) {
           if (!id.includes("node_modules")) {
             return undefined;

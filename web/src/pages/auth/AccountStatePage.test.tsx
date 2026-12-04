@@ -36,12 +36,12 @@ const baseSession = {
   tokenExpiresAt: 1_700_000_000,
   userId: 'pegep95996',
   login: 'pegep95996',
-  roleId: 3,
-  role: 'contractor',
-  status: 'review',
+  roleId: 6,
+  role: 'economist',
+  status: 'active',
   authProvider: 'iam',
   businessAccess: false,
-  onboardingState: null,
+  onboardingState: 'first_login',
   permissions: [] as string[],
   appRoles: [] as string[],
   delegationRoles: [] as string[],
@@ -73,8 +73,8 @@ describe('AccountStatePage', () => {
   it('renders Russian labels and decodes escaped registration draft values', async () => {
     getRegistrationCurrentUserProfileMock.mockResolvedValue({
       userId: 'pegep95996',
-      roleId: 3,
-      status: 'review',
+      roleId: 6,
+      status: 'active',
       fullName: '\\u0418\\u0432\\u0430\\u043d\\u043e\\u0432 \\u0418\\u0432\\u0430\\u043d',
       phone: '+79991234567',
       mail: 'pegep95996@aspensif.com',
@@ -110,9 +110,7 @@ describe('AccountStatePage', () => {
     renderPage();
 
     expect(await screen.findByDisplayValue('Иванов Иван')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('7707083893')).toBeInTheDocument();
     expect(screen.getByText('Личные данные')).toBeInTheDocument();
-    expect(screen.getByText('Данные компании')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
     expect(screen.queryByText(/Статус:/i)).not.toBeInTheDocument();
   });
@@ -120,8 +118,8 @@ describe('AccountStatePage', () => {
   it('shows required-field icons and closes the form after successful submit', async () => {
     const profileResponse = {
       userId: 'pegep95996',
-      roleId: 3,
-      status: 'review',
+      roleId: 6,
+      status: 'active',
       fullName: 'Иванов Иван',
       phone: '+79991234567',
       mail: 'pegep95996@aspensif.com',
@@ -160,13 +158,13 @@ describe('AccountStatePage', () => {
     renderPage();
 
     await screen.findByDisplayValue('Иванов Иван');
-    expect(screen.queryAllByTitle('Поле заполнено верно').length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryAllByTitle('Поле заполнено верно').length).toBeGreaterThanOrEqual(3);
 
     fireEvent.click(screen.getByRole('button', { name: 'Отправить данные' }));
 
     await waitFor(() => {
       expect(updateMyRegistrationProfileMock).toHaveBeenCalledTimes(1);
-      expect(updateMyRegistrationCompanyContactsMock).toHaveBeenCalledTimes(1);
+      expect(updateMyRegistrationCompanyContactsMock).not.toHaveBeenCalled();
     });
 
     expect(screen.queryByDisplayValue('Иванов Иван')).not.toBeInTheDocument();

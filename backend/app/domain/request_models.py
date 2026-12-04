@@ -79,34 +79,10 @@ class RequestListItem:
     count_deleted_alert: int
     count_accepted_total: int
     count_rejected_total: int
-    unread_messages_count: int
     owner_warning: str | None = None
     files: list[RequestFileItem] = field(default_factory=list)
 
-@dataclass(frozen=True)
-class OpenRequestListItem:
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    deadline_at: datetime
-    created_at: datetime
-    updated_at: datetime
-    closed_at: datetime | None
-    owner_user_id: str
-    owner_full_name: str | None
-    chosen_offer_id: int | None
-    id_plan: int | None
-    files: list[RequestFileItem] = field(default_factory=list)
-    offers: list[OfferedRequestOfferItem] = field(default_factory=list)
-    latest_offer_id: int | None = None
-    latest_offer_status: str | None = None
 
-@dataclass(frozen=True)
-class OfferedRequestOfferItem:
-    offer_id: int
-    status: str
-    unread_messages_count: int
 
 @dataclass(frozen=True)
 class OfferItem:
@@ -131,7 +107,6 @@ class OfferItem:
     contractor_note: str | None = None
     contractor_status: str | None = None
     files: list[RequestFileItem] = field(default_factory=list)
-    unread_messages_count: int = 0
 
 @dataclass(frozen=True)
 class RequestDetailItem:
@@ -155,7 +130,6 @@ class RequestDetailItem:
     count_deleted_alert: int
     count_accepted_total: int
     count_rejected_total: int
-    unread_messages_count: int
     plan_name: str | None = None
     owner_warning: str | None = None
     files: list[RequestFileItem] = field(default_factory=list)

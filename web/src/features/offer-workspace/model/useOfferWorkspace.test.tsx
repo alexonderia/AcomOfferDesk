@@ -5,12 +5,9 @@ import { PageBreadcrumbActionsProvider, usePageBreadcrumbItemsState } from '@app
 import { BreadcrumbsNav } from '@shared/components/BreadcrumbsNav';
 import { getOfferWorkspace } from '@shared/api/offers/getOfferWorkspace';
 import { updateOfferStatus } from '@shared/api/offers/updateOfferStatus';
-import { createOfferForRequest } from '@shared/api/offers/createOfferForRequest';
-import { normalizeChatActions, normalizeOfferActions, normalizeRequestActions } from '@shared/api/mappers';
+import { normalizeOfferActions, normalizeRequestActions } from '@shared/api/mappers';
 import type { OfferWorkspace } from '@shared/api/offers/getOfferWorkspace';
 import { ROLE } from '@shared/constants/roles';
-import { getContractorLoginAccess } from '@shared/api/contractors/getContractorLoginAccess';
-import { ContractorLoginAccessBadge } from '@features/contractors/components/ContractorLoginAccessBadge';
 import { useOfferWorkspace } from './useOfferWorkspace';
 import { ConfirmationDialog } from '@shared/components/ConfirmationDialog';
 
@@ -51,19 +48,18 @@ const workspaceFixture = (canViewDetails = true): OfferWorkspace => {
       deadline_at: '2026-11-17T00:00:00Z', created_at: null, updated_at: null, closed_at: null,
       files: [], actions: normalizeRequestActions({ can_view_details: canViewDetails }),
     },
-    offer, offers: [offer], profile: null, company_contacts: null, chatActions: normalizeChatActions(),
+    offer, offers: [offer], profile: null, company_contacts: null,
   };
 };
 
 const Breadcrumbs = () => <BreadcrumbsNav items={usePageBreadcrumbItemsState()} />;
 const Workspace = () => {
-  const { contractorLoginAccess, isContractorAccessLoading, canDeleteOffer, handleDeleteOffer,
-    confirmation, closeConfirmation, isUpdatingOfferStatus, handleStatusChange, handleCreateNewOffer } = useOfferWorkspace();
-  return <><Breadcrumbs /><ContractorLoginAccessBadge access={contractorLoginAccess} loading={isContractorAccessLoading} />
+  const { canDeleteOffer, handleDeleteOffer,
+    confirmation, closeConfirmation, isUpdatingOfferStatus, handleStatusChange } = useOfferWorkspace();
+  return <><Breadcrumbs />
     <button type="button" disabled={!canDeleteOffer} onClick={() => void handleDeleteOffer()}>Удалить КП</button>
     <button type="button" onClick={() => void handleStatusChange('accepted')}>Принять КП</button>
     <button type="button" onClick={() => void handleStatusChange('rejected')}>Отклонить КП</button>
-    <button type="button" onClick={() => void handleCreateNewOffer()}>Новый отклик</button>
     {confirmation ? <ConfirmationDialog {...confirmation} open isPending={isUpdatingOfferStatus} onCancel={closeConfirmation} /> : null}
   </>;
 };
@@ -98,24 +94,6 @@ describe('offer workspace breadcrumbs', () => {
     await waitFor(() => expect(updateOfferStatus).toHaveBeenCalledExactlyOnceWith({ offer_id: 61, status }));
   });
 
-  it('confirms creation of a new offer and sends no request when cancelled', async () => {
-    const workspace = workspaceFixture();
-    workspace.request.actions.create_offer = true;
-    vi.mocked(getOfferWorkspace).mockResolvedValue(workspace);
-    vi.mocked(createOfferForRequest).mockResolvedValue({ offerId: 61, requestId: '17', workspacePath: '/offers/61/workspace' });
-    renderWorkspace();
-    await screen.findByText('КП №61');
-    fireEvent.click(screen.getByRole('button', { name: 'Новый отклик' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Новый отклик' });
-    expect(dialog).toHaveTextContent('останутся в истории');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(createOfferForRequest).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Новый отклик' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Создать' }));
-    await waitFor(() => expect(createOfferForRequest).toHaveBeenCalledExactlyOnceWith('17'));
-  });
-
   it('keeps deletion open on failure and allows retrying', async () => {
     const workspace = workspaceFixture();
     workspace.offer.actions.delete = true;
@@ -141,7 +119,6 @@ describe('offer workspace breadcrumbs', () => {
     mocks.session.roleId = ROLE.PROJECT_MANAGER;
     mocks.session.login = 'staff';
     vi.mocked(getOfferWorkspace).mockResolvedValue(workspaceFixture());
-    vi.mocked(getContractorLoginAccess).mockResolvedValue([]);
   });
 
   it.each([ROLE.SUPERADMIN, ROLE.LEAD_ECONOMIST, ROLE.ECONOMIST])(
@@ -198,36 +175,4 @@ describe('offer workspace breadcrumbs', () => {
     expect(screen.queryByRole('button', { name: 'Заявка №17' })).not.toBeInTheDocument();
   });
 
-  it('keeps the contractor header configuration in charge of its own breadcrumbs', async () => {
-    mocks.session.roleId = ROLE.CONTRACTOR;
-    renderWorkspace();
-    await waitFor(() => expect(mocks.setChatActions).toHaveBeenCalled());
-    expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).not.toBeInTheDocument();
-  });
-
-  it('checks and displays the signed-in contractor own access', async () => {
-    mocks.session.roleId = ROLE.CONTRACTOR;
-    mocks.session.login = 'contractor';
-    const workspace = workspaceFixture();
-    workspace.offer.contractor_user_id = 'contractor';
-    workspace.offer.actions.view_contractor_info = true;
-    vi.mocked(getOfferWorkspace).mockResolvedValue(workspace);
-    vi.mocked(getContractorLoginAccess).mockResolvedValue([{
-      user_id: 'contractor', state: 'available', label: 'Вход доступен', description: 'Учётная запись готова ко входу.',
-    }]);
-
-    renderWorkspace();
-
-    expect(await screen.findByLabelText('Вход в личный кабинет: Вход доступен')).toBeVisible();
-    expect(getContractorLoginAccess).toHaveBeenCalledExactlyOnceWith(['contractor'], expect.any(AbortSignal));
-  });
-
-  it('does not check contractor access without the workspace action flag', async () => {
-    const workspace = workspaceFixture();
-    workspace.offer.contractor_user_id = 'contractor';
-    vi.mocked(getOfferWorkspace).mockResolvedValue(workspace);
-    renderWorkspace();
-    await waitFor(() => expect(mocks.setChatActions).toHaveBeenCalled());
-    expect(getContractorLoginAccess).not.toHaveBeenCalled();
-  });
 });

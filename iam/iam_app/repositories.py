@@ -112,7 +112,7 @@ class RoleRepository:
         roles = await self.list_roles()
         return {
             role.name: await self.list_permission_names_for_role(role.id)
-            for role in roles
+            for role in roles if role.is_active
         }
 
     async def upsert_role(self, name: str) -> Role:

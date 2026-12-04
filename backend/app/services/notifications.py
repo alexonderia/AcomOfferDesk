@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 import logging
@@ -17,14 +17,7 @@ from app.models.orm_models import UserNotification
 from app.realtime.contracts import OutboundEnvelope
 from app.repositories.notifications import NotificationRepository
 from shared.normalization import as_optional_int as _as_optional_int
-from shared.notification_copy import (
-    message_created_body,
-    message_created_title,
-    offer_created_body,
-    offer_created_title,
-    request_status_changed_body,
-    request_status_changed_title,
-)
+from shared.notification_copy import offer_created_body, offer_created_title, request_status_changed_body, request_status_changed_title
 
 logger = logging.getLogger(__name__)
 _SYSTEM_TOAST_CHANNEL = "system"
@@ -180,34 +173,6 @@ class NotificationService:
             },
         )
 
-    async def notify_message_created(
-        self,
-        *,
-        author_user_id: str,
-        recipient_user_ids: Sequence[str],
-        request_id: str,
-        offer_id: int,
-        chat_id: int,
-        message_id: int,
-    ) -> list[UserNotification]:
-        recipients = [user_id for user_id in recipient_user_ids if user_id != author_user_id]
-        return await self.create_many_for_users(
-            user_ids=recipients,
-            notification_type="message.created",
-            severity="info",
-            title=message_created_title(),
-            body=message_created_body(request_id=request_id),
-            entity_type="message",
-            entity_id=message_id,
-            link_url=f"/offers/{offer_id}/workspace",
-            payload={
-                "request_id": request_id,
-                "offer_id": offer_id,
-                "chat_id": chat_id,
-                "message_id": message_id,
-                "author_user_id": author_user_id,
-            },
-        )
 
     async def notify_email_sent(
         self,

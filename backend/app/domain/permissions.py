@@ -8,7 +8,6 @@ from app.core.config import settings
 class PermissionCodes:
     USERS_READ = "users.read"
     USERS_CREATE = "users.create"
-    USERS_REGISTRATION_INVITE = "users.registration.invite"
     USERS_REGISTRATION_APPROVE = "users.registration.approve"
     USERS_STATUS_UPDATE = "users.status.update"
     USERS_ROLE_UPDATE_ANY = "users.role.update_any"
@@ -22,7 +21,6 @@ class PermissionCodes:
     UNITS_MEMBERS_MANAGE = "units.members.manage"
     PROFILE_MANAGE_OWN = "profile.manage_own"
     PROFILE_MANAGE_ANY = "profile.manage_any"
-    COMPANY_CONTACTS_MANAGE_OWN = "company_contacts.manage_own"
     COMPANY_CONTACTS_MANAGE_ANY = "company_contacts.manage_any"
     REQUESTS_READ = "requests.read"
     REQUESTS_AMOUNTS_READ = "requests.amounts.read"
@@ -34,26 +32,15 @@ class PermissionCodes:
     REQUESTS_OWNER_CHANGE = "requests.owner.change"
     REQUESTS_FILES_UPLOAD = "requests.files.upload"
     REQUESTS_FILES_DELETE = "requests.files.delete"
-    REQUESTS_OPEN_READ = "requests.open.read"
-    REQUESTS_OFFERED_READ = "requests.offered.read"
-    REQUESTS_CONTRACTOR_VIEW_READ = "requests.contractor_view.read"
     REQUESTS_EMAIL_NOTIFICATIONS_SEND = "requests.email_notifications.send"
     REQUESTS_DELETED_ALERTS_MARK_VIEWED = "requests.deleted_alerts.mark_viewed"
-    OFFERS_CREATE = "offers.create"
     OFFERS_MANUAL_CREATE = "offers.manual.create"
     OFFERS_WORKSPACE_READ = "offers.workspace.read"
     OFFERS_UPDATE = "offers.update"
     OFFERS_AMOUNT_UPDATE = "offers.amount.update"
     OFFERS_DETAILS_UPDATE = "offers.details.update"
     OFFERS_STATUS_UPDATE = "offers.status.update"
-    OFFERS_FILES_UPLOAD = "offers.files.upload"
-    OFFERS_FILES_DELETE = "offers.files.delete"
     OFFERS_CONTRACTOR_INFO_READ = "offers.contractor_info.read"
-    CHAT_READ = "chat.read"
-    CHAT_MESSAGE_SEND = "chat.message.send"
-    CHAT_MESSAGE_ATTACH = "chat.message.attach"
-    CHAT_RECEIPTS_MARK_RECEIVED = "chat.receipts.mark_received"
-    CHAT_RECEIPTS_MARK_READ = "chat.receipts.mark_read"
     FEEDBACK_READ = "feedback.read"
     FEEDBACK_CREATE = "feedback.create"
     DASHBOARD_PROCESS_READ = "dashboard.process.read"
@@ -79,8 +66,6 @@ class PermissionCodes:
     DEPARTMENT_OFFERS_UPDATE = "department.offers.update"
     DEPARTMENT_OFFERS_ACCEPT = "department.offers.accept"
     DEPARTMENT_OFFERS_REJECT = "department.offers.reject"
-    DEPARTMENT_CHATS_READ = "department.chats.read"
-    DEPARTMENT_CHATS_SEND_MESSAGE = "department.chats.send_message"
     DEPARTMENT_FILES_READ = "department.files.read"
     DEPARTMENT_FILES_UPLOAD = "department.files.upload"
     DEPARTMENT_FILES_DELETE = "department.files.delete"
@@ -106,7 +91,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
         PermissionCodes.REQUESTS_READ,
         PermissionCodes.OFFERS_WORKSPACE_READ,
         PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
-        PermissionCodes.CHAT_READ,
         PermissionCodes.FILES_DOWNLOAD,
     }
     internal_request_manage_permissions = {
@@ -124,10 +108,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
         PermissionCodes.OFFERS_AMOUNT_UPDATE,
         PermissionCodes.OFFERS_DETAILS_UPDATE,
         PermissionCodes.OFFERS_STATUS_UPDATE,
-        PermissionCodes.CHAT_MESSAGE_SEND,
-        PermissionCodes.CHAT_MESSAGE_ATTACH,
-        PermissionCodes.CHAT_RECEIPTS_MARK_RECEIVED,
-        PermissionCodes.CHAT_RECEIPTS_MARK_READ,
     }
     management_permissions = {
         PermissionCodes.USERS_READ,
@@ -147,41 +127,19 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
         PermissionCodes.UNITS_UPDATE,
         PermissionCodes.UNITS_MEMBERS_MANAGE,
     }
-    contractor_permissions = {
-        PermissionCodes.PROFILE_MANAGE_OWN,
-        PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN,
-        PermissionCodes.REQUESTS_OPEN_READ,
-        PermissionCodes.REQUESTS_OFFERED_READ,
-        PermissionCodes.REQUESTS_CONTRACTOR_VIEW_READ,
-        PermissionCodes.OFFERS_CREATE,
-        PermissionCodes.OFFERS_WORKSPACE_READ,
-        PermissionCodes.OFFERS_UPDATE,
-        PermissionCodes.OFFERS_AMOUNT_UPDATE,
-        PermissionCodes.OFFERS_DETAILS_UPDATE,
-        PermissionCodes.OFFERS_STATUS_UPDATE,
-        PermissionCodes.OFFERS_FILES_UPLOAD,
-        PermissionCodes.OFFERS_FILES_DELETE,
-        PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
-        PermissionCodes.CHAT_READ,
-        PermissionCodes.CHAT_MESSAGE_SEND,
-        PermissionCodes.CHAT_MESSAGE_ATTACH,
-        PermissionCodes.CHAT_RECEIPTS_MARK_RECEIVED,
-        PermissionCodes.CHAT_RECEIPTS_MARK_READ,
-        PermissionCodes.FILES_DOWNLOAD,
-    }
     common_permissions = {
         PermissionCodes.PROFILE_MANAGE_OWN,
         PermissionCodes.FEEDBACK_CREATE,
     }
 
     return {
+        settings.contractor_role_id: frozenset(),
         settings.superadmin_role_id: all_permissions,
         settings.admin_role_id: frozenset(
             common_permissions
             | {
                 PermissionCodes.USERS_READ,
                 PermissionCodes.USERS_CREATE,
-                PermissionCodes.USERS_REGISTRATION_INVITE,
                 PermissionCodes.USERS_REGISTRATION_APPROVE,
                 PermissionCodes.NORMATIVE_FILES_READ,
                 PermissionCodes.USERS_STATUS_UPDATE,
@@ -198,7 +156,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
                 PermissionCodes.CONTRACTORS_MANUAL_MANAGE,
             }
         ),
-        settings.contractor_role_id: frozenset(common_permissions | contractor_permissions),
         settings.project_manager_role_id: frozenset(
             common_permissions
             | internal_request_read_permissions
@@ -240,7 +197,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
                 PermissionCodes.PROFILE_MANAGE_ANY,
                 PermissionCodes.COMPANY_CONTACTS_MANAGE_ANY,
                 PermissionCodes.USERS_ROLE_UPDATE_ECONOMY,
-                PermissionCodes.USERS_REGISTRATION_INVITE,
                 PermissionCodes.UNAVAILABILITY_MANAGE_OWN,
                 PermissionCodes.OFFERS_MANUAL_CREATE,
                 PermissionCodes.CONTRACTORS_MANUAL_CREATE,
@@ -258,7 +214,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
                 PermissionCodes.CONTRACTORS_PROFILE_READ,
                 PermissionCodes.USERS_STATUS_UPDATE,
                 PermissionCodes.USERS_MANAGER_UPDATE,
-                PermissionCodes.USERS_REGISTRATION_INVITE,
                 PermissionCodes.NORMATIVE_FILES_READ,
                 PermissionCodes.DASHBOARD_PROCESS_READ,
                 PermissionCodes.DASHBOARD_SAVINGS_READ,
@@ -278,7 +233,6 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
                 PermissionCodes.CONTRACTORS_READ,
                 PermissionCodes.CONTRACTORS_PROFILE_READ,
                 PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE,
-                PermissionCodes.USERS_REGISTRATION_INVITE,
                 PermissionCodes.USERS_REGISTRATION_APPROVE,
                 PermissionCodes.NORMATIVE_FILES_READ,
             }

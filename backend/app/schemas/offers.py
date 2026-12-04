@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -9,7 +9,7 @@ from app.domain.contractor_validation import (
     validate_optional_email,
     validate_ru_phone,
 )
-from app.schemas.actions import ChatActionsSchema, OfferActionsSchema, RequestActionsSchema
+from app.schemas.actions import OfferActionsSchema, RequestActionsSchema
 from app.schemas.requests import RequestFileSchema
 
 
@@ -29,50 +29,6 @@ class ContractorInfoSchema(BaseModel):
 
 class ContractorInfoResponse(BaseModel):
     data: ContractorInfoSchema
-
-
-class OfferMessageReadBySchema(BaseModel):
-    user_id: str
-    user_full_name: str | None
-    read_at: datetime
-
-
-class OfferMessageSchema(BaseModel):
-    id: int
-    user_id: str
-    user_full_name: str | None
-    text: str
-    type: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
-    read_by: list[OfferMessageReadBySchema] = Field(default_factory=list)
-    attachments: list[RequestFileSchema] = Field(default_factory=list)
-
-
-class ExistingOfferPreviewSchema(BaseModel):
-    offer_id: int
-    status: str
-    status_label: str
-    files: list[RequestFileSchema]
-    actions: OfferActionsSchema = Field(default_factory=OfferActionsSchema)
-
-
-class ContractorRequestViewSchema(BaseModel):
-    request_id: str
-    description: str | None
-    status: str
-    status_label: str
-    deadline_at: datetime
-    owner_user_id: str
-    files: list[RequestFileSchema]
-    owner_full_name: str | None
-    existing_offer: ExistingOfferPreviewSchema | None
-    actions: RequestActionsSchema = Field(default_factory=RequestActionsSchema)
-
-
-class ContractorRequestViewResponse(BaseModel):
-    data: ContractorRequestViewSchema
 
 
 class OfferWorkspaceRequestSchema(BaseModel):
@@ -121,20 +77,10 @@ class OfferWorkspaceSchema(BaseModel):
     offer: OfferWorkspaceOfferSchema
     offers: list[OfferWorkspaceOfferListItemSchema]
     contractor: ContractorInfoSchema
-    chat_actions: ChatActionsSchema = Field(default_factory=ChatActionsSchema)
 
 
 class OfferWorkspaceResponse(BaseModel):
     data: OfferWorkspaceSchema
-
-
-class OfferCreateResponseData(BaseModel):
-    offer_id: int
-    request_id: str
-
-
-class OfferCreateResponse(BaseModel):
-    data: OfferCreateResponseData
 
 
 class OfferFileMutationResponseData(BaseModel):
@@ -144,56 +90,6 @@ class OfferFileMutationResponseData(BaseModel):
 
 class OfferFileMutationResponse(BaseModel):
     data: OfferFileMutationResponseData
-
-
-class OfferMessageListData(BaseModel):
-    offer_id: int
-    items: list[OfferMessageSchema]
-    actions: ChatActionsSchema = Field(default_factory=ChatActionsSchema)
-
-
-class OfferMessageListResponse(BaseModel):
-    data: OfferMessageListData
-
-
-class OfferMessageCreatePayload(BaseModel):
-    text: str
-
-
-class OfferMessageCreateResponseData(BaseModel):
-    offer_id: int
-    message_id: int
-
-
-class OfferMessageCreateResponse(BaseModel):
-    data: OfferMessageCreateResponseData
-
-
-class OfferMessageStatusUpdatePayload(BaseModel):
-    message_ids: list[int] | None = None
-    up_to_message_id: int | None = None
-
-
-class OfferMessageStatusUpdateResponseData(BaseModel):
-    offer_id: int
-    updated_count: int
-
-
-class OfferMessageStatusUpdateResponse(BaseModel):
-    data: OfferMessageStatusUpdateResponseData
-
-
-class OfferMessageFileUploadResponseData(BaseModel):
-    offer_id: int
-    file_id: int
-    name: str
-    path: str
-    upload_token: str
-    download_url: str
-
-
-class OfferMessageFileUploadResponse(BaseModel):
-    data: OfferMessageFileUploadResponseData
 
 
 class OfferStatusUpdatePayload(BaseModel):
@@ -207,10 +103,6 @@ class OfferStatusMutationResponseData(BaseModel):
 
 class OfferStatusMutationResponse(BaseModel):
     data: OfferStatusMutationResponseData
-
-
-class OfferCreatePayload(BaseModel):
-    offer_amount: float | None = None
 
 
 class ManualContractorCreatePayload(BaseModel):

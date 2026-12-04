@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from '@app/providers/AuthProvider';
 import { Select, TextField } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useSnackbar } from "notistack";
@@ -21,7 +22,6 @@ import { formatUnavailabilityDate, type UnavailabilityPeriodInfo } from "@shared
 import { useRequestDetails } from "../model/useRequestDetails";
 import { type RequestStatus, statusOptions, toDateInputValue, toAmountInputValue, parseAmountInput, normalizeOfferStatus, buildRequestDetailsSignature, toDeadlineIso } from "../model/requestDetailsUtils";
 import { useSystemToasts } from "@shared/ui/toasts";
-import { useOfferContractorLoginAccess } from "@features/requests/model/useOfferContractorLoginAccess";
 const requestStatusToneByValue: Record<RequestStatus, 'success' | 'warning' | 'neutral'> = {
     open: 'success',
     review: 'warning',
@@ -29,6 +29,7 @@ const requestStatusToneByValue: Record<RequestStatus, 'success' | 'warning' | 'n
     cancelled: 'neutral'
 };
 export const useRequestDetailsController = () => {
+    const { session } = useAuth();
     const { navigate, requestId } = useRequestDetails();
     const requestEpochRef = useRef(0);
     const requestReadRef = useRef(0);
@@ -90,10 +91,10 @@ export const useRequestDetailsController = () => {
     const hasPendingChangesRef = useRef(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isSendingEmails, setIsSendingEmails] = useState(false);
-    const { review: emailReview, isLoadingReview, prepareReview, closeReview } = useRequestEmailReview<{
+    const { review: emailReview, isLoadingReview, prepareReview, closeReview, persistenceWarning } = useRequestEmailReview<{
         request: RequestDetails;
         emails: string[];
-    }>(requestId);
+    }>(requestId, { userId: session?.userId, scope: `request:${requestId}` });
     const [isClearingDeletedAlert, setIsClearingDeletedAlert] = useState(false);
     const [isSaveConfirmationOpen, setIsSaveConfirmationOpen] = useState(false);
     const [offerConfirmation, setOfferConfirmation] = useState<{
@@ -104,7 +105,6 @@ export const useRequestDetailsController = () => {
     const previousHasPendingChangesRef = useRef(false);
     const suppressPendingChangesToastRef = useRef(false);
     const [offers, setOffers] = useState<RequestDetailsOffer[]>([]);
-    const contractorLoginAccess = useOfferContractorLoginAccess(offers);
     const [offersStatusMap, setOffersStatusMap] = useState<Record<number, OfferDecisionStatus>>({});
     const [offersLoading, setOffersLoading] = useState(false);
     const [offersError, setOffersError] = useState<string | null>(null);
@@ -716,6 +716,7 @@ export const useRequestDetailsController = () => {
         isSaving,
         isSendingEmails,
         emailReview,
+        persistenceWarning,
         isLoadingReview,
         closeReview,
         isClearingDeletedAlert,
@@ -725,7 +726,6 @@ export const useRequestDetailsController = () => {
         setOfferConfirmation,
         isUpdatingOfferStatus,
         offers,
-        contractorLoginAccess,
         offersStatusMap,
         offersLoading,
         isManualOfferDialogOpen,

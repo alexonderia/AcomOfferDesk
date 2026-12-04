@@ -14,6 +14,7 @@ def build_rbac_matrix() -> dict[str, list[str]]:
     return {
         role_name: sorted(role_permissions[role_id])
         for role_id, role_name in ROLE_TECHNICAL_NAME_BY_ID.items()
+        if role_name != "contractor"
     }
 
 

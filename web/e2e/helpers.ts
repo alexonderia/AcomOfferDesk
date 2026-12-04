@@ -1,4 +1,4 @@
-﻿import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 const STRICT_CREDENTIALS = process.env.E2E_STRICT_CREDENTIALS === 'true';
 
@@ -93,7 +93,6 @@ export const getCredentialsOrSkip = (
     | 'E2E_LEAD_ECONOMIST'
     | 'E2E_ECONOMIST'
     | 'E2E_OPERATOR'
-    | 'E2E_CONTRACTOR'
 ): Credentials | null => {
   const username = process.env[`${prefix}_USERNAME`]?.trim() ?? '';
   const password = process.env[`${prefix}_PASSWORD`]?.trim() ?? '';

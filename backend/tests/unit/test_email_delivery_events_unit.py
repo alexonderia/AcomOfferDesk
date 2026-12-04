@@ -240,7 +240,7 @@ async def test_record_batch_state_finalizes_when_all_queue_attempts_fail(monkeyp
     await module.record_email_batch_operation_state(
         recipient_user_id="initiator-2",
         operation_id="op-2",
-        operation_kind=module.BATCH_OPERATION_KIND_CONTRACTOR_INVITE,
+        operation_kind=module.BATCH_OPERATION_KIND_REQUEST_ADDITIONAL,
         expected_total=2,
         immediate_failure_count=2,
         first_error_message="Не удалось поставить письмо в очередь на отправку",

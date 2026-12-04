@@ -42,7 +42,7 @@ async def test_update_manual_contractor_creates_missing_company_contacts():
         users=users_repo,
         profiles=profiles_repo,
         company_contacts=company_contacts_repo,
-        user_auth_accounts=AsyncMock(),
+
     )
 
     current_user = CurrentUser(

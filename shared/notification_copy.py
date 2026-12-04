@@ -6,15 +6,10 @@ from html import escape
 EMAIL_SUBJECT_PREFIX = "AcomOfferDesk — "
 
 NOTIFICATION_BUTTON_LABEL = "Перейти в систему"
-AUTHORIZATION_BUTTON_LABEL = "Перейти к авторизации"
-
-REGISTRATION_COMPLETED_BODY = "Регистрация пройдена. Данные отправлены на проверку."
-
-ACCESS_OPENED_BODY = "Доступ к системе открыт."
-ACCESS_CLOSED_BODY = "Доступ к системе ограничен."
 
 
-EXPIRED_REGISTRATION_LINK_BODY = "Срок действия ссылки истек. Пожалуйста, запросите новую через /start."
+
+
 
 OFFER_STATUS_TITLES = {
     "accepted": "Коммерческое предложение принято",
@@ -150,12 +145,8 @@ def offer_status_changed_body(*, request_id: str | None) -> str:
     return f"По заявке №{request_id} изменён статус КП."
 
 
-def message_created_title() -> str:
-    return "Новое сообщение"
 
 
-def message_created_body(*, request_id: str) -> str:
-    return f"В чате по заявке №{request_id} появилось новое сообщение."
 
 
 def message_unread_email_subject(*, request_id: str) -> str:

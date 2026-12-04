@@ -1,4 +1,3 @@
-export * from './createOfferForRequest';
 export * from './createManualOfferForRequest';
 export * from './getOfferContractorInfo';
 export * from './getOfferWorkspace';

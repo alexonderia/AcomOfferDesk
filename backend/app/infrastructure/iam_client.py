@@ -230,37 +230,6 @@ class IamClient:
         )
         return IamAccount(**response.json())
 
-    async def provision_registration_credentials(
-        self,
-        *,
-        account_id: uuid.UUID | str,
-        login: str,
-        role: str,
-        password: str,
-        auth_status: str = "pending",
-        replace_password: bool = False,
-    ) -> IamCredentialState:
-        response = await self._request(
-            "PUT",
-            f"/internal/accounts/{account_id}/registration-credentials",
-            json={
-                "login": login,
-                "role": role,
-                "auth_status": auth_status,
-                "password": password,
-                "replace_password": replace_password,
-            },
-        )
-        payload = response.json()
-        return IamCredentialState(
-            id=str(payload["id"]),
-            login=payload["login"],
-            role=payload["role"],
-            auth_status=payload["auth_status"],
-            password_set=bool(payload["password_set"]),
-            created=bool(payload.get("created", False)),
-            required_actions=tuple(payload.get("required_actions") or ()),
-        )
 
     async def get_credential_state(
         self,

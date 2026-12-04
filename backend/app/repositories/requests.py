@@ -9,23 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.datetime_utils import to_db_timestamp, utc_now_naive
-from app.models.orm_models import (
-    Chat,
-    ChatParticipant,
-    CompanyContact,
-    File,
-    Message,
-    MessageReceipt,
-    Offer,
-    OfferFile,
-    Profile,
-    Request,
-    RequestFile,
-    RequestHiddenFile,
-    RequestHiddenContractor,
-    RequestOfferStats,
-    User,
-)
+from app.models.orm_models import CompanyContact, File, Offer, OfferFile, Profile, Request, RequestFile, RequestHiddenFile, RequestHiddenContractor, RequestOfferStats, User
 @dataclass(frozen=True)
 class PlanRequestStatsRow:
     total_requests: int
@@ -307,38 +291,12 @@ class RequestRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_open_request_identity_by_request_file_id(self, *, file_id: int) -> tuple[str, str] | None:
-        stmt = (
-            select(Request.id, Request.id_user)
-            .join(RequestFile, RequestFile.id_request == Request.id)
-            .where(RequestFile.id == file_id, Request.status == "open")
-            .limit(1)
-        )
-        result = await self._session.execute(stmt)
-        row = result.one_or_none()
-        if row is None:
-            return None
-        request_id, owner_user_id = row
-        return str(request_id), str(owner_user_id)
 
     async def list_open(self) -> list[Request]:
         stmt = select(Request).where(Request.status == "open").order_by(Request.created_at.desc(), Request.id.desc())
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
-    async def list_open_for_contractor(self, *, contractor_user_id: str) -> list[Request]:
-        stmt = (
-            select(Request)
-            .outerjoin(
-                RequestHiddenContractor,
-                (RequestHiddenContractor.request_id == Request.id)
-                & (RequestHiddenContractor.contractor_user_id == contractor_user_id),
-            )
-            .where(Request.status == "open", RequestHiddenContractor.request_id.is_(None))
-            .order_by(Request.created_at.desc(), Request.id.desc())
-        )
-        result = await self._session.execute(stmt)
-        return list(result.scalars().all())
 
     async def list_active_visible_contractor_user_ids(
         self,
@@ -369,33 +327,9 @@ class RequestRepository:
         current_user_id: str,
         owner_user_ids: list[str] | None = None,
     ) -> list[tuple[Request, RequestOfferStats | None, Profile | None, int]]:
-        unread_messages_count = (
-            select(func.count())
-            .select_from(Message)
-            .join(Chat, Chat.id == Message.id_chat)
-            .join(Offer, Offer.id == Chat.id)
-            .join(
-                ChatParticipant,
-                (ChatParticipant.id_chat == Chat.id)
-                & (ChatParticipant.id_user == current_user_id)
-                & (ChatParticipant.left_at.is_(None)),
-            )
-            .outerjoin(
-                MessageReceipt,
-                (MessageReceipt.id_message == Message.id)
-                & (MessageReceipt.id_user == current_user_id),
-            )
-            .where(
-                Offer.id_request == Request.id,
-                Message.id_user != current_user_id,
-                MessageReceipt.read_at.is_(None),
-            )
-            .correlate(Request)
-            .scalar_subquery()
-        )
 
         stmt = (
-            select(Request, RequestOfferStats, Profile, unread_messages_count)
+            select(Request, RequestOfferStats, Profile)
             .outerjoin(RequestOfferStats, RequestOfferStats.request_id == Request.id)
             .outerjoin(Profile, Profile.id == Request.id_user)
             .order_by(Request.created_at.desc(), Request.id.desc())
@@ -407,70 +341,7 @@ class RequestRepository:
         result = await self._session.execute(stmt)
         return list(result.all())
     
-    async def list_open_with_files_for_contractor(
-        self,
-        *,
-        contractor_user_id: str,
-    ) -> list[tuple[Request, Profile | None]]:
-        stmt = (
-            select(Request, Profile)
-            .outerjoin(Profile, Profile.id == Request.id_user)
-            .outerjoin(
-                RequestHiddenContractor,
-                (RequestHiddenContractor.request_id == Request.id)
-                & (RequestHiddenContractor.contractor_user_id == contractor_user_id),
-            )
-            .where(Request.status == "open", RequestHiddenContractor.request_id.is_(None))
-            .order_by(Request.created_at.desc(), Request.id.desc())
-        )
-        result = await self._session.execute(stmt)
-        return list(result.all())
 
-    async def list_with_offers_for_contractor(
-        self, *, contractor_user_id: str
-    ) -> list[tuple[Request, Offer, Profile | None, int]]:
-        unread_messages_count = (
-            select(func.count())
-            .select_from(Message)
-            .join(Chat, Chat.id == Message.id_chat)
-            .join(
-                ChatParticipant,
-                (ChatParticipant.id_chat == Chat.id)
-                & (ChatParticipant.id_user == contractor_user_id)
-                & (ChatParticipant.left_at.is_(None)),
-            )
-            .outerjoin(
-                MessageReceipt,
-                (MessageReceipt.id_message == Message.id)
-                & (MessageReceipt.id_user == contractor_user_id),
-            )
-            .where(
-                Chat.id == Offer.id,
-                Message.id_user != contractor_user_id,
-                MessageReceipt.read_at.is_(None),
-            )
-            .correlate(Offer)
-            .scalar_subquery()
-        )
-        stmt = (
-            select(Request, Offer, Profile, unread_messages_count)
-            .join(Offer, Offer.id_request == Request.id)
-            .join(User, User.id == Offer.id_user)
-            .outerjoin(Profile, Profile.id == Request.id_user)
-            .outerjoin(
-                RequestHiddenContractor,
-                (RequestHiddenContractor.request_id == Request.id)
-                & (RequestHiddenContractor.contractor_user_id == contractor_user_id),
-            )
-            .where(
-                Offer.id_user == contractor_user_id,
-                User.status == "active",
-                RequestHiddenContractor.request_id.is_(None),
-            )
-            .order_by(Request.created_at.desc(), Request.id.desc(), Offer.created_at.desc(), Offer.id.desc())
-        )
-        result = await self._session.execute(stmt)
-        return list(result.all())
     
     async def list_open_with_stats_and_files(self) -> list[tuple[Request, RequestOfferStats | None, Profile | None]]:
         stmt = (
@@ -831,32 +702,9 @@ class RequestRepository:
         request_id: str,
     current_user_id: str,
     ) -> list[tuple[Offer, File | None, Profile | None, CompanyContact | None, int]]:
-        unread_messages_count = (
-            select(func.count())
-            .select_from(Message)
-            .join(Chat, Chat.id == Message.id_chat)
-            .join(
-                ChatParticipant,
-                (ChatParticipant.id_chat == Chat.id)
-                & (ChatParticipant.id_user == current_user_id)
-                & (ChatParticipant.left_at.is_(None)),
-            )
-            .outerjoin(
-                MessageReceipt,
-                (MessageReceipt.id_message == Message.id)
-                & (MessageReceipt.id_user == current_user_id),
-            )
-            .where(
-                Chat.id == Offer.id,
-                Message.id_user != current_user_id,
-                MessageReceipt.read_at.is_(None),
-            )
-            .correlate(Offer)
-            .scalar_subquery()
-        )
 
         stmt: Select[tuple[Offer, File | None, Profile | None, CompanyContact | None, int]] = (
-            select(Offer, File, Profile, CompanyContact, unread_messages_count)
+            select(Offer, File, Profile, CompanyContact)
             .options(joinedload(File.storage_object))
             .outerjoin(OfferFile, OfferFile.id_offer == Offer.id)
             .outerjoin(File, File.id == OfferFile.id)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import logging
 
+from app.core.config import settings
 from app.core.request_id import get_request_id
 from app.core.email_mode import ensure_email_enabled
 from app.core.uow import UnitOfWork
@@ -29,7 +30,7 @@ class AccountRecoveryService:
     async def request_recovery(self, *, identifier: str) -> PasswordRecoveryResult:
         ensure_email_enabled()
         user = await self._resolve_user(identifier)
-        if user is None:
+        if user is None or user.id_role == settings.contractor_role_id:
             return PasswordRecoveryResult(detail=GENERIC_RECOVERY_DETAIL)
         binding = await self._uow.user_auth_accounts.get_by_user_provider(
             user_id=user.id,

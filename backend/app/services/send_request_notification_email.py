@@ -52,6 +52,9 @@ class RequestEmailPreviewMessage:
     text_content: str
     attachments: list[EmailPreviewAttachment]
     body_text: str
+    recipient_user_id: str | None = None
+    recipient_kind: str = "additional"
+    can_view_recipient: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +141,8 @@ class SendRequestNotificationEmailUseCase:
                 subject=payload.subject, html_content=payload.html_content, text_content=payload.text_content,
                 attachments=selected,
                 body_text=editable_request_email_text(payload),
+                recipient_user_id=recipient.user_login,
+                recipient_kind="contractor" if recipient.user_login else "additional",
             ))
         warnings = [warning] if warning else []
         if any(not recipient.is_verified_user for recipient in recipients):

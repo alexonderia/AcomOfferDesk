@@ -14,30 +14,23 @@ import {
   TextField,
   Typography
 } from '@mui/material';
-import ForwardToInboxOutlined from '@mui/icons-material/ForwardToInboxOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
-import { useTheme } from '@mui/material/styles';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useSetPageBreadcrumbActions } from '@app/layouts/PageBreadcrumbActions';
 import { useAuth } from '@app/providers/AuthProvider';
 import { UsersTable } from '@features/admin/components/UsersTable';
-import { ContractorInviteDialog } from '@features/contractors/components/ContractorInviteDialog';
 import { ContractorsListView } from '@features/contractors/components/ContractorsListView';
 import { ManualContractorDuplicatePanel } from '@features/contractors/components/ManualContractorDuplicatePanel';
 import { ROLE } from '@shared/constants/roles';
-import { hasPermission } from '@shared/auth/permissions';
-import { ActionButton } from '@shared/components/ActionButton';
 import { RequiredFieldLabel } from '@shared/components/forms/RequiredFieldLabel';
 import { ValidatedTextField } from '@shared/components/forms/ValidatedTextField';
 import { formatRuPhone } from '@shared/lib/phone';
 import { dialogContentSx, dialogPaperSx } from '@shared/ui/dialogSurface';
 import { sectionTitleSx } from '@shared/theme/sectionTitleSx';
 import { useToastMessageEffect } from '@shared/ui/toasts';
-import { useIsMobileViewport } from '@shared/lib/responsive';
 import { employeePersonLabels, type UserTab } from '../model/constants';
 import { useAdminPage, type AdminUserFormValues } from '../model/useAdminPage';
-import { InitialAccountFields } from '@shared/components/InitialAccountFields';
 import { AccountAccessSection } from '@shared/components/AccountAccessSection';
 
 const inputFieldSx = {
@@ -49,9 +42,6 @@ const inputFieldSx = {
 
 export const AdminPageView = () => {
   const { session } = useAuth();
-  const theme = useTheme();
-  const isMobileViewport = useIsMobileViewport();
-  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const {
     isLeadLike,
     emailEnabled,
@@ -125,7 +115,6 @@ export const AdminPageView = () => {
   const isPasswordFieldValid = passwordValue.length >= 12 && passwordValue.length <= 128;
   const isPasswordConfirmationFieldValid = isPasswordFieldValid && watch('password_confirmation') === passwordValue;
   const selectedUnitOption = unitOptions.find((option) => option.unitId === selectedUnitId) ?? null;
-  const canInviteContractors = emailEnabled && !isGlobalSearch && activeTab === 'contractors' && hasPermission(session, 'users.registration.invite');
 
   const categorySelect = useMemo(() => !isLeadLike ? (
     <Select
@@ -142,46 +131,6 @@ export const AdminPageView = () => {
     </Select>
   ) : null, [activeTab, handleTabChange, isGlobalSearch, isLeadLike, userTabs]);
 
-  const inviteAction = useMemo(
-    () => {
-      if (!canInviteContractors) {
-        return null;
-      }
-      if (isMobileViewport) {
-        return (
-          <ActionButton
-            kind="outlined"
-            aria-label="Пригласить"
-            onClick={() => setIsInviteDialogOpen(true)}
-            sx={{
-              minHeight: 42,
-              height: 42,
-              width: 42,
-              minWidth: 42,
-              px: 0,
-              gap: 0,
-              justifyContent: 'center',
-              borderRadius: `${theme.acomShape.buttonRadius}px !important`,
-              '& .MuiButton-startIcon': { margin: 0 },
-            }}
-            showNavigationIcons={false}
-            startIcon={<ForwardToInboxOutlined fontSize="small" />}
-          />
-        );
-      }
-      return (
-        <Button
-          variant="outlined"
-          onClick={() => setIsInviteDialogOpen(true)}
-          startIcon={<ForwardToInboxOutlined fontSize="small" />}
-          sx={{ textTransform: 'none' }}
-        >
-          Пригласить
-        </Button>
-      );
-    },
-    [canInviteContractors, isMobileViewport, theme]
-  );
 
   const breadcrumbActions = useMemo(() => (
     <Stack
@@ -209,9 +158,8 @@ export const AdminPageView = () => {
         }}
       />
       {categorySelect}
-      {inviteAction}
     </Stack>
-  ), [categorySelect, inviteAction, searchQuery, setSearchQuery]);
+  ), [categorySelect, searchQuery, setSearchQuery]);
 
   useSetPageBreadcrumbActions(breadcrumbActions);
 
@@ -371,7 +319,6 @@ export const AdminPageView = () => {
                     registration={register('note')}
                     sx={inputFieldSx}
                   />
-                  {emailEnabled ? <AccountAccessSection emailEnabled /> : <InitialAccountFields values={{ login: watch('login') ?? '', password: watch('password') ?? '', password_confirmation: watch('password_confirmation') ?? '' }} onChange={(field, value) => setValue(field, value, { shouldDirty: true, shouldValidate: true })} />}
                 </>
               ) : (
                 <>
@@ -494,10 +441,6 @@ export const AdminPageView = () => {
         </DialogContent>
       </Dialog>
 
-      <ContractorInviteDialog
-        open={isInviteDialogOpen}
-        onClose={() => setIsInviteDialogOpen(false)}
-      />
     </Stack>
   );
 };

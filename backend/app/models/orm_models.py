@@ -21,6 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
+
 from app.models.base import Base
 
 
@@ -316,7 +317,6 @@ class Offer(Base):
         back_populates="offers",
         foreign_keys=[id_request],
     )
-    chat: Mapped[Optional[Chat]] = relationship("Chat", back_populates="offer", uselist=False)
 
 
 class RequestOfferStats(Base):
@@ -334,109 +334,6 @@ class RequestOfferStats(Base):
     updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
 
 
-class Chat(Base):
-    __tablename__ = "chats"
-
-    id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("offers.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    last_message_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    last_message_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-
-    offer: Mapped[Offer] = relationship("Offer", back_populates="chat")
-    messages: Mapped[list["Message"]] = relationship(
-        "Message",
-        back_populates="chat",
-        foreign_keys="Message.id_chat",
-        cascade="all, delete-orphan",
-        order_by="Message.created_at",
-    )
-
-    last_message: Mapped[Optional["Message"]] = relationship(
-        "Message",
-        foreign_keys=[last_message_id],
-        post_update=True,
-        uselist=False,
-    )
-
-
-class Message(Base):
-    __tablename__ = "messages"
-    __table_args__ = (
-        CheckConstraint(
-            "type IN ('text', 'system', 'file', 'mixed', 'email')",
-            name="messages_type_check",
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    id_chat: Mapped[int] = mapped_column(BigInteger, ForeignKey("chats.id", ondelete="CASCADE"))
-    id_user: Mapped[str] = mapped_column(Text, ForeignKey("users.id"))
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    type: Mapped[str] = mapped_column(Text, nullable=False, default="text")
-    reply_to_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    created_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-
-    chat: Mapped["Chat"] = relationship(
-        "Chat",
-        back_populates="messages",
-        foreign_keys=[id_chat],
-    )
-
-
-class ChatParticipant(Base):
-    __tablename__ = "chat_participants"
-
-    id_chat: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("chats.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    id_user: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    joined_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    left_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-    last_read_message_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    last_read_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    is_muted: Mapped[bool] = mapped_column(nullable=False, server_default="false")
-    is_archived: Mapped[bool] = mapped_column(nullable=False, server_default="false")
-
-
-class MessageReceipt(Base):
-    __tablename__ = "message_receipts"
-
-    id_message: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    id_user: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    delivered_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-    read_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-
-
 class UserNotification(Base):
     __tablename__ = "user_notifications"
     __table_args__ = (
@@ -445,7 +342,6 @@ class UserNotification(Base):
             "'offer.created',"
             "'offer.updated',"
             "'offer.status_changed',"
-            "'message.created',"
             "'email.sent',"
             "'email.failed',"
             "'request.created',"
@@ -501,13 +397,6 @@ class OfferFile(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
     id_offer: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.id", ondelete="CASCADE"))
-
-
-class MessageFile(Base):
-    __tablename__ = "message_files"
-
-    id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
-    id_message: Mapped[int] = mapped_column(BigInteger, ForeignKey("messages.id", ondelete="CASCADE"))
 
 
 class NormativeFile(Base):
@@ -576,3 +465,13 @@ class EconomyPlan(Base):
     fact_amount: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
     updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
+
+
+class InboundOfferEmail(Base):
+    __tablename__ = "inbound_offer_emails"
+
+    message_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    offer_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.id", ondelete="CASCADE"), nullable=False)
+    sender_email: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())

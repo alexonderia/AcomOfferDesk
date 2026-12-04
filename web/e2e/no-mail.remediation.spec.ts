@@ -110,7 +110,7 @@ test.describe('No-mail remediation on a real stack @no-mail', () => {
     await reentry.context().close();
   });
 
-  test('real request/manual offer, chat hierarchy, feedback and delegated plan', async ({ page, browser }) => {
+  test('real request/manual offer, feedback and delegated plan', async ({ page, browser }) => {
     test.setTimeout(180_000);
     await signIn(page, 'ECONOMIST');
     const files = (await okData(await api(page, '/normative-files?status=actual'))).items;
@@ -127,18 +127,15 @@ test.describe('No-mail remediation on a real stack @no-mail', () => {
     const offer = await page.request.post(`/api/v1/requests/${requestId}/offers/manual`, { headers: { 'X-CSRF-Token': token, Origin: new URL(page.url()).origin }, multipart: { contractor_mode: 'existing', contractor_user_id: credentials!.users.CONTRACTOR.login, offer_amount: '900' } });
     offerId = (await okData(offer)).offer_id;
     const candidatesAfter = await okData(await api(page, `/requests/${requestId}/offers/manual/eligible-contractors`));
-    expect(candidatesAfter.items.some((item: { user_id: string }) => item.user_id === credentials!.users.CONTRACTOR.login)).toBe(false);
-    await okData(await api(page, `/offers/${offerId}/messages`, 'POST', { text: 'QA v108 first message without email' }));
+    expect(candidatesAfter.items.find((item: { user_id: string }) => item.user_id === credentials!.users.CONTRACTOR.login)?.can_select).toBe(false);
     const feedback = await okData(await api(page, '/feedback', 'POST', { text: `QA v108 feedback ${requestId}` }));
 
     const lead = await browser.newPage();
     await signIn(lead, 'LEAD_ECONOMIST');
     const workspace = await okData(await api(lead, `/offers/${offerId}/workspace`));
-    expect(workspace.chat_actions.can_send_message).toBe(true);
-    await okData(await api(lead, `/offers/${offerId}/messages`, 'POST', { text: 'QA v108 lead reply' }));
+    expect(workspace).not.toHaveProperty("chat_actions");
     const pm = await browser.newPage();
     await signIn(pm, 'PROJECT_MANAGER');
-    expect((await api(pm, `/offers/${offerId}/messages`, 'POST', { text: 'Should be denied' })).status()).toBe(403);
     const period = new Date().toISOString().slice(0, 7);
     expect((await api(page, '/plans/root', 'POST', { period, name: 'Forbidden economist root', plan_amount: 1000 })).status()).toBe(403);
     const dashboard = await okData(await api(pm, `/plans?period=${period}`));

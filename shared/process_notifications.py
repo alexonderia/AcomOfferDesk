@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,7 +12,6 @@ PROCESS_EVENT_TYPES = {
     "offer.created",
     "offer.updated",
     "offer.status_changed",
-    "message.created",
     "request.created",
     "request.files_changed",
     "request.responsible_changed",
@@ -51,7 +50,6 @@ class ProcessNotificationEvent:
     entity_id: str | None = None
     request_id: str | None = None
     offer_id: int | None = None
-    chat_id: int | None = None
     message_id: int | None = None
     dedupe_key: str | None = None
     payload: dict[str, Any] | None = None
@@ -66,7 +64,6 @@ class ProcessNotificationEvent:
             "entity_id": self.entity_id,
             "request_id": self.request_id,
             "offer_id": self.offer_id,
-            "chat_id": self.chat_id,
             "message_id": self.message_id,
             "dedupe_key": self.dedupe_key,
             "payload": self.payload or {},
@@ -105,7 +102,6 @@ class ProcessNotificationEvent:
             entity_id=_normalize_optional_str(payload.get("entity_id")),
             request_id=_normalize_optional_str(payload.get("request_id")),
             offer_id=_as_optional_int(payload.get("offer_id")),
-            chat_id=_as_optional_int(payload.get("chat_id")),
             message_id=_as_optional_int(payload.get("message_id")),
             dedupe_key=_normalize_optional_str(payload.get("dedupe_key")),
             payload=envelope_payload,
@@ -120,7 +116,6 @@ def build_process_notification_event(
     entity_id: int | str | None = None,
     request_id: str | None = None,
     offer_id: int | None = None,
-    chat_id: int | None = None,
     message_id: int | None = None,
     dedupe_key: str | None = None,
     payload: dict[str, Any] | None = None,
@@ -137,7 +132,6 @@ def build_process_notification_event(
         entity_id=_normalize_optional_str(entity_id),
         request_id=request_id,
         offer_id=offer_id,
-        chat_id=chat_id,
         message_id=message_id,
         dedupe_key=_normalize_optional_str(dedupe_key),
         payload=dict(payload or {}),

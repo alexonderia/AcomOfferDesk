@@ -127,7 +127,6 @@ def _role_update_options_for_user(current_user: CurrentUser) -> set[int]:
     ):
         return {
             settings.admin_role_id,
-            settings.contractor_role_id,
             settings.security_officer_role_id,
             settings.project_manager_role_id,
             settings.lead_economist_role_id,

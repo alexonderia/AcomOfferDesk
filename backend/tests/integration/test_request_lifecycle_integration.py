@@ -1,4 +1,4 @@
-﻿"""Integration-style tests for request lifecycle auth/enforcement scenarios."""
+"""Integration-style tests for request lifecycle auth/enforcement scenarios."""
 
 from __future__ import annotations
 
@@ -504,115 +504,10 @@ def test_contractor_cannot_access_internal_request_representation(test_client, s
     assert response.status_code == 403
 
 
-def test_operator_request_becomes_visible_to_contractor_only_after_assignment(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    request_row = _request_row(owner_user_id="operator-1")
-    users_by_id = {
-        "pm-1": SimpleNamespace(id="pm-1", id_parent=None, id_role=settings.project_manager_role_id),
-        "lead-1": SimpleNamespace(id="lead-1", id_parent="pm-1", id_role=settings.lead_economist_role_id),
-        "econ-1": SimpleNamespace(id="econ-1", id_parent="lead-1", id_role=settings.economist_role_id),
-        "operator-1": SimpleNamespace(id="operator-1", id_parent=None, id_role=settings.operator_role_id),
-        "contractor-1": SimpleNamespace(id="contractor-1", id_parent=None, id_role=settings.contractor_role_id),
-    }
-    uow = _RequestLifecycleUow(request_row, users_by_id=users_by_id)
-    uow.users._memberships.append(("operator-1", 1))
-    set_uow(uow)
-
-    contractor = make_current_user(
-        user_id="contractor-1",
-        role_id=settings.contractor_role_id,
-        permissions={PermissionCodes.REQUESTS_OPEN_READ},
-    )
-    set_current_user(contractor)
-    before_assignment = test_client.get("/api/v1/requests/open")
-
-    assert before_assignment.status_code == 200
-    assert before_assignment.json()["data"]["items"] == []
-
-    assigner = make_current_user(
-        user_id="superadmin-1",
-        role_id=settings.superadmin_role_id,
-        permissions={
-            PermissionCodes.REQUESTS_UPDATE,
-            PermissionCodes.REQUESTS_OWNER_CHANGE,
-            PermissionCodes.REQUESTS_READ,
-        },
-    )
-    set_current_user(assigner)
-    assignment = test_client.patch("/api/v1/requests/1", json={"owner_user_id": "econ-1"})
-
-    assert assignment.status_code == 200
-    assert request_row.id_user == "econ-1"
-
-    set_current_user(contractor)
-    after_assignment = test_client.get("/api/v1/requests/open")
-
-    assert after_assignment.status_code == 200
-    assert [item["request_id"] for item in after_assignment.json()["data"]["items"]] == ["1"]
 
 
-def test_contractor_can_access_contractor_view_only_when_permission_allows(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    request_row = SimpleNamespace(
-        id=11,
-        id_user="owner-1",
-        status="open",
-        description="Visible contractor request",
-        deadline_at=_future_dt(),
-    )
-    set_uow(_ContractorViewUow(request_row))
-
-    denied_user = make_current_user(
-        role_id=settings.contractor_role_id,
-        permissions={PermissionCodes.OFFERS_CREATE},
-    )
-    set_current_user(denied_user)
-    denied = test_client.get("/api/v1/requests/11/contractor-view")
-    assert denied.status_code == 403
-
-    allowed_user = make_current_user(
-        role_id=settings.contractor_role_id,
-        permissions={PermissionCodes.REQUESTS_CONTRACTOR_VIEW_READ},
-    )
-    set_current_user(allowed_user)
-    allowed = test_client.get("/api/v1/requests/11/contractor-view")
-
-    assert allowed.status_code == 200
-    assert "actions" in allowed.json()["data"]
 
 
-def test_review_contractor_cannot_access_protected_request_actions_even_with_permission(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    request_row = SimpleNamespace(
-        id=11,
-        id_user="owner-1",
-        status="open",
-        description="Visible contractor request",
-        deadline_at=_future_dt(),
-    )
-    set_uow(_ContractorViewUow(request_row))
-    review_contractor = make_current_user(
-        role_id=settings.contractor_role_id,
-        status="review",
-        permissions={PermissionCodes.REQUESTS_CONTRACTOR_VIEW_READ},
-    )
-    set_current_user(review_contractor)
-
-    response = test_client.get("/api/v1/requests/11/contractor-view")
-
-    assert response.status_code == 403
 
 
 def test_update_request_deadline_requires_deadline_permission(
@@ -1176,7 +1071,6 @@ def test_deleted_and_rejected_offers_do_not_break_request_stats_payload(
             count_deleted_alert=1,
             count_accepted_total=0,
             count_rejected_total=2,
-            unread_messages_count=0,
             files=[],
             offers=[
                 OfferItem(

@@ -4,16 +4,7 @@ from datetime import datetime, timezone
 
 from app.core.config import settings
 
-from app.infrastructure.email.email_templates.contractor_invitation_email import (
-    build_contractor_invitation_email_payload,
-)
-from app.infrastructure.email.email_templates.contractor_status_email import (
-    build_contractor_access_opened_email_payload,
-)
-from app.infrastructure.email.email_templates.email_contact_blocks import (
-    EmailContactInfo,
-    contact_info_from_invitation_settings,
-)
+from app.infrastructure.email.email_templates.email_contact_blocks import EmailContactInfo
 from app.infrastructure.email.email_templates.request_notification_email import (
     build_request_notification_email_payload,
 )
@@ -26,26 +17,11 @@ def _deadline() -> datetime:
     return datetime(2026, 5, 12, 10, 30, tzinfo=timezone.utc)
 
 
-def test_email_loads_bundled_font_from_public_portal(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "web_base_url", "https://portal.example/")
-    payload = build_contractor_invitation_email_payload(
-        to_email="contractor@example.com",
-        portal_url="https://portal.example/login",
-        contact_name=None,
-        contact_email=None,
-        contact_phone=None,
-        contact_text=None,
-    )
-    assert "url('https://portal.example/maintenance-assets/fonts/alabuga-sans-regular.woff2')" in payload.html_content
-    assert "font-family:'Alabuga Sans',sans-serif" in payload.html_content
-    assert "font-family:Arial" not in payload.html_content
-
-
 def test_email_without_public_url_has_no_relative_font_request(monkeypatch) -> None:
     monkeypatch.setattr(settings, "web_base_url", None)
     monkeypatch.setattr(settings, "public_backend_base_url", None)
-    payload = build_contractor_access_opened_email_payload(
-        to_email="contractor@example.com", authorization_url=None,
+    payload = build_request_notification_email_payload(
+        to_email="contractor@example.com", request_id="1", description="Тест", deadline_at=_deadline(), reply_token="test",
     )
     assert "maintenance-assets" not in payload.html_content
     assert "font-family:'Alabuga Sans',sans-serif" in payload.html_content
@@ -97,38 +73,6 @@ def test_request_notification_payload_escapes_html_content() -> None:
     assert "&lt;danger&gt;" in payload.html_content
 
 
-def test_contact_info_uses_vlad_defaults_when_settings_empty() -> None:
-    contact = contact_info_from_invitation_settings(
-        contact_name=None,
-        contact_email=None,
-        contact_phone=None,
-    )
-
-    assert contact.name == "Владислав Хлистун"
-    assert contact.email == "VKhlistun@alabuga.ru"
-    assert contact.phone == "+7 927 455-80-89"
-
-
-def test_contractor_invitation_payload_contains_button_and_contact_block() -> None:
-    payload = build_contractor_invitation_email_payload(
-        to_email="invite@example.com",
-        portal_url="https://acom.example/login",
-        contact_name="Владислав Хлистун",
-        contact_email="VKhlistun@alabuga.ru",
-        contact_phone="+7 927 455-80-89",
-        contact_text=None,
-    )
-
-    assert payload.subject == "Приглашение в AcomOfferDesk"
-    assert "Перейти в систему" in payload.text_content
-    assert "Инструкция по получению доступа приложена к письму в виде презентации." in payload.text_content
-    assert "Владислав Хлистун" in payload.text_content
-    assert "Перейти в систему" in payload.html_content
-    assert "Для доступа к сервису зарегистрируйтесь по ссылке ниже" not in payload.text_content
-    assert "Для доступа к сервису зарегистрируйтесь по ссылке ниже" not in payload.html_content
-    assert "Если удобнее, вы можете связаться с контактным лицом напрямую" in payload.html_content
-    assert "tel:+79274558089" in payload.html_content
-    assert "mailto:VKhlistun@alabuga.ru" in payload.html_content
 
 
 def test_request_payload_without_account_includes_reply_instructions_without_invitation() -> None:
@@ -150,18 +94,6 @@ def test_request_payload_without_account_includes_reply_instructions_without_inv
         assert "Перейти в систему" not in content
         assert "не удаляйте строку" not in content
     assert payload.reply_token is None
-
-
-def test_contractor_access_opened_payload_includes_manual_link_when_url_exists() -> None:
-    payload = build_contractor_access_opened_email_payload(
-        to_email="contractor@example.com",
-        authorization_url="https://acom.example/login?next=/",
-    )
-
-    assert payload.subject == "AcomOfferDesk — доступ открыт"
-    assert "https://acom.example/login?next=/" in payload.text_content
-    assert "Перейти к авторизации" in payload.html_content
-    assert "Если кнопка не работает, откройте ссылку вручную" in payload.html_content
 
 
 def test_verification_payload_is_utf8_friendly_and_has_no_mojibake_markers() -> None:

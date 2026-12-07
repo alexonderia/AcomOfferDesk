@@ -11,6 +11,7 @@ from app.domain.policies import UserPolicy
 from app.models.orm_models import Unit, UnitMember
 from app.repositories.units import UnitRepository
 from app.repositories.users import UserRepository
+from shared.process_notifications import build_process_notification_event
 
 
 def _utcnow_naive() -> datetime:
@@ -38,9 +39,11 @@ class ContractorUnitService:
         *,
         users: UserRepository,
         units: UnitRepository | None = None,
+        process_event_recorder=None,
     ) -> None:
         self._users = users
         self._units = units
+        self._process_event_recorder = process_event_recorder
         self._root_unit_ids_by_user: dict[str, set[int]] | None = None
 
     def _require_units(self) -> UnitRepository:
@@ -131,14 +134,21 @@ class ContractorUnitService:
         return UserPolicy.can_manage_contractor_unit_bindings(current_user)
 
     async def list_manageable_root_unit_ids(self, *, current_user: CurrentUser) -> set[int]:
+        if not self.can_manage_bindings(current_user):
+            return set()
         if current_user.role_id == settings.superadmin_role_id:
             return {
                 int(unit.id)
                 for unit in await self._list_active_root_units()
             }
-        if not self.can_manage_bindings(current_user):
-            return set()
         return await self.list_direct_root_unit_ids_for_user(user_id=current_user.user_id)
+
+    async def _list_visible_root_units(self, *, current_user: CurrentUser) -> list[Unit]:
+        roots = await self._list_active_root_units()
+        if current_user.role_id == settings.superadmin_role_id:
+            return roots
+        visible_ids = await self.list_effective_root_unit_ids_for_user(user_id=current_user.user_id)
+        return [unit for unit in roots if int(unit.id) in visible_ids]
 
     async def can_contractor_access_request_owner(
         self,
@@ -207,10 +217,8 @@ class ContractorUnitService:
         ):
             raise Forbidden("Недостаточно прав для просмотра привязок контрагента к подразделениям")
         await self._ensure_contractor_exists(contractor_user_id=contractor_user_id)
-        await self.ensure_can_access_contractor(
-            current_user=current_user,
-            contractor_user_id=contractor_user_id,
-        )
+        if not self.can_manage_bindings(current_user):
+            await self.ensure_can_access_contractor(current_user=current_user, contractor_user_id=contractor_user_id)
 
         direct_root_ids = await self.list_direct_root_unit_ids_for_user(user_id=contractor_user_id)
         manageable_root_ids = await self.list_manageable_root_unit_ids(current_user=current_user)
@@ -222,7 +230,7 @@ class ContractorUnitService:
                 is_bound=int(unit.id) in direct_root_ids,
                 can_manage=can_manage and int(unit.id) in manageable_root_ids,
             )
-            for unit in await self._list_active_root_units()
+            for unit in await self._list_visible_root_units(current_user=current_user)
         ]
         return ContractorRootUnitBindingsState(
             contractor_user_id=contractor_user_id,
@@ -249,7 +257,7 @@ class ContractorUnitService:
         if not contractor_user_ids:
             return {}
 
-        active_root_units = await self._list_active_root_units()
+        active_root_units = await self._list_visible_root_units(current_user=current_user)
         manageable_root_ids = await self.list_manageable_root_unit_ids(current_user=current_user)
         can_manage = self.can_manage_bindings(current_user)
         memberships = await self._load_root_memberships()
@@ -320,11 +328,8 @@ class ContractorUnitService:
         if not self.can_manage_bindings(current_user):
             raise Forbidden("Недостаточно прав для изменения привязок контрагента к подразделениям")
 
+        await self._require_units().lock_contractor_bindings(user_id=contractor_user_id)
         await self._ensure_contractor_exists(contractor_user_id=contractor_user_id)
-        await self.ensure_can_access_contractor(
-            current_user=current_user,
-            contractor_user_id=contractor_user_id,
-        )
         manageable_root_ids = await self.list_manageable_root_unit_ids(current_user=current_user)
         if not manageable_root_ids:
             raise Forbidden("Недостаточно прав для изменения привязок контрагента к подразделениям")
@@ -334,12 +339,13 @@ class ContractorUnitService:
             raise Forbidden("Недостаточно прав для выбора одного или нескольких подразделений")
 
         current_direct_root_ids = await self.list_direct_root_unit_ids_for_user(user_id=contractor_user_id)
-        for root_unit_id in sorted(manageable_root_ids - root_unit_ids):
-            membership = await self._require_units().get_member(unit_id=root_unit_id, user_id=contractor_user_id)
-            if membership is None or not membership.is_active:
-                continue
-            membership.is_active = False
-            membership.updated_at = _utcnow_naive()
+        removed = (current_direct_root_ids & manageable_root_ids) - root_unit_ids
+        added = root_unit_ids - current_direct_root_ids
+        for root_unit_id in sorted(removed):
+            changed_at = _utcnow_naive()
+            await self._require_units().deactivate_contractor_memberships_in_root(
+                user_id=contractor_user_id, root_unit_id=root_unit_id, changed_at=changed_at,
+            )
 
         await self.bind_user_to_root_units(
             user_id=contractor_user_id,
@@ -348,6 +354,22 @@ class ContractorUnitService:
         )
 
         self._root_unit_ids_by_user = None
+        if self._process_event_recorder is not None and (added or removed):
+            root_units = {int(unit.id): unit for unit in await self._list_active_root_units()}
+            memberships = await self._load_root_memberships()
+            row = await self._users.get_with_profile_and_company_contacts(user_id=contractor_user_id)
+            company_name = row[2].company_name if row is not None and row[2] is not None else contractor_user_id
+            staff_rows = await self._users.list_by_ids_with_profiles_and_roles(user_ids=list(memberships))
+            active_staff_ids = {user.id for user, _, _ in staff_rows if user.status == "active" and user.id_role != settings.contractor_role_id}
+            for unit_id in sorted(added | removed):
+                self._process_event_recorder(build_process_notification_event(
+                    event_type="contractor.unit_binding_changed", actor_user_id=current_user.user_id,
+                    entity_type="unit", entity_id=unit_id,
+                    payload={"unit_id": unit_id, "unit_name": root_units[unit_id].name,
+                             "contractor_user_id": contractor_user_id, "company_name": company_name,
+                             "is_bound": unit_id in added,
+                             "recipient_user_ids": sorted(user_id for user_id, roots in memberships.items() if unit_id in roots and user_id in active_staff_ids)},
+                ))
         return await self.list_bindings(
             current_user=current_user,
             contractor_user_id=contractor_user_id,

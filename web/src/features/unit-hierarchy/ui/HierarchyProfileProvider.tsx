@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useAuth } from '@app/providers/AuthProvider';
 import { EmployeeCardDialog } from '@features/admin/components/EmployeeCardDialog';
+import { ContractorProfileDialog } from '@features/contractors/components/ContractorProfileDialog';
 import { hasPermission } from '@shared/auth/permissions';
 import type { UnitMember } from '@shared/api/units';
 import { ROLE } from '@shared/constants/roles';
@@ -16,14 +17,18 @@ const HierarchyEmployeeCard = ({ member, onClose }: { member: UnitMember; onClos
 export const HierarchyProfileProvider = ({ children }: { children: ReactNode }) => {
   const { session } = useAuth();
   const [member, setMember] = useState<UnitMember | null>(null);
-  const openCard = useCallback((selected: UnitMember) => {
-    if (selected.role_id !== ROLE.CONTRACTOR) setMember(selected);
-  }, []);
-  const canOpenCard = hasPermission(session, 'users.read');
+  const canOpenEmployeeCard = hasPermission(session, 'users.read');
+  const canOpenContractorCard = hasPermission(session, 'contractors.profile.read');
+  const profileAction = useCallback((selected: UnitMember) => {
+    const canOpen = selected.role_id === ROLE.CONTRACTOR ? canOpenContractorCard : canOpenEmployeeCard;
+    return canOpen ? () => setMember(selected) : undefined;
+  }, [canOpenContractorCard, canOpenEmployeeCard]);
   return (
-    <HierarchyProfileContext.Provider value={canOpenCard ? openCard : null}>
+    <HierarchyProfileContext.Provider value={profileAction}>
       {children}
-      {canOpenCard && member ? <HierarchyEmployeeCard key={member.user_id} member={member} onClose={() => setMember(null)} /> : null}
+      {member?.role_id === ROLE.CONTRACTOR
+        ? canOpenContractorCard ? <ContractorProfileDialog key={member.user_id} contractorId={member.user_id} onClose={() => setMember(null)} /> : null
+        : canOpenEmployeeCard && member ? <HierarchyEmployeeCard key={member.user_id} member={member} onClose={() => setMember(null)} /> : null}
     </HierarchyProfileContext.Provider>
   );
 };

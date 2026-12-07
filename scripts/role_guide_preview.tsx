@@ -14,7 +14,7 @@ import { CreateManualOfferDialog } from '@features/request-details/ui/CreateManu
 import { OfferWorkspaceView } from '@features/offer-workspace/ui/OfferWorkspaceView';
 import { NotificationCenterPanel } from '@features/notifications/ui/NotificationCenterPanel';
 import { NormativeFilesPageView } from '@features/normative-files/ui/NormativeFilesPageView';
-import { ContractorsListView } from '@features/contractors/components/ContractorsListView';
+import { ContractorsPage } from '@pages/contractors/ContractorsPage';
 import { EmployeeCardDialog } from '@features/admin/components/EmployeeCardDialog';
 import { UsersTable } from '@features/admin/components/UsersTable';
 import { PlanKpiRow } from '@features/dashboard/components/plan/PlanOverviewSections';
@@ -28,12 +28,16 @@ import { UserPasswordResetButton } from '@shared/components/UserPasswordResetBut
 import { appTheme } from '@shared/theme/appTheme';
 import '@shared/theme/typography.css';
 import { UnitOrgChart } from '@features/unit-hierarchy/ui/UnitOrgChart';
+import { UnitHierarchyPageView } from '@features/unit-hierarchy/ui/UnitHierarchyPageView';
+import { ContractorBindingsDialog } from '@features/unit-hierarchy/ui/ContractorBindingsDialog';
+import { ContractorProfileDialog } from '@features/contractors/components/ContractorProfileDialog';
+import { RequestEmailReviewDialog } from '@features/request-email/ui/RequestEmailReviewDialog';
+import type { RequestEmailPreview } from '@shared/api/requests/previewRequestEmails';
 import { RequestsTable } from '@features/requests/ui/RequestsTable';
 import { RoleGuideDialog } from '@shared/components/RoleGuideButton';
 import { roleGuides } from '@shared/content/roleGuides';
 import type { UnitNode, UnitMember } from '@shared/api/units';
 import type { RequestWithOfferStats } from '@shared/api/requests/getRequests';
-import type { ContractorListItem } from '@shared/api/contractors/listContractors';
 import { normalizeOfferActions, normalizeRequestActions, normalizeUserActions } from '@shared/api/mappers';
 import { ROLE } from '@shared/constants/roles';
 const person = (id: string, full_name: string, role_id: number, role_name: string): UnitMember => ({
@@ -53,6 +57,16 @@ const params = new URLSearchParams(location.search);
 const view = params.get('view') ?? 'hierarchy';
 const noop = () => undefined;
 const asyncNoop = async () => undefined;
+const emailPreview: RequestEmailPreview = {
+    warnings: [], messages: [{
+        to_email: 'sales@example.invalid', kind: 'request.created', subject: 'Заявка УЧ-003 · Учебная поставка',
+        body_text: 'Просим предложить измерительные комплекты: 10 шт.',
+        text_content: 'Просим предложить измерительные комплекты: 10 шт.',
+        html_content: '<p>Учебный пример письма. Просим предложить измерительные комплекты: 10 шт.</p>',
+        attachments: [{ name: 'Заявка на закупку УЧ-003.docx', size_bytes: 12000, download_url: null, upload_index: null }],
+        recipient_user_id: 'training-supplier', recipient_kind: 'contractor', can_view_recipient: true,
+    }],
+};
 const trainingDate = '2026-11-19T09:00:00Z';
 const documentName = 'Учебная спецификация.png';
 const request = (id: string, status: string, description: string, ownStatus: string): RequestWithOfferStats => ({
@@ -86,14 +100,6 @@ const employee = {
     units_count: 1, managers_count: 2, subordinates_count: 1,
     actions: normalizeUserActions({ can_update_role: true, can_reset_password: true }),
 };
-const company: ContractorListItem = {
-    userId: 'training-supplier', roleId: ROLE.CONTRACTOR, fullName: 'Контакт поставщика',
-    companyName: 'Учебный поставщик', mail: 'supplier@example.invalid', emailVerified: true,
-    status: 'active',
-    inn: null, phone: null, companyPhone: null, companyMail: 'sales@example.invalid',
-    address: null, note: null, createdAt: trainingDate, updatedAt: trainingDate, rootUnits: null,
-    actions: normalizeUserActions({ can_update_status: true, can_manage_contractor_unit_bindings: true }),
-};
 const hierarchyUser = (member: UnitMember) => ({
     userId: member.user_id, fullName: member.full_name, roleId: member.role_id,
     roleName: member.role_name, status: member.status,
@@ -123,6 +129,19 @@ function Scene() {
     if (!session)
         return null;
     switch (view) {
+        case 'hierarchy-overview':
+            return <UnitHierarchyPageView />;
+        case 'contractor-bindings':
+            return <ContractorBindingsDialog open departmentName="Учебное подразделение" onClose={noop} onSaved={asyncNoop} />;
+        case 'contractor-profile':
+            return <ContractorProfileDialog contractorId="training-supplier" onClose={noop} />;
+        case 'request-review':
+            return <RequestEmailReviewDialog creating preview={emailPreview} additionalEmails={[]} onPreview={async () => emailPreview}
+                summary={{ id: 'УЧ-003', description: 'Учебная поставка оборудования', deadline: '2026-11-30T12:00:00Z', amount: 1000000,
+                    files: [{ name: 'Заявка на закупку УЧ-003.docx', downloadUrl: '/api/v1/files/1/download' }],
+                    sourceFiles: [{ name: 'Учебный договор.pdf', downloadUrl: '/api/v1/files/1/download' }], extractionFiles: ['Учебный договор.pdf'],
+                    specification: { itemCount: 1, usedOcr: false } }}
+                fontStyles="" isPending={false} onCancel={noop} onConfirm={asyncNoop} />;
         case 'hierarchy':
         case 'hierarchy-actions': {
             const withActions = view === 'hierarchy-actions';
@@ -170,7 +189,7 @@ function Scene() {
                     open: '#2e7d32', review: '#ed6c02',
                 }}/>;
         case 'contractor-directory':
-            return <ContractorsListView contractors={[company]} emptyMessage="Нет контрагентов" onStatusUpdated={asyncNoop}/>;
+            return <ContractorsPage />;
         case 'users':
         case 'admin-access':
             return <UsersTable users={[employee]} emptyMessage="Нет пользователей" getRoleLabel={(id) => id === ROLE.LEAD_ECONOMIST ? 'Ведущий экономист' : 'Экономист'} isContractorsTab={false} canViewRoleIds={false} canUpdateStatus canUpdateRole allowedRoleOptions={[ROLE.ECONOMIST, ROLE.LEAD_ECONOMIST]} onStatusUpdated={asyncNoop}/>;

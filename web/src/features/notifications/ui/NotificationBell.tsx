@@ -235,7 +235,7 @@ export const NotificationBell = ({
       // Center is already closed; keep UX stable even if mark-as-read fails.
     }
 
-    const routePath = resolveNotificationLink(notification.link_url);
+    const routePath = resolveNotificationLink(notification.link_url, notification.type);
     if (routePath) {
       navigate(routePath);
     }

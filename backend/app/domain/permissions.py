@@ -55,6 +55,7 @@ class PermissionCodes:
     UNAVAILABILITY_MANAGE_OWN = "unavailability.manage_own"
     UNAVAILABILITY_MANAGE_SUBORDINATE = "unavailability.manage_subordinate"
     CONTRACTORS_READ = "contractors.read"
+    CONTRACTORS_UNITS_MANAGE = "contractors.units.manage"
     CONTRACTORS_PROFILE_READ = "contractors.profile.read"
     CONTRACTORS_PROFILE_STATUS_UPDATE = "contractors.profile.status.update"
     CONTRACTORS_MANUAL_CREATE = "contractors.manual.create"
@@ -128,6 +129,7 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
         PermissionCodes.UNITS_MEMBERS_MANAGE,
     }
     common_permissions = {
+        PermissionCodes.CONTRACTORS_UNITS_MANAGE,
         PermissionCodes.PROFILE_MANAGE_OWN,
         PermissionCodes.FEEDBACK_CREATE,
     }

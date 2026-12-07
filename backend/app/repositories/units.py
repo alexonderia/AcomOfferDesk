@@ -1,7 +1,9 @@
 from __future__ import annotations
+from datetime import datetime
 
-from sqlalchemy import func, not_, select
+from sqlalchemy import func, not_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.orm_models import Profile, Role, Unit, UnitMember, User
 
@@ -9,6 +11,18 @@ from app.models.orm_models import Profile, Role, Unit, UnitMember, User
 class UnitRepository:
     def __init__(self, session: AsyncSession):
         self._session = session
+
+    async def lock_contractor_bindings(self, *, user_id: str) -> None:
+        await self._session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                                    {"key": f"contractor-unit-bindings:{user_id}"})
+
+    async def deactivate_contractor_memberships_in_root(self, *, user_id: str, root_unit_id: int, changed_at: datetime) -> None:
+        subtree = select(Unit.id).where(Unit.id == root_unit_id).cte(recursive=True)
+        subtree = subtree.union_all(select(Unit.id).join(subtree, Unit.id_parent == subtree.c.id))
+        await self._session.execute(update(UnitMember).where(
+            UnitMember.id_user == user_id, UnitMember.id_unit.in_(select(subtree.c.id)),
+            UnitMember.is_active.is_(True),
+        ).values(is_active=False, updated_at=changed_at))
 
     async def add(self, unit: Unit) -> None:
         self._session.add(unit)
@@ -67,6 +81,7 @@ class UnitRepository:
     ) -> list[tuple[UnitMember, User, Profile | None, Role]]:
         stmt = (
             select(UnitMember, User, Profile, Role)
+            .options(selectinload(User.company_contact))
             .join(User, User.id == UnitMember.id_user)
             .join(Role, Role.id == User.id_role)
             .outerjoin(Profile, Profile.id == User.id)
@@ -88,6 +103,7 @@ class UnitRepository:
             return []
         stmt = (
             select(UnitMember, User, Profile, Role)
+            .options(selectinload(User.company_contact))
             .join(User, User.id == UnitMember.id_user)
             .join(Role, Role.id == User.id_role)
             .outerjoin(Profile, Profile.id == User.id)

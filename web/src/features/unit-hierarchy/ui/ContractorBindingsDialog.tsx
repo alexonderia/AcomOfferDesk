@@ -20,22 +20,17 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
-import { useAuth } from '@app/providers/AuthProvider';
-import { mapUserListItemToContractorListItem } from '@features/contractors/lib/mapUserListItemToContractorListItem';
 import {
   listContractorsTable,
   type ContractorListItem,
 } from '@shared/api/contractors/listContractors';
-import { getContractorRootUnits } from '@shared/api/contractors/getContractorRootUnits';
-import { getUsers } from '@shared/api/users/getUsers';
-import { hasPermission } from '@shared/auth/permissions';
-import { ROLE } from '@shared/constants/roles';
 import { updateContractorRootUnits } from '@shared/api/contractors/updateContractorRootUnits';
 import { useSystemToasts, useToastMessageEffect } from '@shared/ui/toasts';
 import { hierarchyPageColors } from './unitHierarchyStyles';
@@ -65,28 +60,12 @@ const buildContractorLabel = (row: ContractorListItem) => {
   return { login: row.userId, fullName: fullName || null, company: company || null };
 };
 
-const matchesContractorSearch = (row: ContractorListItem, normalizedSearch: string) => {
-  if (!normalizedSearch) {
-    return true;
-  }
-
-  const haystack = [
-    row.userId,
-    row.fullName ?? '',
-    row.companyName ?? '',
-    row.mail ?? '',
-  ].join(' ').toLocaleLowerCase('ru');
-
-  return haystack.includes(normalizedSearch);
-};
-
 export const ContractorBindingsDialog = ({
   open,
   departmentName,
   onClose,
   onSaved,
 }: ContractorBindingsDialogProps) => {
-  const { session } = useAuth();
   const { showSystemToast, showErrorToast } = useSystemToasts();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -96,6 +75,8 @@ export const ContractorBindingsDialog = ({
   const [draftsById, setDraftsById] = useState<DraftsById>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [isSavingAll, setIsSavingAll] = useState(false);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
 
   useToastMessageEffect({ message: error });
 
@@ -113,6 +94,8 @@ export const ContractorBindingsDialog = ({
       setError(null);
       setSavingId(null);
       setIsSavingAll(false);
+      setPage(0);
+      setTotal(0);
     }
   }, [open]);
 
@@ -125,38 +108,19 @@ export const ContractorBindingsDialog = ({
     setIsLoading(true);
     setError(null);
 
-    const normalizedSearch = debouncedSearch.toLocaleLowerCase('ru');
-    const loadRows = hasPermission(session, 'contractors.read')
-      ? listContractorsTable({
-          search: debouncedSearch || undefined,
-          limit: CONTRACTOR_FETCH_LIMIT,
-        }).then((result) => result.items)
-      : getUsers(ROLE.CONTRACTOR)
-          .then(async (result) => {
-            const filteredItems = result.items
-              .map(mapUserListItemToContractorListItem)
-              .filter((item) => matchesContractorSearch(item, normalizedSearch))
-              .slice(0, CONTRACTOR_FETCH_LIMIT);
-
-            const rootUnitsByUserId = new Map(
-              await Promise.all(
-                filteredItems.map(async (item) => [item.userId, await getContractorRootUnits(item.userId)] as const)
-              )
-            );
-
-            return filteredItems.map((item) => ({
-              ...item,
-              rootUnits: rootUnitsByUserId.get(item.userId) ?? null,
-            }));
-          });
+    const loadRows = listContractorsTable({
+      search: debouncedSearch || undefined, limit: CONTRACTOR_FETCH_LIMIT,
+      offset: page * CONTRACTOR_FETCH_LIMIT, forUnitBindings: true,
+    });
 
     void loadRows
       .then((result) => {
         if (cancelled) {
           return;
         }
-        setRows(result);
-        setDraftsById(buildDrafts(result));
+        setRows(result.items);
+        setTotal(result.total);
+        setDraftsById(buildDrafts(result.items));
       })
       .catch((loadError) => {
         if (cancelled) {
@@ -174,7 +138,7 @@ export const ContractorBindingsDialog = ({
     return () => {
       cancelled = true;
     };
-  }, [open, debouncedSearch, session]);
+  }, [open, debouncedSearch, page]);
 
   const handleToggle = (row: ContractorListItem, unitId: number, checked: boolean) => {
     setDraftsById((prev) => ({
@@ -247,13 +211,14 @@ export const ContractorBindingsDialog = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ pr: 6 }}>
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth aria-labelledby="contractor-bindings-dialog-title"
+      aria-describedby="contractor-bindings-dialog-description">
+      <DialogTitle id="contractor-bindings-dialog-heading" sx={{ pr: 6 }}>
         <Stack spacing={0.25}>
-          <Typography component="span" sx={{ fontSize: 18, fontWeight: 700 }}>
+          <Typography id="contractor-bindings-dialog-title" component="span" sx={{ fontSize: 18, fontWeight: 700 }}>
             Контрагенты и подразделения
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography id="contractor-bindings-dialog-description" variant="caption" color="text.secondary">
             {departmentName
               ? `Отметьте подразделения, к которым привязан контрагент (контекст: «${departmentName}»).`
               : 'Отметьте подразделения, к которым привязан контрагент.'}
@@ -271,7 +236,8 @@ export const ContractorBindingsDialog = ({
             fullWidth
             size="small"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            disabled={changedRows.length > 0 || savingId !== null || isSavingAll}
+            onChange={(event) => { setSearch(event.target.value); setPage(0); }}
             placeholder="Поиск по логину, ФИО, компании, e-mail"
             InputProps={{
               startAdornment: (
@@ -281,6 +247,10 @@ export const ContractorBindingsDialog = ({
               ),
             }}
           />
+          <Typography variant="body2" color="text.secondary">
+            После сохранения обновится состав контрагентов подразделения.
+            Сотрудники подразделения получат уведомление.
+          </Typography>
           {isLoading ? (
             <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 160 }}>
               <CircularProgress />
@@ -394,10 +364,18 @@ export const ContractorBindingsDialog = ({
               </Table>
             </TableContainer>
           )}
+          <TablePagination component="div" count={total} page={page} rowsPerPage={CONTRACTOR_FETCH_LIMIT}
+            rowsPerPageOptions={[CONTRACTOR_FETCH_LIMIT]}
+            onPageChange={(_event, nextPage) => setPage(nextPage)}
+            disabled={isLoading || changedRows.length > 0 || savingId !== null || isSavingAll}
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} из ${count}`}
+            getItemAriaLabel={(type) => type === 'next' ? 'Следующая страница' : 'Предыдущая страница'} />
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 1.5 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+      <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 1.5, flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end',
+        '& > :not(style) ~ :not(style)': { ml: 0 },
+        '& .MuiButton-root': { height: 44, minHeight: 44, whiteSpace: 'nowrap', fontSize: 14, px: 2 } }}>
+        <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto', flexBasis: { xs: '100%', sm: 'auto' } }}>
           {changedRows.length > 0 ? `Несохранённых изменений: ${changedRows.length}` : 'Нет несохранённых изменений'}
         </Typography>
         <Button onClick={onClose} disabled={isSavingAll || savingId !== null} sx={{ textTransform: 'none' }}>

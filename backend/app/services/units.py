@@ -38,6 +38,7 @@ class UnitActionsState:
     can_update: bool
     can_delete: bool
     can_manage_members: bool
+    can_manage_contractors: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +49,7 @@ class UnitMemberState:
     role_name: str
     status: str
     id_parent_user: str | None
+    company_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +205,7 @@ class UnitService:
             return
         raise Conflict("Юнит с таким названием уже существует на этом уровне")
 
-    def _build_member_state(self, *, user, profile, role, manager_user_id: str | None = None) -> UnitMemberState:
+    def _build_member_state(self, *, user, profile, role, manager_user_id: str | None = None, company_name: str | None = None) -> UnitMemberState:
         return UnitMemberState(
             user_id=user.id,
             full_name=profile.full_name if profile is not None else None,
@@ -211,6 +213,7 @@ class UnitService:
             role_name=role.role,
             status=user.status,
             id_parent_user=manager_user_id,
+            company_name=company_name,
         )
 
     def _build_available_user_state(self, *, user, profile, role) -> AvailableUnitUserState:
@@ -301,6 +304,11 @@ class UnitService:
                 profile=profile,
                 role=role,
                 manager_user_id=parent_by_user_id.get(user.id),
+                company_name=(
+                    user.company_contact.company_name
+                    if int(role.id) == settings.contractor_role_id and user.company_contact is not None
+                    else None
+                ),
             )
             for _member, user, profile, role in rows
         ]
@@ -415,6 +423,7 @@ class UnitService:
                     can_update=can_manage,
                     can_delete=can_delete,
                     can_manage_members=can_manage,
+                    can_manage_contractors=unit.id_parent is None and UserPolicy.can_manage_contractor_unit_bindings(current_user),
                 ),
             )
 

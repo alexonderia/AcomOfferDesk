@@ -7,6 +7,7 @@ import { memo, useRef, useState, type CSSProperties, type MouseEvent as ReactMou
 import type { UnitNode } from '@shared/api/units';
 import { UnitOrgNode } from './UnitOrgNode';
 import { hierarchyCanvasBackground, hierarchyPageColors, outlinedIconButtonSx } from './unitHierarchyStyles';
+import type { UnitOverviewInfo } from '../model/unitOverview';
 
 type UnitOrgChartProps = {
   fillHeight?: boolean;
@@ -17,9 +18,12 @@ type UnitOrgChartProps = {
   onOpenUnitDetails?: ((unit: UnitNode) => void) | undefined;
   onRemoveMember?: ((unit: UnitNode, member: UnitNode['members'][number]) => void) | undefined;
   showMembers?: boolean;
+  expandContractors?: boolean;
   showPrimaryActions?: boolean;
   showZoomControls?: boolean;
   tree: UnitNode[];
+  overviewIndex?: ReadonlyMap<number, UnitOverviewInfo> | undefined;
+  onToggleUnit?: ((unitId: number) => void) | undefined;
 };
 
 const MIN_ZOOM = 0.4;
@@ -39,9 +43,12 @@ export const UnitOrgChart = memo(({
   onOpenUnitDetails,
   onRemoveMember,
   showMembers = true,
+  expandContractors = false,
   showPrimaryActions = true,
   showZoomControls = true,
   tree,
+  overviewIndex,
+  onToggleUnit,
 }: UnitOrgChartProps) => {
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [isPanning, setIsPanning] = useState(false);
@@ -167,6 +174,9 @@ export const UnitOrgChart = memo(({
 
       <Box
         ref={scrollRef}
+        role="region"
+        aria-label="Схема подразделений"
+        tabIndex={0}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={endPan}
@@ -176,12 +186,15 @@ export const UnitOrgChart = memo(({
           overflow: 'auto',
           height: fillHeight ? { xs: 'calc(100vh - 150px)', md: 'calc(100vh - 128px)' } : undefined,
           maxHeight: fillHeight ? undefined : { xs: '62vh', md: '72vh' },
+          minHeight: overviewIndex ? { xs: 220, sm: 340 } : undefined,
           borderRadius: 2.5,
           bgcolor: hierarchyPageColors.canvas,
           backgroundImage: hierarchyCanvasBackground,
           border: `1px solid ${alpha(hierarchyPageColors.canvasBorder, 0.95)}`,
           px: { xs: 1, md: 1.75 },
-          py: { xs: 1.5, md: 2.1 },
+          pt: overviewIndex ? 8 : { xs: 1.5, md: 2.1 },
+          pb: { xs: 1.5, md: 2.1 },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
           cursor: isPanning ? 'grabbing' : 'grab',
           userSelect: isPanning ? 'none' : 'auto',
         }}
@@ -222,7 +235,10 @@ export const UnitOrgChart = memo(({
                   onOpenUnitDetails={onOpenUnitDetails}
                   onRemoveMember={onRemoveMember}
                   showMembers={showMembers}
+                  expandContractors={expandContractors}
                   showPrimaryActions={showPrimaryActions}
+                  overviewIndex={overviewIndex}
+                  onToggleUnit={onToggleUnit}
                   unit={unit}
                 />
               </Box>

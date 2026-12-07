@@ -70,6 +70,7 @@ const baseDepartment = {
     canUpdate: true,
     canDelete: false,
     canManageMembers: true,
+    canManageContractors: true,
   },
 };
 
@@ -117,6 +118,7 @@ const buildViewState = (): any => ({
   isSuperadmin: true,
   canCreateRootUnit: true,
   canManageUnitMembers: true,
+  canViewUnassignedUsers: true,
   activeUnitDetails: null,
   activeUnitParent: null,
   activeUnitPathLabel: '',
@@ -212,23 +214,30 @@ describe('UnitHierarchyPageView', () => {
     useUnitHierarchyPageMock.mockReturnValue(buildViewState());
   });
 
-  it('renders filter header and expanded department details', () => {
+  it('renders independent department trees with the editor member blocks', () => {
     renderView();
 
     expect(screen.getByPlaceholderText('Поиск по подразделению, группе, сотруднику или контрагенту')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Подразделение для просмотра' })).toBeInTheDocument();
     expect(screen.getAllByText('Все подразделения').length).toBeGreaterThan(0);
-    expect(screen.getByText('Объединения по всем подразделениям')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Схема подразделений' })).toBeInTheDocument();
     expect(screen.getAllByText('Проект А').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Выбрать объединение Группа 1' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Открыть контрагентов объединения Проект А')).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Сотрудники|Контрагенты/ })).not.toBeInTheDocument();
     expect(screen.getByText('Экономист 1')).toBeInTheDocument();
+    expect(screen.getAllByText('Состав')).toHaveLength(3);
+    expect(screen.queryByLabelText('Добавить сотрудника в Проект А')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Создать дочернюю группу в Проект А')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Удалить объединение Проект А')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Переместить Экономист 1')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Открепить Экономист 1')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Сотрудников в ветви: 1')).toHaveLength(2);
   });
 
   it('explains that an employee without a visible hierarchy has not been assigned', () => {
     const state = buildViewState();
-    Object.assign(state, { tree: [], departments: [], selectedDepartment: null, isSuperadmin: false, canCreateRootUnit: false, canManageUnitMembers: false });
+    Object.assign(state, { tree: [], departments: [], selectedDepartment: null, isSuperadmin: false, canCreateRootUnit: false, canManageUnitMembers: false, canViewUnassignedUsers: false });
     useUnitHierarchyPageMock.mockReturnValue(state);
     useAuthMock.mockReturnValue({ session: { roleId: 6, permissions: ['units.read'] } });
     renderView();
@@ -254,14 +263,15 @@ describe('UnitHierarchyPageView', () => {
     expect(screen.queryByText(/Вас пока не назначили|Создайте первое корневое подразделение/)).not.toBeInTheDocument();
   });
 
-  it('shows a root employee when there are no second-level units', () => {
+  it('includes root employees in the branch count without second-level units', () => {
     const state = buildViewState();
     const root = { ...baseDepartment, children: [], members: [{ ...baseDepartment.children[0].members[0], user_id: 'root-employee', full_name: 'Сотрудник корня' }] };
     state.tree = [root];
     state.departments = [root];
     useUnitHierarchyPageMock.mockReturnValue(state);
     renderView();
-    expect(screen.getAllByText('Сотрудник корня').length).toBeGreaterThan(0);
+    expect(screen.getByText('Сотрудников в ветви: 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Открыть схему объединения Финансовый блок')).toBeInTheDocument();
   });
 
   it('shows a retry instead of a successful empty state when unassigned loading fails', () => {
@@ -277,7 +287,7 @@ describe('UnitHierarchyPageView', () => {
     expect(state.loadUnassignedUsers).toHaveBeenCalledOnce();
   });
 
-  it('does not show contractors tab in overview details for groups', () => {
+  it('collapses the contractor list by default and lets the user expand it', () => {
     const viewState = buildViewState();
     const departmentWithContractor = structuredClone(baseDepartment);
     departmentWithContractor.children[0].members.push({
@@ -296,8 +306,14 @@ describe('UnitHierarchyPageView', () => {
     renderView();
 
     expect(screen.queryByRole('tab', { name: /Контрагенты/ })).not.toBeInTheDocument();
+    const contractorsToggle = screen.getByRole('button', { name: 'Контрагенты (1)' });
+    expect(contractorsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Контрагент без названия')).not.toBeVisible();
+    fireEvent.click(contractorsToggle);
+    expect(contractorsToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Контрагент без названия')).toBeVisible();
     expect(screen.queryByText('Контрагент 1')).not.toBeInTheDocument();
-    expect(screen.getByText('Экономист 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Открыть схему объединения Проект А')).toBeInTheDocument();
   });
 
   it('switches department from the top filter', () => {
@@ -324,7 +340,7 @@ describe('UnitHierarchyPageView', () => {
     expect(screen.queryByLabelText('Открыть контрагентов объединения Проект А')).not.toBeInTheDocument();
   });
 
-  it('toggles department member preview grouped by categories', () => {
+  it('collapses and expands a department without changing other department roots', () => {
     const viewState = buildViewState();
     const departmentWithMembers = structuredClone(baseDepartment);
     departmentWithMembers.children[0].members.push(
@@ -357,36 +373,26 @@ describe('UnitHierarchyPageView', () => {
         status: 'active',
       },
     );
-    viewState.tree = [departmentWithMembers];
-    viewState.departments = [departmentWithMembers];
+    viewState.tree = [departmentWithMembers, secondDepartment];
+    viewState.departments = [departmentWithMembers, secondDepartment];
     viewState.selectedDepartment = departmentWithMembers;
     viewState.findRootUnitForUnit = vi.fn(() => departmentWithMembers);
     useUnitHierarchyPageMock.mockReturnValue(viewState);
 
     renderView();
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Подразделение для просмотра' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Финансовый блок' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Показать состав подразделения' }));
-
-    expect(screen.getByText('Экономисты (РП, ВЭ, Э)')).toBeInTheDocument();
-    expect(screen.getAllByText('Другие сотрудники').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Контрагенты').length).toBeGreaterThan(0);
-    expect(screen.getByText('Руководитель проекта 1')).toBeInTheDocument();
-    expect(screen.getByText('Ведущий экономист 1')).toBeInTheDocument();
-    expect(screen.getByText('Экономист 1')).toBeInTheDocument();
-    expect(screen.getByText('Оператор 1')).toBeInTheDocument();
-    expect(screen.getByText('Контрагент 1')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Показать объединения подразделения' }));
-
-    expect(screen.getAllByText('Проект А').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Свернуть ветвь Финансовый блок' }));
+    expect(screen.queryByText('Проект А')).not.toBeInTheDocument();
+    expect(screen.getByText('Блок продаж')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Раскрыть ветвь Финансовый блок' }));
+    expect(screen.getByText('Проект А')).toBeInTheDocument();
+    expect(screen.getByText('Блок продаж')).toBeInTheDocument();
   });
 
   it('hides unassigned employees block for read-only users', () => {
     const viewState = buildViewState();
     viewState.canManageUnitMembers = false;
+    viewState.canViewUnassignedUsers = false;
     viewState.unassignedUsers = [
       {
         user_id: 'econ-2',
@@ -402,6 +408,41 @@ describe('UnitHierarchyPageView', () => {
 
     expect(screen.queryByText('Нераспределённые сотрудники')).not.toBeInTheDocument();
     expect(screen.queryByText('Экономист 2')).not.toBeInTheDocument();
+  });
+
+  it('hides both the unassigned block and its counter when the viewer cannot use this list', () => {
+    const state = buildViewState();
+    state.canViewUnassignedUsers = false;
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    expect(screen.queryByRole('region', { name: 'Нераспределённые сотрудники' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Не распределены')).not.toBeInTheDocument();
+  });
+
+  it('keeps unassigned staff independent from department scope and opens existing assignment', () => {
+    const state = buildViewState();
+    state.departments = [baseDepartment, secondDepartment];
+    state.unassignedUsers = [{ user_id: 'free', full_name: 'Свободный сотрудник', role_id: 6, role_name: 'Экономист', status: 'active' }];
+    state.assignUnitOptions = [{ unitId: 2, label: 'Финансовый блок / Проект А' }];
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Подразделение для просмотра' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Блок продаж' }));
+    expect(screen.getByText('Свободный сотрудник')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Определить Свободный сотрудник в подразделение' }));
+    expect(state.openAssignMemberDialog).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'free' }));
+  });
+
+  it('finds an employee inside a collapsed branch and reveals the path', () => {
+    const state = buildViewState();
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Свернуть ветвь Финансовый блок' }));
+    fireEvent.change(screen.getByLabelText('Поиск по иерархии'), { target: { value: 'Экономист 1' } });
+    expect(screen.getByText('Экономист 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Открыть схему объединения Проект А')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Открыть схему объединения Финансовый блок'));
+    expect(state.setSelectedEditorUnitId).toHaveBeenCalledWith(1);
   });
 
   it('adds selected department to breadcrumbs', () => {
@@ -427,10 +468,36 @@ describe('UnitHierarchyPageView', () => {
 
     renderView();
 
-    fireEvent.click(within(screen.getByRole('button', { name: 'Выбрать объединение Проект А' })).getByLabelText('Открыть схему объединения Проект А'));
+    fireEvent.click(screen.getByLabelText('Открыть схему объединения Проект А'));
 
     expect(viewState.setSelectedEditorUnitId).toHaveBeenCalledWith(2);
     expect(viewState.setActiveUnitDetailsId).toHaveBeenCalledWith(2);
+  });
+
+  it('opens the schema editor using the pencil in the unit header', () => {
+    const state = buildViewState();
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Редактировать схему объединения Проект А' }));
+    expect(state.setSelectedEditorUnitId).toHaveBeenCalledWith(2);
+    expect(state.setActiveUnitDetailsId).toHaveBeenCalledWith(2);
+  });
+
+  it('hides the pencil without backend edit actions while keeping viewing available', () => {
+    const state = buildViewState();
+    state.departments = [{ ...baseDepartment, children: [], actions: {} }];
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    expect(screen.queryByRole('button', { name: /Редактировать схему объединения/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Открыть схему объединения Финансовый блок' })).toBeInTheDocument();
+  });
+
+  it('offers the pencil to users allowed to manage members without renaming rights', () => {
+    const state = buildViewState();
+    state.departments = [{ ...baseDepartment, children: [], actions: { canManageMembers: true } }];
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    expect(screen.getByRole('button', { name: 'Редактировать схему объединения Финансовый блок' })).toBeInTheDocument();
   });
 
   it('renders full-screen editor and details panel for selected unit', () => {
@@ -448,6 +515,34 @@ describe('UnitHierarchyPageView', () => {
     expect(screen.getAllByRole('button').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Состав').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Создать дочернюю группу в Проект А')).toBeInTheDocument();
+  });
+
+  it.each([
+    { root: true, canManage: true, visible: true },
+    { root: true, canManage: false, visible: false },
+    { root: false, canManage: true, visible: false },
+  ])('offers compact contractor editing only for a manageable department: %j', ({ root, canManage, visible }) => {
+    const state = buildViewState();
+    const active = structuredClone(root ? baseDepartment : baseDepartment.children[0]);
+    active.actions.canManageMembers = canManage;
+    active.actions = { ...active.actions, canManageContractors: canManage };
+    state.editorRootUnit = active;
+    state.activeUnitDetails = active;
+    useUnitHierarchyPageMock.mockReturnValue(state);
+    renderView();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: 'Контрагенты подразделения' })).not.toBeInTheDocument();
+    const pencil = dialog.queryByRole('button', { name: `Редактировать контрагентов подразделения ${active.name}` });
+    if (visible) {
+      expect(pencil).toBeInTheDocument();
+      const toggle = dialog.getByRole('button', { name: 'Контрагенты (0)' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(pencil!);
+      expect(state.openContractorDialog).toHaveBeenCalledWith(active);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      expect(pencil).not.toBeInTheDocument();
+    }
   });
 
   it('opens create child dialog from schema node in editor', () => {

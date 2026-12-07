@@ -1,8 +1,11 @@
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import GroupAddOutlinedIcon from '@mui/icons-material/GroupAddOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import {
   Box,
+  Button,
+  ButtonBase,
   IconButton,
   Stack,
   Tooltip,
@@ -11,7 +14,8 @@ import {
 import { alpha } from '@mui/material/styles';
 import type { UnitNode } from '@shared/api/units';
 import { ROLE } from '@shared/constants/roles';
-import { PeopleFlatList, PeopleTree } from './PeopleTree';
+import { PeopleTree } from './PeopleTree';
+import { UnitContractorsSection } from './UnitContractorsSection';
 import {
   connectorLineSx,
   hierarchyPageColors,
@@ -20,6 +24,7 @@ import {
   outlinedIconButtonSx,
 } from './unitHierarchyStyles';
 import { buildChildrenRowLayout, measureUnitSubtreeWidth } from './orgNodeLayoutUtils';
+import type { UnitOverviewInfo } from '../model/unitOverview';
 
 type UnitOrgNodeProps = {
   depth: number;
@@ -30,7 +35,10 @@ type UnitOrgNodeProps = {
   onOpenUnitDetails?: ((unit: UnitNode) => void) | undefined;
   onRemoveMember?: ((unit: UnitNode, member: UnitNode['members'][number]) => void) | undefined;
   showMembers?: boolean;
+  expandContractors?: boolean;
   showPrimaryActions?: boolean;
+  overviewIndex?: ReadonlyMap<number, UnitOverviewInfo> | undefined;
+  onToggleUnit?: ((unitId: number) => void) | undefined;
   unit: UnitNode;
 };
 
@@ -43,13 +51,23 @@ export const UnitOrgNode = ({
   onOpenUnitDetails,
   onRemoveMember,
   showMembers = true,
+  expandContractors = false,
   showPrimaryActions = true,
+  overviewIndex,
+  onToggleUnit,
   unit,
 }: UnitOrgNodeProps) => {
-  const canDelete = unit.actions.canDelete;
+  const overview = overviewIndex?.get(unit.unit_id);
+  const sourceUnit = overview?.unit ?? unit;
+  const canDelete = showPrimaryActions && unit.actions.canDelete;
   const canCreateChild = showPrimaryActions && unit.actions.canCreateChild && Boolean(onOpenCreateChildDialog);
   const canOpenMemberDialog = unit.actions.canManageMembers && Boolean(onOpenMemberDialog);
   const canOpenUnitDetails = Boolean(onOpenUnitDetails);
+  const canOpenEditor = overview && canOpenUnitDetails && (
+    sourceUnit.actions.canUpdate || sourceUnit.actions.canCreateChild
+    || sourceUnit.actions.canDelete || sourceUnit.actions.canManageMembers
+    || sourceUnit.actions.canManageContractors
+  );
   const canManageMembers = unit.actions.canManageMembers;
 
   const staff = unit.members.filter((member) => member.role_id !== ROLE.CONTRACTOR);
@@ -57,7 +75,7 @@ export const UnitOrgNode = ({
   const hasChildren = unit.children.length > 0;
 
   const openUnitDetails = () => {
-    onOpenUnitDetails?.(unit);
+    onOpenUnitDetails?.(sourceUnit);
   };
 
   const renderChildNode = (child: UnitNode) => (
@@ -70,7 +88,10 @@ export const UnitOrgNode = ({
       onOpenUnitDetails={onOpenUnitDetails}
       onRemoveMember={onRemoveMember}
       showMembers={showMembers}
+      expandContractors={expandContractors}
       showPrimaryActions={showPrimaryActions}
+      overviewIndex={overviewIndex}
+      onToggleUnit={onToggleUnit}
       unit={child}
     />
   );
@@ -164,12 +185,13 @@ export const UnitOrgNode = ({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: subtreeWidth }}>
       <Box
-        role={canOpenUnitDetails ? 'button' : undefined}
-        aria-label={canOpenUnitDetails ? `Открыть состав объединения ${unit.name}` : undefined}
-        tabIndex={canOpenUnitDetails ? 0 : undefined}
-        onClick={canOpenUnitDetails ? openUnitDetails : undefined}
-        onKeyDown={canOpenUnitDetails
+        role={!overview && canOpenUnitDetails ? 'button' : undefined}
+        aria-label={!overview && canOpenUnitDetails ? `Открыть состав объединения ${unit.name}` : undefined}
+        tabIndex={!overview && canOpenUnitDetails ? 0 : undefined}
+        onClick={!overview && canOpenUnitDetails ? openUnitDetails : undefined}
+        onKeyDown={!overview && canOpenUnitDetails
           ? (event) => {
+              if (event.target !== event.currentTarget) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 openUnitDetails();
@@ -178,7 +200,7 @@ export const UnitOrgNode = ({
           : undefined}
         sx={{
           ...orgNodeCardSx,
-          cursor: canOpenUnitDetails ? 'pointer' : 'default',
+          cursor: !overview && canOpenUnitDetails ? 'pointer' : 'default',
           transition: canOpenUnitDetails ? 'border-color 0.16s ease, box-shadow 0.16s ease' : undefined,
           '&:hover': canOpenUnitDetails ? {
             borderColor: alpha(hierarchyPageColors.connector, 0.38),
@@ -188,7 +210,17 @@ export const UnitOrgNode = ({
       >
         <Stack spacing={1.15}>
           <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
-            <Box sx={{ minWidth: 0 }}>
+            <Box
+              component={overview && canOpenUnitDetails ? ButtonBase : 'div'}
+              onClick={overview && canOpenUnitDetails ? openUnitDetails : undefined}
+              aria-label={overview && canOpenUnitDetails ? `Открыть схему объединения ${unit.name}` : undefined}
+              sx={{
+                minWidth: 0,
+                textAlign: 'left',
+                borderRadius: 1,
+                '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 3 },
+              }}
+            >
               <Typography
                 sx={{
                   color: hierarchyPageColors.textPrimary,
@@ -201,6 +233,22 @@ export const UnitOrgNode = ({
                 {unit.name}
               </Typography>
             </Box>
+
+            {canOpenEditor ? (
+              <Tooltip title="Редактировать схему">
+                <IconButton
+                  size="small"
+                  aria-label={`Редактировать схему объединения ${unit.name}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openUnitDetails();
+                  }}
+                  sx={{ ...outlinedIconButtonSx, flexShrink: 0, minWidth: { xs: 44, md: 32 }, minHeight: { xs: 44, md: 32 } }}
+                >
+                  <EditOutlinedIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            ) : null}
 
             {canDelete ? (
               <Tooltip title="Удалить">
@@ -251,10 +299,29 @@ export const UnitOrgNode = ({
               />
               {contractors.length > 0 ? (
                 <Box sx={{ mt: 1 }}>
-                  <PeopleFlatList emptyLabel="" members={contractors} title="Контрагенты" />
+                  <UnitContractorsSection members={contractors} expandForSearch={expandContractors} />
                 </Box>
               ) : null}
             </Box>
+          ) : null}
+
+          {overview ? (
+            <Stack spacing={0.5}>
+              <Typography variant="caption" color="text.secondary">
+                Сотрудников в ветви: {overview.staffIds.size}
+              </Typography>
+              {sourceUnit.children.length > 0 && onToggleUnit ? (
+                <Button
+                  size="small"
+                  onClick={() => onToggleUnit(unit.unit_id)}
+                  aria-label={`${hasChildren ? 'Свернуть' : 'Раскрыть'} ветвь ${unit.name}`}
+                  aria-expanded={hasChildren}
+                  sx={{ alignSelf: 'flex-start', minHeight: 44 }}
+                >
+                  {hasChildren ? 'Свернуть' : `Раскрыть (${sourceUnit.children.length})`}
+                </Button>
+              ) : null}
+            </Stack>
           ) : null}
         </Stack>
       </Box>

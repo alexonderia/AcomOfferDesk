@@ -5,7 +5,7 @@ import asyncio
 
 from app.core.config import settings
 from app.domain.auth_context import CurrentUser
-from app.domain.exceptions import Conflict, NotFound
+from app.domain.exceptions import Conflict, Forbidden, NotFound
 from app.domain.policies import UserPolicy
 from app.repositories.profiles import ProfileRepository
 from app.repositories.units import UnitRepository
@@ -65,10 +65,12 @@ class ContractorService:
         users: UserRepository,
         profiles: ProfileRepository,
         units: UnitRepository | None = None,
+        process_event_recorder=None,
     ) -> None:
         self._users = users
         self._profiles = profiles
         self._units = units
+        self._process_event_recorder = process_event_recorder
 
 
     async def list_contractors(
@@ -81,8 +83,14 @@ class ContractorService:
         sort_order: str = "desc",
         limit: int = 25,
         offset: int = 0,
+        for_unit_bindings: bool = False,
     ) -> ContractorListResult:
-        UserPolicy.ensure_can_list_contractors(current_user)
+        if for_unit_bindings:
+            UserPolicy.ensure_can_manage_contractor_unit_bindings(current_user)
+            if not await self._contractor_unit_service().list_manageable_root_unit_ids(current_user=current_user):
+                raise Forbidden("Нет доступных подразделений для управления контрагентами")
+        else:
+            UserPolicy.ensure_can_list_contractors(current_user)
 
         rows, total = await self._users.list_contractors_page(
             contractor_role_id=settings.contractor_role_id,
@@ -112,7 +120,7 @@ class ContractorService:
             )
             for user, profile, company, legacy_user, legacy_account_id in rows
         ]
-        if self._units is not None:
+        if self._units is not None and not for_unit_bindings:
             items = [
                 item
                 for item in items
@@ -207,7 +215,7 @@ class ContractorService:
     def _contractor_unit_service(self) -> ContractorUnitService:
         if self._units is None:
             raise RuntimeError("Contractor unit service requires unit repository")
-        return ContractorUnitService(users=self._users, units=self._units)
+        return ContractorUnitService(users=self._users, units=self._units, process_event_recorder=self._process_event_recorder)
 
     async def get_contractor_root_unit_bindings(
         self,

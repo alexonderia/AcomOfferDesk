@@ -228,6 +228,34 @@ describe('useUnitHierarchyPage', () => {
     deleteUnitMock.mockResolvedValue(undefined);
   });
 
+  it.each([ROLE.SUPERADMIN, ROLE.ADMIN])('loads unassigned employees for administrator role %s', async (roleId) => {
+    useAuthMock.mockReturnValue({ session: { roleId, permissions: ['units.read', 'units.members.manage'] } });
+    const { result } = renderHook(() => useUnitHierarchyPage());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.canViewUnassignedUsers).toBe(true);
+    expect(getUnassignedUsersMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([ROLE.PROJECT_MANAGER, ROLE.LEAD_ECONOMIST, ROLE.ECONOMIST, ROLE.OPERATOR, ROLE.SECURITY_OFFICER])(
+    'does not load unassigned employees for role %s even with membership management rights', async (roleId) => {
+      useAuthMock.mockReturnValue({ session: { roleId, permissions: ['units.read', 'units.members.manage'] } });
+      const { result } = renderHook(() => useUnitHierarchyPage());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.canManageUnitMembers).toBe(true);
+      expect(result.current.canViewUnassignedUsers).toBe(false);
+      expect(getUnassignedUsersMock).not.toHaveBeenCalled();
+      expect(result.current.unassignedUsers).toEqual([]);
+    },
+  );
+
+  it('does not load unassigned employees for an administrator without management permission', async () => {
+    useAuthMock.mockReturnValue({ session: { roleId: ROLE.ADMIN, permissions: ['units.read'] } });
+    const { result } = renderHook(() => useUnitHierarchyPage());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.canViewUnassignedUsers).toBe(false);
+    expect(getUnassignedUsersMock).not.toHaveBeenCalled();
+  });
+
   it('loads departments and exposes selected department context', async () => {
     const { result } = renderHook(() => useUnitHierarchyPage());
 

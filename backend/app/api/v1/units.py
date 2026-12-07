@@ -35,6 +35,7 @@ def _unit_member_schema(item) -> UnitMemberSchema:
     return UnitMemberSchema(
         user_id=item.user_id,
         full_name=item.full_name,
+        company_name=item.company_name,
         role_id=item.role_id,
         role_name=item.role_name,
         status=item.status,

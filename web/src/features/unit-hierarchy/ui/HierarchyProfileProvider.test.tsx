@@ -8,14 +8,19 @@ import { HierarchyProfileProvider } from './HierarchyProfileProvider';
 import { PeopleFlatList, PeopleTree } from './PeopleTree';
 import { UnitOrgReadonlyList } from './UnitOrgReadonlyList';
 
-const mocks = vi.hoisted(() => ({ profile: vi.fn(), hierarchy: vi.fn(), units: vi.fn(), auth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ profile: vi.fn(), hierarchy: vi.fn(), units: vi.fn(), auth: vi.fn(), contractor: vi.fn() }));
 const render = (ui: ReactNode) => renderTesting(<ThemeProvider theme={appTheme}>{ui}</ThemeProvider>);
 vi.mock('@app/providers/AuthProvider', () => ({ useAuth: mocks.auth }));
 vi.mock('@shared/api/users/getEmployeeProfile', () => ({ getEmployeeProfile: mocks.profile }));
 vi.mock('@shared/api/users/getUserHierarchy', () => ({ getUserHierarchy: mocks.hierarchy }));
 vi.mock('@shared/api/users/getUserHierarchyUnitsTree', () => ({ getUserHierarchyUnitsTree: mocks.units }));
+vi.mock('@shared/api/contractors/getContractor', () => ({ getContractor: mocks.contractor }));
 
 const member: UnitMember = { user_id: 'econ-1', full_name: 'Иванов Иван Иванович', role_id: 6, role_name: 'Экономист', status: 'active', id_parent_user: null };
+const contractor: UnitMember = { ...member, user_id: 'contractor-1', full_name: 'Сидоров Сидор Сидорович', role_id: 3, role_name: 'Контрагент', company_name: 'ООО Ромашка' };
+const contractorProfile = { userId: contractor.user_id, roleId: 3, status: 'active', companyName: contractor.company_name,
+  fullName: contractor.full_name, inn: '1234567890', phone: '+79991234567', mail: 'contact@example.test',
+  companyPhone: '+79997654321', companyMail: 'company@example.test', address: 'Казань', note: 'Поставщик' };
 const profile = { user_id: member.user_id, role_id: 6, full_name: member.full_name, phone: '+79991234567', mail: 'ivan@example.test', status: 'active' };
 const manager: UnitMember = { ...member, user_id: 'lead-1', full_name: 'Петров Пётр Петрович', role_id: 5, role_name: 'Ведущий экономист' };
 const hierarchy = {
@@ -40,6 +45,8 @@ describe('hierarchy employee profiles', () => {
     mocks.hierarchy.mockResolvedValue(hierarchy);
     mocks.units.mockReset();
     mocks.units.mockResolvedValue(units);
+    mocks.contractor.mockReset();
+    mocks.contractor.mockResolvedValue(contractorProfile);
   });
 
   it('loads only on click, displays contact details and closes without leaving hierarchy', async () => {
@@ -49,6 +56,7 @@ describe('hierarchy employee profiles', () => {
     expect(await screen.findByText('ivan@example.test')).toBeVisible();
     expect(screen.getByRole('dialog', { name: 'Карточка сотрудника' })).toBeVisible();
     expect(screen.getByText('Иерархия по объединениям')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: /Связи сотрудника/ }));
     expect(await screen.findByText('Отдел')).toBeVisible();
     expect(screen.getByText('+7 (999) 123-45-67')).toBeVisible();
     expect(mocks.profile).toHaveBeenCalledWith('econ-1', expect.any(AbortSignal));
@@ -120,6 +128,7 @@ describe('hierarchy employee profiles', () => {
     open();
     expect(await screen.findByText('ivan@example.test')).toBeVisible();
     const card = screen.getByRole('dialog', { name: 'Карточка сотрудника' });
+    fireEvent.click(await within(card).findByRole('button', { name: /Связи сотрудника/ }));
     mocks.profile.mockResolvedValueOnce({ ...profile, user_id: manager.user_id, full_name: manager.full_name, mail: 'petr@example.test' });
     mocks.hierarchy.mockResolvedValueOnce({ ...hierarchy, user: hierarchy.managers[0] });
 
@@ -138,6 +147,60 @@ describe('hierarchy employee profiles', () => {
     expect(await screen.findByText('ivan@example.test')).toBeVisible();
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить иерархию');
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Связи сотрудника/ }));
     expect(await screen.findByText('Отдел')).toBeVisible();
+  });
+
+  it('opens a contractor by company name using contractor permission without users.read', async () => {
+    mocks.auth.mockReturnValue({ session: { permissions: ['units.read', 'contractors.profile.read'] } });
+    renderList({ members: [contractor, member] });
+    expect(mocks.contractor).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Открыть карточку сотрудника/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(contractor.full_name!)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть карточку контрагента ООО Ромашка' }));
+    const card = screen.getByRole('dialog', { name: 'Карточка контрагента' });
+    expect(await within(card).findByText('company@example.test')).toBeVisible();
+    expect(within(card).getByText('1234567890')).toBeVisible();
+    expect(within(card).getByText(contractor.full_name!)).toBeVisible();
+    expect(mocks.contractor).toHaveBeenCalledWith('contractor-1', expect.any(AbortSignal));
+    expect(mocks.profile).not.toHaveBeenCalled();
+    expect(mocks.hierarchy).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps the contractor name visible without granting profile access from users.read', () => {
+    renderList({ members: [contractor] });
+    expect(screen.getByText('ООО Ромашка')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Открыть карточку контрагента/ })).not.toBeInTheDocument();
+    expect(mocks.contractor).not.toHaveBeenCalled();
+  });
+
+  it('does not substitute contact names for a missing company name', () => {
+    renderList({ members: [{ ...contractor, company_name: ' ' }] });
+    expect(screen.getByText('Контрагент без названия')).toBeVisible();
+    expect(screen.queryByText(contractor.full_name!)).not.toBeInTheDocument();
+  });
+
+  it('retries contractor loading and aborts the request when the card closes', async () => {
+    mocks.auth.mockReturnValue({ session: { permissions: ['contractors.profile.read'] } });
+    mocks.contractor.mockRejectedValueOnce(new Error('Internal error'));
+    renderList({ members: [contractor] });
+    const openContractor = () => fireEvent.click(screen.getByRole('button', { name: 'Открыть карточку контрагента ООО Ромашка' }));
+    openContractor();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить карточку контрагента');
+    expect(screen.queryByText('Internal error')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('company@example.test')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    let finish!: (value: typeof contractorProfile) => void;
+    mocks.contractor.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    openContractor();
+    const signal = mocks.contractor.mock.calls.at(-1)![1] as AbortSignal;
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => expect(signal.aborted).toBe(true));
+    finish({ ...contractorProfile, companyMail: 'stale@example.test' });
+    expect(screen.queryByText('stale@example.test')).not.toBeInTheDocument();
   });
 });

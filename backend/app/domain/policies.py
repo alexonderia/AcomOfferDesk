@@ -243,7 +243,7 @@ class UserPolicy:
 
     @staticmethod
     def can_manage_contractor_unit_bindings(current_user: CurrentUser) -> bool:
-        return UserPolicy.can_update_contractor_profile_status(current_user)
+        return has_permission(current_user, PermissionCodes.CONTRACTORS_UNITS_MANAGE)
 
     @staticmethod
     def ensure_can_manage_contractor_unit_bindings(current_user: CurrentUser) -> None:

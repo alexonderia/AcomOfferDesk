@@ -69,6 +69,7 @@ async def list_contractors(
     sort_order: str = Query(default="desc"),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    for_unit_bindings: bool = Query(default=False),
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> ContractorListResponse:
@@ -86,6 +87,7 @@ async def list_contractors(
             sort_order=sort_order,
             limit=limit,
             offset=offset,
+            for_unit_bindings=for_unit_bindings,
         )
 
     return ContractorListResponse(
@@ -167,7 +169,7 @@ async def update_contractor_root_units(
     uow: UnitOfWork = Depends(get_uow),
 ) -> ContractorRootUnitBindingsResponse:
     async with uow:
-        service = ContractorService(uow.users, uow.profiles, uow.units)
+        service = ContractorService(uow.users, uow.profiles, uow.units, process_event_recorder=uow.record_process_event)
         result = await service.update_contractor_root_unit_bindings(
             current_user=current_user,
             contractor_id=contractor_id,

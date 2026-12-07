@@ -82,6 +82,7 @@ export type TableTemplateProps<T> = {
     };
     toolbarBetweenSearchAndActions?: ReactNode;
     toolbarBeforeAddActions?: ReactNode;
+    keepToolbarInline?: boolean;
     reorderableColumns?: boolean;
     defaultColumnOrder?: string[];
     initialVisibleColumnIds?: string[];

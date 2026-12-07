@@ -147,6 +147,7 @@ def test_security_officer_role_has_only_expected_permissions() -> None:
 
     assert role_map[settings.security_officer_role_id] == frozenset(
         {
+            PermissionCodes.CONTRACTORS_UNITS_MANAGE,
             PermissionCodes.PROFILE_MANAGE_OWN,
             PermissionCodes.FEEDBACK_CREATE,
             PermissionCodes.UNITS_READ,
@@ -183,6 +184,7 @@ def test_units_permissions_are_granted_to_hierarchy_roles_for_subtree_management
     assert unit_permissions.isdisjoint(role_map[settings.contractor_role_id])
 
     assert role_map[settings.security_officer_role_id] == {
+        PermissionCodes.CONTRACTORS_UNITS_MANAGE,
         PermissionCodes.UNITS_READ,
     } | {
         PermissionCodes.PROFILE_MANAGE_OWN,

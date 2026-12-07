@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import SaveOutlined from '@mui/icons-material/SaveOutlined';
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import { Alert, Box, Button, Checkbox, Dialog, DialogContent, FormControlLabel, FormGroup, InputBase, MenuItem, Select, Stack, TextField, Tooltip, Typography, } from '@mui/material';
 import { alpha, type Theme, useTheme } from '@mui/material/styles';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,6 +18,8 @@ import { updateContractorRootUnits } from '@shared/api/contractors/updateContrac
 import { TableTemplate, type TableTemplateColumn } from '@shared/components/TableTemplate';
 import { useAuth } from '@app/providers/AuthProvider';
 import { hasPermission } from '@shared/auth/permissions';
+import { useIsMobileViewport } from '@shared/lib/responsive';
+import { themeTokens } from '@shared/theme/tokens';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { ContractorMobileCard } from './ContractorMobileCard';
 import { ContractorUnitsCell } from './ContractorUnitsCell';
@@ -107,9 +111,22 @@ export type ContractorsListViewProps = {
     emptyMessage: string;
     onStatusUpdated: () => Promise<void>;
     onAddClick?: () => void;
+    onManageBindingsClick?: () => void;
 };
-export const ContractorsListView = ({ contractors, showSearch = true, toolbarBetweenSearchAndActions, isLoading = false, emptyMessage, onStatusUpdated, onAddClick, }: ContractorsListViewProps) => {
+export const ContractorsListView = ({ contractors, showSearch = true, toolbarBetweenSearchAndActions, isLoading = false, emptyMessage, onStatusUpdated, onAddClick, onManageBindingsClick, }: ContractorsListViewProps) => {
     const theme = useTheme();
+    const isMobileViewport = useIsMobileViewport();
+    const toolbarButtonSx = {
+        height: themeTokens.button.minHeight,
+        minHeight: themeTokens.button.minHeight,
+        minWidth: isMobileViewport ? themeTokens.button.minHeight : 0,
+        px: isMobileViewport ? 0 : 2.5,
+        fontSize: themeTokens.typography.body2FontSize,
+        textTransform: 'none',
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        borderRadius: `${theme.acomShape.controlRadius}px`,
+    } as const;
     const { session } = useAuth();
     const canViewEmailVerification = hasPermission(session, 'users.registration.approve');
     const { showSystemToast, showErrorToast } = useSystemToasts();
@@ -486,27 +503,37 @@ export const ContractorsListView = ({ contractors, showSearch = true, toolbarBet
         }
     };
     return (<>
-      <TableTemplate columns={contractorColumnsTemplate} rows={contractors} getRowId={(row) => row.userId} isLoading={isLoading || isSaving} noRowsLabel={emptyMessage} searchPlaceholder="Найти контрагента" showSearch={showSearch} toolbarBetweenSearchAndActions={toolbarBetweenSearchAndActions} addButtonLabel="Добавить контрагента" onAddClick={onAddClick} showAddAction={Boolean(onAddClick)} showViewToggle={!isEditMode} lockViewMode={isEditMode ? 'table' : undefined} minTableWidth={980} reorderableColumns defaultColumnOrder={[...ALL_COLUMN_IDS]} initialVisibleColumnIds={[...VIEW_COLUMN_IDS]} visibleColumnIds={visibleColumnIds} onVisibleColumnIdsChange={setVisibleColumnIds} toolbarBeforeAddActions={canEditContractorData ? (isEditMode ? (<Stack direction="row" spacing={1} alignItems="center">
-            <Button variant="outlined" onClick={handleCancelEdits} disabled={isSaving} sx={{ textTransform: 'none', minHeight: 44, borderRadius: `${theme.acomShape.controlRadius}px` }}>
-              Отменить
-            </Button>
-            <Button variant="contained" onClick={() => void handleSaveEdits()} disabled={dirtyRowCount === 0 || isSaving} startIcon={<SaveOutlined fontSize="small"/>} sx={{
-                textTransform: 'none',
-                minHeight: 44,
-                minWidth: 150,
-                boxShadow: 'none',
-                borderRadius: `${theme.acomShape.controlRadius}px`,
-            }}>
-              {isSaving ? 'Сохранение...' : 'Сохранить'}
-            </Button>
-          </Stack>) : (<Button variant="outlined" onClick={handleEnterEditMode} startIcon={<EditOutlined fontSize="small"/>} sx={{
-                textTransform: 'none',
-                minHeight: 44,
-                flexShrink: 0,
-                borderRadius: `${theme.acomShape.controlRadius}px`,
-            }}>
-            Редактировать
-          </Button>)) : undefined} cardExpansionControl={{
+      <TableTemplate keepToolbarInline columns={contractorColumnsTemplate} rows={contractors} getRowId={(row) => row.userId} isLoading={isLoading || isSaving} noRowsLabel={emptyMessage} searchPlaceholder="Найти контрагента" showSearch={showSearch} toolbarBetweenSearchAndActions={toolbarBetweenSearchAndActions} addButtonLabel="Добавить контрагента" onAddClick={onAddClick} showAddAction={Boolean(onAddClick)} showViewToggle={!isEditMode} lockViewMode={isEditMode ? 'table' : undefined} minTableWidth={980} reorderableColumns defaultColumnOrder={[...ALL_COLUMN_IDS]} initialVisibleColumnIds={[...VIEW_COLUMN_IDS]} visibleColumnIds={visibleColumnIds} onVisibleColumnIdsChange={setVisibleColumnIds} toolbarBeforeAddActions={canEditContractorData || onManageBindingsClick ? (
+          <Stack direction="row" spacing={1} alignItems="center">
+            {onManageBindingsClick ? (
+              <Tooltip title="Привязать контрагентов к подразделению">
+                <span>
+                  <Button data-toolbar-button variant="outlined" onClick={onManageBindingsClick} disabled={isEditMode || isSaving}
+                    aria-label="Привязать контрагентов к подразделению" startIcon={<AccountTreeOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                    {isMobileViewport ? null : <span data-toolbar-label>Подразделения</span>}
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : null}
+            {canEditContractorData ? (isEditMode ? (<>
+              <Button data-toolbar-button variant="outlined" onClick={handleCancelEdits} disabled={isSaving} aria-label="Отменить"
+                startIcon={<CloseOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                {isMobileViewport ? null : <span data-toolbar-label>Отменить</span>}
+              </Button>
+              <Button data-toolbar-button variant="contained" onClick={() => void handleSaveEdits()} disabled={dirtyRowCount === 0 || isSaving}
+                aria-label={isSaving ? 'Сохранение...' : 'Сохранить'} startIcon={<SaveOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                {isMobileViewport ? null : <span data-toolbar-label>{isSaving ? 'Сохранение...' : 'Сохранить'}</span>}
+              </Button>
+            </>) : (
+              <Tooltip title="Редактировать">
+                <Button data-toolbar-button variant="outlined" onClick={handleEnterEditMode} aria-label="Редактировать"
+                  startIcon={<EditOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                  {isMobileViewport ? null : <span data-toolbar-label>Редактировать</span>}
+                </Button>
+              </Tooltip>
+            )) : null}
+          </Stack>
+        ) : undefined} cardExpansionControl={{
             checked: contractors.length > 0
                 && contractors.every((row) => Boolean(expandedContractorCardsById[row.userId]?.contact)
                     && Boolean(expandedContractorCardsById[row.userId]?.company)),

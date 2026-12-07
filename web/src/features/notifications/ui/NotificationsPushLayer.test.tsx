@@ -124,6 +124,23 @@ describe('NotificationsPushLayer', () => {
     afterEach(() => {
         vi.useRealTimers();
     });
+    it.each(['/admin/hierarchy', '/contractors'])('opens contractors from a binding push with link %s', async (link) => {
+        render(<NotificationsPushLayer />);
+        act(() => {
+            emitRealtimeNotificationCreated({ ...messageNotification(2, 11),
+                type: 'contractor.unit_binding_changed', title: 'Контрагент добавлен в подразделение',
+                body: 'Учебная компания добавлена в подразделение', entity_type: 'unit', link_url: link, payload: {},
+            });
+            vi.advanceTimersByTime(700);
+        });
+        const options = enqueueSnackbarMock.mock.calls[0][1] as { content: () => ReactElement };
+        render(options.content());
+        await act(async () => {
+            fireEvent.click(screen.getByText('Контрагент добавлен в подразделение').closest('[role="button"]') as HTMLElement);
+        });
+        expect(notificationsState.markOneAsRead).toHaveBeenCalledWith(2);
+        expect(navigateMock).toHaveBeenCalledWith('/contractors');
+    });
     it('shows push for message.created from another chat and marks as read on click', async () => {
         currentPathname = '/offers/99/workspace';
         render(<NotificationsPushLayer />);
@@ -211,6 +228,21 @@ describe('NotificationsPushLayer', () => {
             variant: 'success',
         });
     });
+    it('opens contractors from an aggregated binding push with saved hierarchy links', async () => {
+        render(<NotificationsPushLayer />);
+        act(() => {
+            [1, 2, 3].forEach(id => emitRealtimeNotificationCreated({ ...messageNotification(id, 11),
+                type: 'contractor.unit_binding_changed', title: `Контрагент ${id} добавлен`,
+                link_url: '/admin/hierarchy', payload: {},
+            }));
+            vi.advanceTimersByTime(700);
+        });
+        const options = enqueueSnackbarMock.mock.calls[0][1] as { content: () => ReactElement };
+        render(options.content());
+        fireEvent.click(screen.getByText('У вас 3 новых уведомлений').closest('[role="button"]') as HTMLElement);
+        expect(navigateMock).toHaveBeenCalledWith('/contractors');
+    });
+
     it('shows a single aggregated push for 3+ notifications in a short burst', async () => {
         render(<NotificationsPushLayer />);
         act(() => {

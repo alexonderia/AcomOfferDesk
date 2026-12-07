@@ -4,18 +4,12 @@ import { useTheme } from '@mui/material/styles';
 import type { UnitMember } from '@shared/api/units';
 import { ROLE } from '@shared/constants/roles';
 import { useHierarchyProfile } from '../model/HierarchyProfileContext';
+import { memberToHierarchyPerson } from '../model/memberToHierarchyPerson';
 import { buildPeopleTree, type PersonTreeNode } from '@shared/lib/hierarchy/buildPeopleTree';
 import { HierarchyTreeBranch } from '@shared/ui/hierarchy/HierarchyTreeBranch';
 import { HierarchyViewPersonRow } from '@shared/ui/hierarchy/HierarchyViewPersonRow';
 import { getHierarchyEmptyStateSx } from '@shared/ui/hierarchy/hierarchyThemeStyles';
 import type { HierarchyPersonTone, HierarchyPersonVisual } from '@shared/ui/hierarchy/hierarchyPersonUtils';
-
-const memberToPerson = (member: UnitMember): HierarchyPersonVisual => ({
-  userId: member.user_id,
-  fullName: member.full_name,
-  roleName: member.role_name,
-  status: member.status,
-});
 
 const PersonTreeNodeView = ({
   highlight = false,
@@ -32,7 +26,7 @@ const PersonTreeNodeView = ({
   resolveTone?: (person: HierarchyPersonVisual) => HierarchyPersonTone;
   resolveHighlight?: (person: HierarchyPersonVisual) => boolean;
 }) => {
-  const person = memberToPerson(node);
+  const person = memberToHierarchyPerson(node);
   const openProfile = useHierarchyProfile();
 
   return (
@@ -42,7 +36,8 @@ const PersonTreeNodeView = ({
           highlight={resolveHighlight?.(person) ?? highlight}
           meta={renderMeta?.(person)}
           person={person}
-          onOpenProfile={openProfile && node.role_id !== ROLE.CONTRACTOR ? () => openProfile(node) : undefined}
+          profileKind={node.role_id === ROLE.CONTRACTOR ? 'contractor' : 'employee'}
+          onOpenProfile={openProfile?.(node)}
           tone={resolveTone?.(person)}
           tooltipTitle={resolveTooltipTitle?.(person)}
         />

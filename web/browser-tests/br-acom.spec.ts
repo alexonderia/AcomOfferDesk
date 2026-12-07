@@ -34,6 +34,9 @@ test('staff search and selection settle in the hierarchy assignment dialog', asy
     await route.fulfill({ status: url.pathname.includes('/ws/') ? 403 : 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.goto('/admin/hierarchy');
+  await expect(page.getByRole('button', { name: 'Открыть схему объединения Отдел BR14', exact: true })).toBeVisible();
+  const collapsedDepartment = page.getByRole('button', { name: 'Раскрыть ветвь Отдел BR14', exact: true });
+  if (await collapsedDepartment.isVisible()) await collapsedDepartment.click();
   await page.getByRole('button', { name: 'Открыть схему объединения Группа BR14', exact: true }).first().click();
   await page.getByRole('button', { name: 'Добавить сотрудника в Группа BR14', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Добавить сотрудника в объединение', exact: true });
@@ -126,7 +129,7 @@ test('hierarchy navigation and review deadline survive save and reload with isol
   await expect(page.getByText('Заявки не найдены.', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/admin\/hierarchy$/);
-  await expect(page.getByText('Все подразделения', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Подразделение для просмотра' })).toHaveText('Все подразделения');
   await page.goForward();
   await expect(page.getByText('Заявки не найдены.', { exact: true })).toBeVisible();
 

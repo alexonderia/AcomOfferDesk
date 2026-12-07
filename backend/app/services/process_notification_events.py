@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from uuid import NAMESPACE_URL, uuid5
 from collections.abc import Sequence
 from typing import Any
 
@@ -9,6 +10,8 @@ from app.core.uow import UnitOfWork
 from app.repositories.notifications import NotificationRepository
 from app.services.notifications import NotificationService
 from app.services.notification_factory import build_notification_service
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.services.user_notification_preferences import UserNotificationPreferencesService
 from shared.normalization import as_optional_int as _as_optional_int
 from shared.normalization import normalize_optional_str as _normalize_optional_str
 from shared.notification_copy import offer_created_body, offer_created_title, offer_status_changed_body, offer_status_changed_title, offer_updated_body, offer_updated_title, request_created_body, request_created_title, request_deadline_changed_body, request_deadline_changed_title, request_files_changed_body, request_files_changed_title, request_status_changed_body, request_status_changed_title
@@ -128,6 +131,9 @@ class ProcessNotificationEventHandler:
         repo: NotificationRepository,
         event: ProcessNotificationEvent,
     ) -> None:
+        if event.event_type == "contractor.unit_binding_changed":
+            await self._handle_contractor_binding_changed(uow=uow, service=service, repo=repo, event=event)
+            return
         if event.event_type == "offer.created":
             await self._handle_offer_created(uow=uow, service=service, repo=repo, event=event)
             return
@@ -168,6 +174,43 @@ class ProcessNotificationEventHandler:
             await self._handle_system_warning(uow=uow, service=service, repo=repo, event=event)
             return
         logger.warning("Unsupported process notification event type: %s", event.event_type)
+
+    async def _handle_contractor_binding_changed(self, *, uow, service, repo, event) -> None:
+        payload = event.payload or {}
+        recipients = await self._filter_center_recipients(uow=uow, user_ids=payload.get("recipient_user_ids") or [])
+        title = "Контрагент добавлен в подразделение" if payload.get("is_bound") else "Контрагент удалён из подразделения"
+        action = "добавлен в подразделение" if payload.get("is_bound") else "удалён из подразделения"
+        body = f'Контрагент «{payload.get("company_name", "Контрагент")}» {action} «{payload.get("unit_name", "") }».'
+        preferences = UserNotificationPreferencesService(
+            uow.user_contact_channels, uow.user_notification_preferences, profiles=uow.profiles,
+        ) if settings.email_enabled else None
+        sender = build_queued_email_sender() if settings.email_enabled else None
+        for user_id in recipients:
+            user = await uow.users.get_by_id(user_id)
+            if user is None or user.status != "active":
+                continue
+            if await self._is_duplicate(repo=repo, user_id=user_id, notification_type="system.warning", event=event):
+                continue
+            await service.create_for_user(
+                user_id=user_id, notification_type="system.warning", severity="info", title=title, body=body,
+                entity_type="unit", entity_id=payload.get("unit_id"), link_url="/contractors",
+                payload={**payload, "event_id": event.event_id, "event_type": event.event_type, "actor_user_id": event.actor_user_id},
+            )
+            if preferences is not None and await preferences.is_channel_enabled(
+                user_id=user_id, channel_type="email", notification_type="system",
+            ):
+                channel = await uow.user_contact_channels.get_primary_by_type(
+                    user_id=user_id, channel_type="email", include_inactive=False,
+                )
+                profile = await uow.profiles.get_by_id(user_id)
+                email = channel.channel_value if channel is not None else profile.mail if profile is not None else None
+                if email and email.strip():
+                    # Keep the delivery identifier stable across process-event retries.
+                    await sender.send_email(
+                        to_email=email, subject=title, text_content=body, recipient_user_id=user_id,
+                        correlation_id=str(uuid5(NAMESPACE_URL, f"{event.event_id}:{user_id}")),
+                        suppress_delivery_notification=True,
+                    )
 
     async def _handle_offer_created(
         self,

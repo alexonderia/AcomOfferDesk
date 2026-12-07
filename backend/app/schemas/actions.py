@@ -41,6 +41,7 @@ class UserActionsSchema(BaseModel):
 
 
 class UnitActionsSchema(BaseModel):
+    can_manage_contractors: bool = False
     can_create_child: bool = False
     can_update: bool = False
     can_delete: bool = False

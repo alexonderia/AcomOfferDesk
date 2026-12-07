@@ -1,4 +1,5 @@
 export type UnitActions = {
+  can_manage_contractors: boolean;
   can_create_child: boolean;
   can_update: boolean;
   can_delete: boolean;
@@ -8,6 +9,7 @@ export type UnitActions = {
 export type UnitMember = {
   user_id: string;
   full_name: string | null;
+  company_name?: string | null;
   role_id: number;
   role_name: string;
   status: string;
@@ -30,6 +32,7 @@ export type UnitNode = {
   members: UnitMember[];
   children: UnitNode[];
   actions: {
+    canManageContractors?: boolean;
     canCreateChild: boolean;
     canUpdate: boolean;
     canDelete: boolean;
@@ -66,6 +69,7 @@ type RecommendedHierarchyNodeRow = Partial<Omit<RecommendedHierarchyNode, 'child
 const normalizeMember = (item: UnitMemberRow): UnitMember => ({
   user_id: item.user_id ?? '',
   full_name: item.full_name ?? null,
+  company_name: item.company_name ?? null,
   role_id: item.role_id ?? 0,
   role_name: item.role_name ?? '',
   status: item.status ?? 'review',
@@ -73,6 +77,7 @@ const normalizeMember = (item: UnitMemberRow): UnitMember => ({
 });
 
 const normalizeActions = (actions?: Partial<UnitActions>) => ({
+  canManageContractors: Boolean(actions?.can_manage_contractors),
   canCreateChild: Boolean(actions?.can_create_child),
   canUpdate: Boolean(actions?.can_update),
   canDelete: Boolean(actions?.can_delete),

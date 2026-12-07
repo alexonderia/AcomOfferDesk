@@ -59,7 +59,7 @@ export const NotificationCard = ({
             variant === 'center' ? `${NOTIFICATION_CENTER_CARD_BORDER_RADIUS_PX}px` : 2,
           border: '1px solid',
           borderColor: alpha(severityColor, 0.24),
-          bgcolor: alpha(theme.palette.background.paper, 0.96),
+          bgcolor: variant === 'toast' ? theme.palette.background.paper : alpha(theme.palette.background.paper, 0.96),
           boxShadow:
             variant === 'center'
               ? '0 1px 3px rgba(16, 24, 40, 0.06)'
@@ -68,10 +68,10 @@ export const NotificationCard = ({
           cursor: onClick ? 'pointer' : 'default',
           opacity: disabled ? 0.55 : 1,
           outline: 'none',
-          transition: 'background-color 0.16s ease, transform 0.16s ease',
-          '&:hover': onClick
+          transition: 'border-color 0.16s ease',
+          '&:hover, &:focus-visible': onClick && !disabled
             ? {
-                bgcolor: alpha(theme.palette.primary.main, 0.06),
+                borderColor: theme.palette.primary.main,
               }
             : undefined,
         };

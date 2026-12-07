@@ -18,6 +18,7 @@ type HierarchyViewPersonRowProps = {
   highlight?: boolean;
   meta?: ReactNode;
   onOpenProfile?: (() => void) | undefined;
+  profileKind?: 'employee' | 'contractor';
   person: HierarchyPersonVisual;
   roleSuffix?: string | null;
   tone?: HierarchyPersonTone;
@@ -29,6 +30,7 @@ export const HierarchyViewPersonRow = ({
   highlight = false,
   meta,
   onOpenProfile,
+  profileKind = 'employee',
   person,
   roleSuffix,
   tone = 'default',
@@ -62,7 +64,7 @@ export const HierarchyViewPersonRow = ({
           >
             {onOpenProfile ? (
               <ButtonBase
-                aria-label={`Открыть карточку сотрудника ${displayName}`}
+                aria-label={`Открыть карточку ${profileKind === 'contractor' ? 'контрагента' : 'сотрудника'} ${displayName}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onOpenProfile();

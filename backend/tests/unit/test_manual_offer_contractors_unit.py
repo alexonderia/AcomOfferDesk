@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from datetime import datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -36,6 +37,19 @@ def manual_offer_context(make_current_user):
         requests=requests, request=request, offers=offers,
         actor=make_current_user(user_id=owner.id, permissions={PermissionCodes.OFFERS_MANUAL_CREATE}),
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_bound", [False, True])
+async def test_manual_offer_contractors_use_current_bindings_regardless_of_request_date(manual_offer_context, is_bound):
+    ctx = manual_offer_context
+    ctx.users.list_active_unit_memberships.return_value = [
+        (ctx.owner.id, 101), (ctx.contractor.id, 101 if is_bound else 102),
+    ]
+    for created_at in [datetime(2030, 1, 1), datetime(2030, 1, 3)]:
+        ctx.request.created_at = created_at
+        eligible = await ctx.service.list_eligible_contractors_for_manual_offer(current_user=ctx.actor, request_id=ctx.request.id)
+        assert bool(eligible) == is_bound
 
 
 @pytest.mark.asyncio

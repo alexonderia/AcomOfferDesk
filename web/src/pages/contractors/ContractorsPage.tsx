@@ -4,6 +4,7 @@ import { useSetPageBreadcrumbActions } from '@app/layouts/PageBreadcrumbActions'
 import { useAuth } from '@app/providers/AuthProvider';
 import { ContractorCreateDialog } from '@features/contractors/components/ContractorCreateDialog';
 import { ContractorsListView } from '@features/contractors/components/ContractorsListView';
+import { ContractorBindingsDialog } from '@features/unit-hierarchy/ui/ContractorBindingsDialog';
 import { listContractors } from '@shared/api/contractors/listContractors';
 import { hasPermission } from '@shared/auth/permissions';
 import { useSystemToasts } from '@shared/ui/toasts';
@@ -14,8 +15,10 @@ export const ContractorsPage = () => {
   const [contractors, setContractors] = useState<Awaited<ReturnType<typeof listContractors>>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isBindingsDialogOpen, setIsBindingsDialogOpen] = useState(false);
 
   const canManageContractors = hasPermission(session, 'contractors.manual.create');
+  const canManageBindings = hasPermission(session, 'contractors.units.manage');
 
   useSetPageBreadcrumbActions(null);
 
@@ -44,12 +47,20 @@ export const ContractorsPage = () => {
         emptyMessage="Контрагенты не найдены"
         onStatusUpdated={loadContractors}
         onAddClick={canManageContractors ? () => setIsCreateDialogOpen(true) : undefined}
+        onManageBindingsClick={canManageBindings ? () => setIsBindingsDialogOpen(true) : undefined}
       />
       <ContractorCreateDialog
         open={isCreateDialogOpen}
         onClose={() => setIsCreateDialogOpen(false)}
         onCreated={loadContractors}
       />
+      {canManageBindings && isBindingsDialogOpen ? (
+        <ContractorBindingsDialog
+          open
+          onClose={() => setIsBindingsDialogOpen(false)}
+          onSaved={loadContractors}
+        />
+      ) : null}
     </Stack>
   );
 };

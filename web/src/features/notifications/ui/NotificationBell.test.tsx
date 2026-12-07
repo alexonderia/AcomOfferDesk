@@ -152,6 +152,20 @@ describe('NotificationBell', () => {
     expect(navigateMock).toHaveBeenCalledWith('/offers/11/workspace');
   });
 
+  it.each(['/admin/hierarchy', '/contractors'])('opens contractors from a binding notification with link %s', async (link) => {
+    loadNotificationsMock.mockResolvedValue(undefined);
+    markOneAsReadMock.mockResolvedValue(undefined);
+    notificationsState.items = [{ ...notificationItem, type: 'contractor.unit_binding_changed',
+      title: 'Контрагент добавлен в подразделение', link_url: link }];
+    render(<ThemeProvider theme={appTheme}><NotificationBell variant="floating" /></ThemeProvider>);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Открыть уведомления/i }));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Контрагент добавлен в подразделение' }));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/contractors'));
+    expect(markOneAsReadMock).toHaveBeenCalledWith(11);
+  });
+
   it('expands grouped notifications without closing center or navigating', async () => {
     loadNotificationsMock.mockResolvedValue(undefined);
     notificationsState.items = [

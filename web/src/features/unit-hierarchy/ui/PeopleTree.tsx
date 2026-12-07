@@ -1,14 +1,14 @@
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import type { ReactNode } from 'react';
-import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import type { UnitMember } from '@shared/api/units';
 import { buildPeopleTree, type PersonTreeNode } from '@shared/lib/hierarchy/buildPeopleTree';
 import { HierarchyTreeBranch } from '@shared/ui/hierarchy/HierarchyTreeBranch';
 import { HierarchyViewPersonRow } from '@shared/ui/hierarchy/HierarchyViewPersonRow';
 import { getHierarchyEmptyStateSx } from '@shared/ui/hierarchy/hierarchyThemeStyles';
-import type { HierarchyPersonVisual } from '@shared/ui/hierarchy/hierarchyPersonUtils';
+import { memberToHierarchyPerson } from '../model/memberToHierarchyPerson';
 import { HierarchyPeopleViewTree } from './HierarchyPeopleViewTree';
 import { outlinedIconButtonSx } from './unitHierarchyStyles';
 import { ROLE } from '@shared/constants/roles';
@@ -17,20 +17,15 @@ import { useHierarchyProfile } from '../model/HierarchyProfileContext';
 export type { PersonTreeNode } from '@shared/lib/hierarchy/buildPeopleTree';
 export { buildPeopleTree } from '@shared/lib/hierarchy/buildPeopleTree';
 
-const memberToPerson = (member: UnitMember): HierarchyPersonVisual => ({
-  userId: member.user_id,
-  fullName: member.full_name,
-  roleName: member.role_name,
-  status: member.status,
-});
-
 const MemberActions = ({
   member,
+  assignActionLabel,
   onAssign,
   onMove,
   onRemove,
 }: {
   member: UnitMember;
+  assignActionLabel?: string | undefined;
   onAssign?: ((member: UnitMember) => void) | undefined;
   onMove?: ((member: UnitMember) => void) | undefined;
   onRemove?: ((member: UnitMember) => void) | undefined;
@@ -44,11 +39,19 @@ const MemberActions = ({
   return (
     <Stack direction="row" spacing={0.25}>
       {onAssign ? (
+        assignActionLabel ? (
+          <Button size="small" variant="outlined" onClick={() => onAssign(member)}
+            aria-label={`Определить ${displayName} в подразделение`}
+            sx={{ minHeight: { xs: 44, md: 36 }, px: { xs: 1, md: 1.5 }, fontSize: 14 }}>
+            {assignActionLabel}
+          </Button>
+        ) : (
         <Tooltip title="Определить в подразделение">
           <IconButton size="small" onClick={() => onAssign(member)} aria-label={`Определить ${displayName} в подразделение`} sx={outlinedIconButtonSx}>
             <SwapHorizRoundedIcon sx={{ fontSize: 17 }} />
           </IconButton>
         </Tooltip>
+        )
       ) : null}
       {onMove ? (
         <Tooltip title="Переместить в другое объединение">
@@ -71,12 +74,14 @@ const MemberActions = ({
 const ManagePersonRow = ({
   isRoot = false,
   member,
+  assignActionLabel,
   onAssign,
   onMove,
   onRemove,
 }: {
   isRoot?: boolean;
   member: UnitMember;
+  assignActionLabel?: string | undefined;
   onAssign?: ((member: UnitMember) => void) | undefined;
   onMove?: ((member: UnitMember) => void) | undefined;
   onRemove?: ((member: UnitMember) => void) | undefined;
@@ -84,10 +89,11 @@ const ManagePersonRow = ({
   const openProfile = useHierarchyProfile();
   return (
     <HierarchyViewPersonRow
-      endAdornment={<MemberActions member={member} onAssign={onAssign} onMove={onMove} onRemove={onRemove} />}
+      endAdornment={<MemberActions member={member} assignActionLabel={assignActionLabel} onAssign={onAssign} onMove={onMove} onRemove={onRemove} />}
       highlight={isRoot}
-      person={memberToPerson(member)}
-      onOpenProfile={openProfile && member.role_id !== ROLE.CONTRACTOR ? () => openProfile(member) : undefined}
+      person={memberToHierarchyPerson(member)}
+      profileKind={member.role_id === ROLE.CONTRACTOR ? 'contractor' : 'employee'}
+      onOpenProfile={openProfile?.(member)}
     />
   );
 };
@@ -172,6 +178,7 @@ export const PeopleTree = ({
 };
 
 export const PeopleFlatList = ({
+  assignActionLabel,
   emptyLabel,
   headerAction,
   hideHeader = false,
@@ -181,6 +188,7 @@ export const PeopleFlatList = ({
   readonly = false,
   title,
 }: {
+  assignActionLabel?: string;
   emptyLabel: string;
   headerAction?: ReactNode;
   hideHeader?: boolean;
@@ -213,14 +221,15 @@ export const PeopleFlatList = ({
       ) : isReadonly ? (
         <Stack spacing={0.15}>
           {members.map((member) => (
-            <HierarchyViewPersonRow key={member.user_id} highlight person={memberToPerson(member)}
-              onOpenProfile={openProfile && member.role_id !== ROLE.CONTRACTOR ? () => openProfile(member) : undefined} />
+            <HierarchyViewPersonRow key={member.user_id} highlight person={memberToHierarchyPerson(member)}
+              profileKind={member.role_id === ROLE.CONTRACTOR ? 'contractor' : 'employee'}
+              onOpenProfile={openProfile?.(member)} />
           ))}
         </Stack>
       ) : (
-        <Stack spacing={0.15}>
+        <Stack spacing={assignActionLabel ? 0.75 : 0.15}>
           {members.map((member) => (
-            <ManagePersonRow key={member.user_id} member={member} onAssign={onAssign} onRemove={onRemove} />
+            <ManagePersonRow key={member.user_id} isRoot={Boolean(assignActionLabel)} member={member} assignActionLabel={assignActionLabel} onAssign={onAssign} onRemove={onRemove} />
           ))}
         </Stack>
       )}

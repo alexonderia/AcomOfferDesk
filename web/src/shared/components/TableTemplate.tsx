@@ -140,6 +140,7 @@ export function TableTemplate<T>({
   cardExpansionControl,
   toolbarBetweenSearchAndActions,
   toolbarBeforeAddActions,
+  keepToolbarInline = false,
   reorderableColumns = false,
   defaultColumnOrder,
   initialVisibleColumnIds,
@@ -670,8 +671,9 @@ export function TableTemplate<T>({
   const viewToggleButtonRadius = Math.max(8, controlRadius - 4);
   const canToggleViewMode = showViewToggle && !lockViewMode;
   const showCardExpansionToggle = isCardsView && Boolean(cardExpansionControl);
-  const shouldUseIconOnlyViewToggle = isMobileViewport || viewportWidth < 560;
-  const shouldUseIconOnlyAddButton = isMobileViewport || viewportWidth < 500;
+  const compactToolbar = keepToolbarInline && viewportWidth < (showCardExpansionToggle ? 1160 : 1040);
+  const shouldUseIconOnlyViewToggle = isMobileViewport || viewportWidth < 560 || compactToolbar;
+  const shouldUseIconOnlyAddButton = isMobileViewport || viewportWidth < 500 || compactToolbar;
   const estimatedAddButtonWidth = showAddAction && onAddClick ? (shouldUseIconOnlyAddButton ? searchHeight : 132) : 0;
   const estimatedSettingsButtonWidth = showSettingsAction ? searchHeight : 0;
   const estimatedViewToggleWidth = canToggleViewMode ? (shouldUseIconOnlyViewToggle ? 96 : 206) : 0;
@@ -697,6 +699,7 @@ export function TableTemplate<T>({
     <Paper
       sx={{
         width: { xs: '100%', md: searchWidth },
+        ...(keepToolbarInline && !isMobileViewport ? { width: searchWidth, flex: `0 1 ${searchWidth}px`, minWidth: 160 } : {}),
         minHeight: searchHeight,
         borderRadius: `${controlRadius}px`,
         border: '1px solid',
@@ -716,6 +719,7 @@ export function TableTemplate<T>({
         inputProps={{ 'aria-label': 'Поиск по таблице' }}
         sx={{
           flex: 1,
+          minWidth: 0,
           fontSize,
           color: 'text.primary',
           '& input::placeholder': {
@@ -884,17 +888,17 @@ export function TableTemplate<T>({
     <Stack
       direction="row"
       alignItems="center"
-      flexWrap="nowrap"
+      flexWrap="wrap"
       sx={{
         width: '100%',
         justifyContent: 'space-between',
         gap: 1,
       }}
     >
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flexShrink: 1 }}>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flexShrink: 0 }}>
         {toolbarBeforeAddActions}
       </Stack>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, ml: 'auto' }}>
         {trailingToolbarActions}
       </Stack>
     </Stack>
@@ -905,7 +909,8 @@ export function TableTemplate<T>({
       alignItems="center"
       flexWrap="nowrap"
       sx={{
-        width: { xs: '100%', md: 'auto' },
+        width: keepToolbarInline ? 'auto' : { xs: '100%', md: 'auto' },
+        flexShrink: keepToolbarInline ? 0 : undefined,
         justifyContent: isMobileViewport ? 'space-between' : 'flex-end',
       }}
     >
@@ -937,7 +942,11 @@ export function TableTemplate<T>({
             gap={`${toolbarGap}px`}
             justifyContent="space-between"
             alignItems="center"
-            flexWrap="wrap"
+            flexWrap={keepToolbarInline ? 'nowrap' : 'wrap'}
+            sx={compactToolbar ? {
+              '& [data-toolbar-label]': { display: 'none' },
+              '& .MuiButton-root[data-toolbar-button]': { width: searchHeight, minWidth: searchHeight, px: 0 },
+            } : undefined}
           >
             {toolbarSearch}
             {toolbarBetweenSearchAndActions}

@@ -9,6 +9,7 @@ from shared.normalization import as_optional_int as _as_optional_int
 from shared.normalization import normalize_optional_str as _normalize_optional_str
 
 PROCESS_EVENT_TYPES = {
+    "contractor.unit_binding_changed",
     "offer.created",
     "offer.updated",
     "offer.status_changed",

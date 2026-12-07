@@ -32,7 +32,7 @@ def test_contractors_list_endpoint_returns_table_payload(
         )
     )
 
-    async def _fake_list_contractors(self, *, current_user, search=None, status=None, sort_by="created_at", sort_order="desc", limit=25, offset=0):
+    async def _fake_list_contractors(self, *, current_user, search=None, status=None, sort_by="created_at", sort_order="desc", limit=25, offset=0, for_unit_bindings=False):
         _ = (self, current_user, search, status, sort_by, sort_order)
         return ContractorListResult(
             items=[

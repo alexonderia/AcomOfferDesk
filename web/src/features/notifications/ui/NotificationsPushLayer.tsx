@@ -110,7 +110,8 @@ export const NotificationsPushLayer = () => {
       if (shouldShowSummary) {
         const summary = buildBatchSummaryNotification(orderedNotifications);
         const latestRoutePath = resolveNotificationLink(
-          orderedNotifications[orderedNotifications.length - 1]?.link_url ?? null
+          orderedNotifications[orderedNotifications.length - 1]?.link_url ?? null,
+          orderedNotifications[orderedNotifications.length - 1]?.type,
         );
         const snackbarKey = `notification-push-batch-${orderedNotifications.map((item) => item.id).join('-')}`;
         enqueueSnackbar(summary.title, {
@@ -154,7 +155,7 @@ export const NotificationsPushLayer = () => {
                     await markOneAsRead(notification.id).catch(() => undefined);
                   }
 
-                  const routePath = resolveNotificationLink(notification.link_url);
+                  const routePath = resolveNotificationLink(notification.link_url, notification.type);
                   if (routePath) {
                     navigate(routePath);
                   }

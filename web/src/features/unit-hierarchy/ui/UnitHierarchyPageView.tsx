@@ -1,16 +1,14 @@
-import { FilteredDepartmentView, OverviewUnitCard, OverviewMemberView, DepartmentPreviewMode, collectUniqueMembers, collectDepartmentRootOnlyStaff, collectOverviewStaffCount, countUnits, normalizeSearch, matchesMemberQuery, filterUnitTree, buildOverviewUnitCards, sumVisibleMembers, economistRoleIds } from "../model/unitOverview";
-﻿import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import GroupAddOutlinedIcon from "@mui/icons-material/GroupAddOutlined";
-import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
 import LanOutlinedIcon from "@mui/icons-material/LanOutlined";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { Alert, Autocomplete, Box, Button, Card, CardContent, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, IconButton, InputBase, Link, MenuItem, Select, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSetPageBreadcrumbActions, useSetPageBreadcrumbItems } from "@app/layouts/PageBreadcrumbActions";
 import type { UnitMember, UnitNode } from "@shared/api/units";
 import { ROLE } from "@shared/constants/roles";
@@ -18,13 +16,15 @@ import { MAX_CONTACT_LINK } from "@shared/constants/supportContacts";
 import { ConfirmationDialog } from "@shared/components/ConfirmationDialog";
 import { RequiredFieldLabel } from "@shared/components/forms/RequiredFieldLabel";
 import { useToastMessageEffect } from "@shared/ui/toasts";
+import { useHierarchyOverview } from "../model/useHierarchyOverview";
 import { useUnitHierarchyPage } from "../model/useUnitHierarchyPage";
 import { ContractorBindingsDialog } from "./ContractorBindingsDialog";
 import { PeopleFlatList, PeopleTree } from "./PeopleTree";
 import { UnitOrgReadonlyList } from "./UnitOrgReadonlyList";
 import { UnitOrgChart } from "./UnitOrgChart";
+import { UnitContractorsSection } from "./UnitContractorsSection";
 import { HierarchyProfileProvider } from "./HierarchyProfileProvider";
-import { hierarchyCanvasBackground, hierarchyPageColors, outlinedActionIconButtonSx, orgNodeCardSx, outlinedIconButtonSx, sectionCardSx } from "./unitHierarchyStyles";
+import { hierarchyCanvasBackground, hierarchyPageColors, outlinedIconButtonSx, sectionCardSx } from "./unitHierarchyStyles";
 
 const memberOptionLabel = (option: Pick<UnitMember, 'full_name' | 'user_id'>) => (
   option.full_name ? `${option.full_name} (${option.user_id})` : option.user_id
@@ -39,13 +39,6 @@ type UnitFormDialogProps = {
   onClose: () => void;
   onSubmit: (payload: { name: string; parentUnitId?: number | null }) => Promise<void>;
 };
-
-
-
-
-
-
-
 
 const UnitFormDialog = ({
   isSaving,
@@ -116,26 +109,6 @@ const UnitFormDialog = ({
   );
 };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 const UnitStatTile = ({
   color,
   label,
@@ -180,226 +153,6 @@ const UnitStatRow = ({
     ) : null}
   </Stack>
 );
-
-const DepartmentMemberSections = ({
-  economists,
-  contractors,
-  otherStaff,
-  searchApplied,
-}: {
-  economists: UnitMember[];
-  contractors: UnitMember[];
-  otherStaff: UnitMember[];
-  searchApplied: boolean;
-}) => {
-  const emptySuffix = searchApplied ? ' по заданному поиску' : '';
-
-  return (
-    <Stack spacing={1.2}>
-      <PeopleFlatList
-        emptyLabel={`Экономисты${emptySuffix} не найдены.`}
-        members={economists}
-        readonly
-        title="Экономисты (РП, ВЭ, Э)"
-      />
-      <PeopleFlatList
-        emptyLabel={`Другие сотрудники${emptySuffix} не найдены.`}
-        members={otherStaff}
-        readonly
-        title="Другие сотрудники"
-      />
-      <PeopleFlatList
-        emptyLabel={`Контрагенты${emptySuffix} не найдены.`}
-        members={contractors}
-        readonly
-        title="Контрагенты"
-      />
-    </Stack>
-  );
-};
-
-const compactOverviewActionButtonSx = {
-  ...outlinedActionIconButtonSx,
-} as const;
-
-const CompactUnitActions = ({
-  canManageMembers,
-  onManageContractors,
-  onOpenSchema,
-  showContractorsButton = true,
-  size = 'small',
-  unitName,
-}: {
-  canManageMembers: boolean;
-  onManageContractors: () => void;
-  onOpenSchema: () => void;
-  showContractorsButton?: boolean;
-  size?: 'small' | 'medium';
-  unitName: string;
-}) => {
-  const iconSize = size === 'small' ? 42 : 44;
-
-  return (
-    <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center">
-      <Tooltip title="Схема">
-        <IconButton
-          size="small"
-          aria-label={`Открыть схему объединения ${unitName}`}
-          onClick={onOpenSchema}
-          sx={{
-            ...compactOverviewActionButtonSx,
-            width: iconSize,
-            height: iconSize,
-          }}
-        >
-          <LanOutlinedIcon sx={{ fontSize: 18 }} />
-        </IconButton>
-      </Tooltip>
-      {showContractorsButton && canManageMembers ? (
-        <Tooltip title="Контрагенты">
-          <IconButton
-            size="small"
-            aria-label={`Открыть контрагентов объединения ${unitName}`}
-            onClick={onManageContractors}
-            sx={compactOverviewActionButtonSx}
-          >
-            <HandshakeOutlinedIcon sx={{ fontSize: 17 }} />
-          </IconButton>
-        </Tooltip>
-      ) : null}
-    </Stack>
-  );
-};
-
-const DepartmentPreviewModeButton = ({
-  value,
-  onClick,
-}: {
-  value: DepartmentPreviewMode;
-  onClick: () => void;
-}) => {
-  const isMembersView = value === 'members';
-
-  return (
-    <Tooltip title={isMembersView ? 'Объединения подразделения' : 'Состав подразделения'}>
-      <IconButton
-        size="small"
-        aria-label={isMembersView ? 'Показать объединения подразделения' : 'Показать состав подразделения'}
-        onClick={onClick}
-        sx={{
-          ...outlinedActionIconButtonSx,
-          color: isMembersView ? '#ffffff' : hierarchyPageColors.softBlue,
-          backgroundColor: isMembersView ? hierarchyPageColors.softBlue : '#ffffff',
-          '&:hover': {
-            borderColor: hierarchyPageColors.softBlue,
-            backgroundColor: isMembersView
-              ? alpha(hierarchyPageColors.softBlue, 0.9)
-              : alpha(hierarchyPageColors.softBlue, 0.08),
-          },
-        }}
-      >
-        <GroupsOutlinedIcon sx={{ fontSize: 18 }} />
-      </IconButton>
-    </Tooltip>
-  );
-};
-
-const OverviewMemberViewToggle = ({
-  contractorCount,
-  staffCount,
-  value,
-  onChange,
-}: {
-  contractorCount: number;
-  staffCount: number;
-  value: OverviewMemberView;
-  onChange: (nextValue: OverviewMemberView) => void;
-}) => {
-  const options: Array<{ color: string; count: number; label: string; value: OverviewMemberView }> = [
-    {
-      color: hierarchyPageColors.softTeal,
-      count: staffCount,
-      label: 'Сотрудники',
-      value: 'staff',
-    },
-    {
-      color: hierarchyPageColors.softPink,
-      count: contractorCount,
-      label: 'Контрагенты',
-      value: 'contractors',
-    },
-  ];
-
-  return (
-    <Box
-      role="tablist"
-      aria-label="Переключение списка участников"
-      sx={{
-        display: 'inline-flex',
-        alignSelf: 'flex-start',
-        gap: 0.45,
-        p: 0.45,
-        borderRadius: 2,
-        border: `1px solid ${alpha(hierarchyPageColors.canvasBorder, 0.92)}`,
-        backgroundColor: alpha(hierarchyPageColors.canvas, 0.88),
-      }}
-    >
-      {options.map((option) => {
-        const isActive = option.value === value;
-
-        return (
-          <Box
-            key={option.value}
-            component="button"
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(option.value)}
-            sx={{
-              appearance: 'none',
-              border: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.8,
-              borderRadius: 1.5,
-              backgroundColor: isActive ? '#ffffff' : 'transparent',
-              boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
-              color: isActive ? hierarchyPageColors.textPrimary : hierarchyPageColors.textSecondary,
-              cursor: 'pointer',
-              font: 'inherit',
-              px: 1.15,
-              py: 0.8,
-              transition: 'background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease',
-            }}
-          >
-            <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1, color: 'inherit' }}>
-              {option.label}
-            </Typography>
-            <Box
-              component="span"
-              sx={{
-                minWidth: 22,
-                borderRadius: 999,
-                backgroundColor: alpha(option.color, isActive ? 0.16 : 0.1),
-                color: isActive ? option.color : hierarchyPageColors.textSecondary,
-                px: 0.7,
-                py: 0.2,
-                fontSize: 12,
-                fontWeight: 600,
-                lineHeight: 1,
-                textAlign: 'center',
-              }}
-            >
-              {option.count}
-            </Box>
-          </Box>
-        );
-      })}
-    </Box>
-  );
-};
-
-void OverviewMemberViewToggle;
 
 const InlineUnitNameField = ({
   canEdit,
@@ -498,134 +251,6 @@ const InlineUnitNameField = ({
   );
 };
 
-const UnitListRow = ({
-  card,
-  isSelected,
-  onOpenUnit,
-  onSelect,
-  variant = 'card',
-}: {
-  card: OverviewUnitCard;
-  isSelected: boolean;
-  onOpenUnit: (unit: UnitNode) => void;
-  onSelect: (unitId: number) => void;
-  variant?: 'card' | 'list';
-}) => {
-  const isList = variant === 'list';
-
-  const baseInteractionSx = {
-    cursor: 'pointer',
-    minWidth: 0,
-    width: '100%',
-    maxWidth: '100%',
-    border: `1px solid ${isSelected ? alpha(hierarchyPageColors.softBlue, 0.4) : alpha(hierarchyPageColors.canvasBorder, 0.98)}`,
-    backgroundColor: isSelected ? alpha(hierarchyPageColors.softBlue, 0.05) : '#ffffff',
-    transition: 'border-color 0.16s ease, background-color 0.16s ease',
-    '&:hover': {
-      borderColor: alpha(hierarchyPageColors.softBlue, 0.4),
-    },
-    '&:focus-visible': {
-      outline: `2px solid ${alpha(hierarchyPageColors.softBlue, 0.45)}`,
-      outlineOffset: 2,
-    },
-  } as const;
-
-  const openButton = (
-    <IconButton
-      size="small"
-      aria-label={`Открыть схему объединения ${card.unit.name}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpenUnit(card.unit);
-      }}
-      sx={{
-        ...outlinedIconButtonSx,
-        flexShrink: 0,
-      }}
-    >
-      <LanOutlinedIcon sx={{ fontSize: 18 }} />
-    </IconButton>
-  );
-
-  if (isList) {
-    return (
-      <Box
-        role="button"
-        tabIndex={0}
-        aria-label={`Выбрать объединение ${card.unit.name}`}
-        onClick={() => onSelect(card.unit.unit_id)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onSelect(card.unit.unit_id);
-          }
-        }}
-        sx={{
-          ...baseInteractionSx,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          borderRadius: 1.5,
-          px: 1.1,
-          py: 0.85,
-        }}
-      >
-        <Typography
-          sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.25, color: hierarchyPageColors.textPrimary, overflowWrap: 'anywhere' }}
-        >
-          {card.unit.name}
-        </Typography>
-        <UnitStatRow
-          childrenCount={card.unit.children.length}
-          staffCount={card.totalStaff}
-        />
-        {openButton}
-      </Box>
-    );
-  }
-
-  return (
-    <Box
-      role="button"
-      tabIndex={0}
-      aria-label={`Выбрать объединение ${card.unit.name}`}
-      onClick={() => onSelect(card.unit.unit_id)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onSelect(card.unit.unit_id);
-        }
-      }}
-      sx={{
-        ...orgNodeCardSx,
-        ...baseInteractionSx,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
-        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-      }}
-    >
-      <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.24, color: hierarchyPageColors.textPrimary, overflowWrap: 'anywhere' }}>
-            {card.unit.name}
-          </Typography>
-          <Typography sx={{ mt: 0.2, fontSize: 12, color: hierarchyPageColors.textSecondary, overflowWrap: 'anywhere' }}>
-            {card.department.name}
-          </Typography>
-        </Box>
-
-        <Box sx={{ mr: -0.35 }}>{openButton}</Box>
-      </Stack>
-
-      <UnitStatRow
-        childrenCount={card.unit.children.length}
-        staffCount={card.totalStaff}
-      />
-    </Box>
-  );
-};
-
 export const UnitHierarchyPageView = () => {
   const {
     departments,
@@ -636,7 +261,7 @@ export const UnitHierarchyPageView = () => {
     editorRootUnit,
     isSuperadmin,
     canCreateRootUnit,
-    canManageUnitMembers,
+    canViewUnassignedUsers,
     activeUnitDetails,
     activeUnitPathLabel,
     setActiveUnitDetailsId,
@@ -692,166 +317,19 @@ export const UnitHierarchyPageView = () => {
     setAssignMemberState,
   } = useUnitHierarchyPage();
 
-  const [departmentScope, setDepartmentScope] = useState<'all' | number>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedOverviewUnitId, setSelectedOverviewUnitId] = useState<number | null>(null);
-  const [selectedOverviewMemberView, setSelectedOverviewMemberView] = useState<OverviewMemberView>('staff');
-  const [departmentPreviewMode, setDepartmentPreviewMode] = useState<DepartmentPreviewMode>('units');
+  const {
+    departmentScope, setDepartmentScope, scopedDepartment, scopedDepartments,
+    searchQuery, setSearchQuery, normalizedQuery, graphTree, index,
+    toggleUnit, staffCount, unassignedMembers,
+  } = useHierarchyOverview(departments, unassignedUsers ?? []);
   const [editorViewMode, setEditorViewMode] = useState<'schema' | 'list'>('schema');
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-
-  void setSelectedOverviewMemberView;
-
-  const normalizedQuery = useMemo(
-    () => normalizeSearch(deferredSearchQuery),
-    [deferredSearchQuery]
-  );
-
   const departmentOptions = useMemo(
     () => [
       { unitId: 'all', label: 'Все подразделения' },
-      ...departments.map((department) => ({
-        unitId: String(department.unit_id),
-        label: department.name,
-      })),
+      ...departments.map((department) => ({ unitId: String(department.unit_id), label: department.name })),
     ],
-    [departments]
+    [departments],
   );
-
-  const scopedDepartments = useMemo(
-    () => (departmentScope === 'all'
-      ? departments
-      : departments.filter((department) => department.unit_id === departmentScope)),
-    [departmentScope, departments]
-  );
-
-  const scopedDepartment = useMemo(
-    () => (departmentScope === 'all' ? null : scopedDepartments[0] ?? null),
-    [departmentScope, scopedDepartments]
-  );
-
-  const selectedDepartmentView = useMemo<FilteredDepartmentView | null>(
-    () => {
-      if (!scopedDepartment) {
-        return null;
-      }
-
-      const filteredDepartment = filterUnitTree(scopedDepartment, normalizedQuery);
-      if (!filteredDepartment) {
-        return null;
-      }
-
-      const totalStaff = collectUniqueMembers(scopedDepartment, false).length;
-      const totalContractors = collectUniqueMembers(scopedDepartment, true).length;
-
-      return {
-        department: scopedDepartment,
-        filteredDepartment,
-        totalUnits: countUnits(scopedDepartment),
-        visibleUnits: countUnits(filteredDepartment),
-        totalStaff,
-        visibleStaff: collectUniqueMembers(filteredDepartment, false),
-        totalContractors,
-        visibleContractors: collectUniqueMembers(filteredDepartment, true),
-      };
-    },
-    [normalizedQuery, scopedDepartment]
-  );
-
-  const overviewCards = useMemo(
-    () => scopedDepartments.flatMap((department) => buildOverviewUnitCards(department, normalizedQuery)),
-    [normalizedQuery, scopedDepartments]
-  );
-
-  const selectedOverviewCard = useMemo(
-    () => overviewCards.find((card) => card.unit.unit_id === selectedOverviewUnitId) ?? overviewCards[0] ?? null,
-    [overviewCards, selectedOverviewUnitId]
-  );
-
-  const overviewGroups = useMemo(() => {
-    const groups: { department: UnitNode; cards: OverviewUnitCard[] }[] = [];
-    const indexByDepartment = new Map<number, number>();
-    overviewCards.forEach((card) => {
-      const departmentId = card.department.unit_id;
-      let groupIndex = indexByDepartment.get(departmentId);
-      if (groupIndex === undefined) {
-        groupIndex = groups.length;
-        indexByDepartment.set(departmentId, groupIndex);
-        groups.push({ department: card.department, cards: [] });
-      }
-      groups[groupIndex]!.cards.push(card);
-    });
-    return groups;
-  }, [overviewCards]);
-
-  const unassignedMembers = useMemo<UnitMember[]>(
-    () => (unassignedUsers ?? [])
-      .map((user) => ({
-        user_id: user.user_id,
-        full_name: user.full_name,
-        role_id: user.role_id,
-        role_name: user.role_name,
-        status: user.status,
-        id_parent_user: null,
-      }))
-      .filter((member) => matchesMemberQuery(member, normalizedQuery)),
-    [normalizedQuery, unassignedUsers]
-  );
-
-  const overviewScopeSummary = useMemo(() => {
-    if (departmentScope === 'all') {
-      return {
-        leafCount: overviewCards.length,
-        staffCount: collectOverviewStaffCount(scopedDepartments, overviewCards, unassignedMembers.length),
-        title: 'Все подразделения',
-      };
-    }
-
-    return {
-      leafCount: scopedDepartment?.children.length ?? 0,
-      staffCount: (selectedDepartmentView?.totalStaff ?? 0) + unassignedMembers.length,
-      title: scopedDepartment?.name ?? 'Подразделение',
-    };
-  }, [departmentScope, overviewCards, scopedDepartment, scopedDepartments, selectedDepartmentView, unassignedMembers.length]);
-
-  const selectedOverviewRootOnlyStaff = useMemo(
-    () => (selectedOverviewCard ? collectDepartmentRootOnlyStaff(selectedOverviewCard.department) : []),
-    [selectedOverviewCard],
-  );
-
-  const selectedOverviewVisibleMembers = selectedOverviewMemberView === 'staff'
-    ? selectedOverviewCard?.visibleStaff ?? []
-    : selectedOverviewCard?.visibleContractors ?? [];
-
-  const departmentEconomists = useMemo(
-    () => (selectedDepartmentView?.visibleStaff ?? []).filter((member) => economistRoleIds.has(member.role_id)),
-    [selectedDepartmentView]
-  );
-  const departmentOtherStaff = useMemo(
-    () => (selectedDepartmentView?.visibleStaff ?? []).filter((member) => !economistRoleIds.has(member.role_id)),
-    [selectedDepartmentView]
-  );
-  const departmentVisibleContractors = selectedDepartmentView?.visibleContractors ?? [];
-
-  useEffect(() => {
-    if (departmentScope !== 'all' && !departments.some((department) => department.unit_id === departmentScope)) {
-      setDepartmentScope('all');
-    }
-  }, [departmentScope, departments]);
-
-  useEffect(() => {
-    setDepartmentPreviewMode('units');
-  }, [scopedDepartment?.unit_id]);
-
-  useEffect(() => {
-    if (overviewCards.length === 0) {
-      setSelectedOverviewUnitId(null);
-      return;
-    }
-    if (selectedOverviewUnitId === null || !overviewCards.some((card) => card.unit.unit_id === selectedOverviewUnitId)) {
-      setSelectedOverviewUnitId(overviewCards[0]!.unit.unit_id);
-    }
-  }, [overviewCards, selectedOverviewUnitId]);
 
   const selectedUser = availableUsers.find((user) => user.user_id === memberDialogState.selectedUserId) ?? null;
   const selectedMoveTarget = moveUnitOptions.find((option) => option.unitId === moveMemberState?.targetUnitId) ?? null;
@@ -873,6 +351,7 @@ export const UnitHierarchyPageView = () => {
   useToastMessageEffect({ message: error });
 
   const openUnitEditor = (unit: UnitNode) => {
+    setEditorViewMode('schema');
     setSelectedEditorUnitId(unit.unit_id);
     setActiveUnitDetailsId(unit.unit_id);
   };
@@ -881,11 +360,6 @@ export const UnitHierarchyPageView = () => {
     setSelectedEditorUnitId(null);
     setActiveUnitDetailsId(null);
     setEditorViewMode('schema');
-  };
-
-  const handleSelectDepartmentScope = (departmentId: number) => {
-    setDepartmentScope(departmentId);
-    setSelectedDepartmentId(departmentId);
   };
 
   const breadcrumbActions = useMemo(() => {
@@ -1054,418 +528,93 @@ export const UnitHierarchyPageView = () => {
   return (
     <HierarchyProfileProvider>
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pb: 1 }}>
-      {departments.length === 0 ? (
-        <Card variant="outlined" sx={sectionCardSx}>
-          <CardContent>
-            <Typography variant="body2" color="text.secondary">
-              {isSuperadmin
-                ? canCreateRootUnit
-                  ? 'Пока нет подразделений. Создайте первое корневое подразделение.'
-                  : 'Пока нет подразделений.'
-                : 'Вас пока не назначили ни в одно действующее подразделение. Обратитесь к администратору для назначения — после этого станет доступна схема иерархии.'}
-            </Typography>
-          </CardContent>
-        </Card>
-      ) : overviewCards.length === 0 ? (
-        <Card variant="outlined" sx={sectionCardSx}>
-          <CardContent>
-            <Stack spacing={1.25} alignItems="flex-start">
-              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Ничего не найдено</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {departmentScope === 'all'
-                  ? 'По выбранному фильтру не найдены подразделения или сотрудники. Измените поиск или выберите подразделение.'
-                  : `В подразделении «${scopedDepartment?.name ?? 'Без названия'}» нет подходящих подразделений или сотрудников. Измените поиск.`}
-              </Typography>
-              <Button variant="outlined" onClick={() => setSearchQuery('')}>
-                Сбросить фильтр
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-      ) : (
-        <Stack spacing={1.25}>
-          <Card
-            variant="outlined"
-            sx={{
-              ...sectionCardSx,
-              borderRadius: 2.5,
-              overflow: 'hidden',
-              borderColor: alpha(hierarchyPageColors.canvasBorder, 0.95),
-            }}
-          >
-            <CardContent sx={{ p: { xs: 1.25, md: 1.7 }, '&:last-child': { pb: { xs: 1.25, md: 1.7 } } }}>
-              <Stack spacing={1.2}>
-                <Stack
-                  direction={{ xs: 'column', xl: 'row' }}
-                  spacing={1.2}
-                  justifyContent="space-between"
-                  alignItems={{ xs: 'stretch', xl: 'flex-start' }}
-                >
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    {departmentScope === 'all' || !selectedDepartmentView ? (
-                      <Typography sx={{ fontSize: { xs: 18, md: 20 }, fontWeight: 600, lineHeight: 1.2, overflowWrap: 'anywhere' }}>
-                        {overviewScopeSummary.title}
-                      </Typography>
-                    ) : (
-                      <InlineUnitNameField
-                        canEdit={selectedDepartmentView.department.actions.canUpdate}
-                        isSaving={isSavingUnitNameId === selectedDepartmentView.department.unit_id}
-                        onSubmit={submitUnitName}
-                        unit={selectedDepartmentView.department}
-                      />
-                    )}
-
-                    <Stack direction="row" spacing={0.7} useFlexGap flexWrap="wrap" sx={{ mt: 1.1 }}>
-                      <UnitStatTile color={hierarchyPageColors.softTeal} label="Сотрудники" value={overviewScopeSummary.staffCount} />
-                      <UnitStatTile color={hierarchyPageColors.softBlue} label="Объединения" value={overviewScopeSummary.leafCount} />
-                    </Stack>
-                  </Box>
-
-                  {departmentScope !== 'all' && selectedDepartmentView ? (
-                    <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center">
-                      <CompactUnitActions
-                        canManageMembers={selectedDepartmentView.department.actions.canManageMembers}
-                        onManageContractors={() => openContractorDialog(selectedDepartmentView.department)}
-                        onOpenSchema={() => openUnitEditor(selectedDepartmentView.department)}
-                        showContractorsButton
-                        size="medium"
-                        unitName={selectedDepartmentView.department.name}
-                      />
-                      <DepartmentPreviewModeButton
-                        value={departmentPreviewMode}
-                        onClick={() => setDepartmentPreviewMode((current) => current === 'members' ? 'units' : 'members')}
-                      />
-                    </Stack>
+      <Card variant="outlined" sx={sectionCardSx}>
+        <CardContent sx={{ p: { xs: 1.25, md: 2 }, '&:last-child': { pb: { xs: 1.25, md: 2 } } }}>
+          <Stack spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="space-between" alignItems={{ sm: 'center' }}>
+              <Box sx={{ minWidth: 0 }}>
+                {scopedDepartment ? (
+                  <InlineUnitNameField canEdit={scopedDepartment.actions.canUpdate}
+                    isSaving={isSavingUnitNameId === scopedDepartment.unit_id}
+                    onSubmit={submitUnitName} unit={scopedDepartment} />
+                ) : <Typography component="h2" sx={{ fontSize: 20, fontWeight: 600 }}>Все подразделения</Typography>}
+                <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
+                  <UnitStatTile color={hierarchyPageColors.softTeal} label="Подразделения" value={scopedDepartments.length} />
+                  <UnitStatTile color={hierarchyPageColors.softBlue} label="В структуре" value={staffCount} />
+                  {canViewUnassignedUsers && !isLoadingUnassignedUsers && !unassignedUsersError ? (
+                    <UnitStatTile color={hierarchyPageColors.softPink} label="Не распределены" value={(unassignedUsers ?? []).length} />
                   ) : null}
                 </Stack>
-
+              </Box>
+              {scopedDepartment?.actions.canManageContractors ? (
+                <Button variant="outlined" startIcon={<HandshakeOutlinedIcon />}
+                  aria-label={`Открыть контрагентов объединения ${scopedDepartment.name}`}
+                  onClick={() => openContractorDialog(scopedDepartment)}>Контрагенты</Button>
+              ) : null}
+            </Stack>
+            <Divider />
+            {departments.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                {isSuperadmin
+                  ? canCreateRootUnit ? 'Пока нет подразделений. Создайте первое корневое подразделение.' : 'Пока нет подразделений.'
+                  : 'Вас пока не назначили ни в одно действующее подразделение. Обратитесь к администратору для назначения — после этого станет доступна схема иерархии.'}
+              </Typography>
+            ) : graphTree.length === 0 ? (
+              <Stack spacing={1} alignItems="flex-start">
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>В структуре ничего не найдено</Typography>
+                <Typography variant="body2" color="text.secondary">Измените поиск или выберите другое подразделение.</Typography>
+                <Button variant="outlined" onClick={() => setSearchQuery('')}>Сбросить поиск</Button>
+              </Stack>
+            ) : (
+              <>
+                <UnitOrgChart tree={graphTree} overviewIndex={index}
+                  expandContractors={Boolean(normalizedQuery)}
+                  onToggleUnit={normalizedQuery ? undefined : toggleUnit}
+                  showPrimaryActions={false}
+                  onDelete={openDeleteDialog} onOpenUnitDetails={openUnitEditor} />
+                <Typography variant="caption" color="text.secondary">
+                  Линии показывают вложенность объединений. Нажмите на название, чтобы открыть состав и доступные действия.
+                </Typography>
+              </>
+            )}
+            {canViewUnassignedUsers ? (
+              <>
                 <Divider />
-
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gap: 1.5,
-                    gridTemplateColumns: { xs: '1fr', xl: 'minmax(0, 1.58fr) minmax(360px, 1fr)' },
-                    alignItems: 'start',
-                  }}
-                >
-                  <Box
-                    sx={{
-                      minWidth: 0,
-                      alignSelf: 'stretch',
-                      borderRadius: 2,
-                      border: `1px solid ${alpha(hierarchyPageColors.canvasBorder, 0.92)}`,
-                      backgroundColor: '#ffffff',
-                      p: { xs: 1.05, md: 1.35 },
-                    }}
-                  >
-                    <Stack spacing={1}>
+                <Box component="section" aria-label="Нераспределённые сотрудники">
+                  <Stack spacing={1.5}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                          {departmentScope === 'all' ? 'Объединения по всем подразделениям' : 'Объединения подразделения'}
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: hierarchyPageColors.textSecondary }}>
-                          Показаны только объединения второго уровня: первые дети выбранного подразделения.
+                        <Typography component="h2" sx={{ fontSize: 18, fontWeight: 600 }}>Нераспределённые сотрудники</Typography>
+                        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                          Активные сотрудники без прикрепления к объединениям. Список общий для всех подразделений.
                         </Typography>
                       </Box>
-
-                      <Box
-                        sx={{
-                          maxHeight: { xs: 'none', xl: 420 },
-                          overflowY: 'auto',
-                          pr: 0.2,
-                        }}
-                      >
-                        {departmentScope === 'all' ? (
-                          <Stack spacing={1.4}>
-                            {overviewGroups.map((group) => (
-                              <Box key={group.department.unit_id} sx={{ minWidth: 0 }}>
-                                <Box
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label={`Открыть подразделение ${group.department.name}`}
-                                  onClick={() => handleSelectDepartmentScope(group.department.unit_id)}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Enter' || event.key === ' ') {
-                                      event.preventDefault();
-                                      handleSelectDepartmentScope(group.department.unit_id);
-                                    }
-                                  }}
-                                  sx={{
-                                    display: 'flex',
-                                    alignItems: 'baseline',
-                                    gap: 0.85,
-                                    cursor: 'pointer',
-                                    borderRadius: 1,
-                                    px: 0.4,
-                                    py: 0.35,
-                                    transition: 'background-color 0.16s ease',
-                                    '&:hover': { backgroundColor: alpha(hierarchyPageColors.softBlue, 0.06) },
-                                    '&:focus-visible': {
-                                      outline: `2px solid ${alpha(hierarchyPageColors.softBlue, 0.45)}`,
-                                      outlineOffset: 2,
-                                    },
-                                  }}
-                                >
-                                  <Typography sx={{ fontSize: 14, fontWeight: 600, color: hierarchyPageColors.textPrimary, overflowWrap: 'anywhere' }}>
-                                    {group.department.name}
-                                  </Typography>
-                                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: hierarchyPageColors.softBlue, whiteSpace: 'nowrap' }}>
-                                    {group.cards.length} объед.
-                                  </Typography>
-                                </Box>
-                                <Stack spacing={0.75} sx={{ mt: 0.6, pl: 0.4 }}>
-                                  {collectDepartmentRootOnlyStaff(group.department).length > 0 ? (
-                                    <Box
-                                      sx={{
-                                        borderRadius: 1.5,
-                                        border: `1px dashed ${alpha(hierarchyPageColors.canvasBorder, 0.95)}`,
-                                        px: 1,
-                                        py: 0.85,
-                                      }}
-                                    >
-                                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: hierarchyPageColors.textSecondary, mb: 0.6 }}>
-                                        На уровне {group.department.name}
-                                      </Typography>
-                                      <PeopleFlatList
-                                        emptyLabel=""
-                                        hideHeader
-                                        members={collectDepartmentRootOnlyStaff(group.department)}
-                                        readonly
-                                        title=""
-                                      />
-                                    </Box>
-                                  ) : null}
-                                  {group.cards.map((card) => (
-                                    <UnitListRow
-                                      key={card.unit.unit_id}
-                                      variant="list"
-                                      card={card}
-                                      isSelected={selectedOverviewCard?.unit.unit_id === card.unit.unit_id}
-                                      onOpenUnit={openUnitEditor}
-                                      onSelect={setSelectedOverviewUnitId}
-                                    />
-                                  ))}
-                                </Stack>
-                              </Box>
-                            ))}
-                          </Stack>
-                        ) : (
-                          <Box
-                            sx={{
-                              display: 'grid',
-                              gap: 1,
-                              gridTemplateColumns: { xs: '1fr', md: 'repeat(auto-fit, minmax(312px, 1fr))' },
-                              alignItems: 'start',
-                            }}
-                          >
-                            {overviewCards.map((card) => (
-                              <UnitListRow
-                                key={card.unit.unit_id}
-                                variant="card"
-                                card={card}
-                                isSelected={selectedOverviewCard?.unit.unit_id === card.unit.unit_id}
-                                onOpenUnit={openUnitEditor}
-                                onSelect={setSelectedOverviewUnitId}
-                              />
-                            ))}
-                          </Box>
-                        )}
-                      </Box>
+                      {!isLoadingUnassignedUsers && !unassignedUsersError ? (
+                        <UnitStatTile color={hierarchyPageColors.softPink} label="Сотрудники" value={unassignedMembers.length} />
+                      ) : null}
                     </Stack>
-                  </Box>
-
-                  <Stack spacing={1} sx={{ minWidth: 0 }}>
-
-                    <Card variant="outlined" sx={{ ...sectionCardSx, overflow: 'hidden' }}>
-                      <CardContent sx={{ p: 1.1, '&:last-child': { pb: 1.1 } }}>
-                        {departmentPreviewMode === 'members' && selectedDepartmentView ? (
-                          <Stack spacing={1.15}>
-                            <Box sx={{ minWidth: 0 }}>
-                              <Typography sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>
-                                Состав подразделения
-                              </Typography>
-                              <Typography sx={{ fontSize: 12, color: hierarchyPageColors.textSecondary, overflowWrap: 'anywhere' }}>
-                                {selectedDepartmentView.department.name}
-                              </Typography>
-                            </Box>
-
-                            <Stack direction="row" spacing={0.7} useFlexGap flexWrap="wrap">
-                              <UnitStatTile color={hierarchyPageColors.softTeal} label="Экономисты" value={departmentEconomists.length} />
-                              <UnitStatTile color={hierarchyPageColors.softBlue} label="Другие сотрудники" value={departmentOtherStaff.length} />
-                              <UnitStatTile color={hierarchyPageColors.softPink} label="Контрагенты" value={departmentVisibleContractors.length} />
-                            </Stack>
-                            <Divider />
-
-                            <Box
-                              sx={{
-                                maxHeight: { xs: 'none', xl: 488 },
-                                overflowY: 'auto',
-                                pr: 0.2,
-                              }}
-                            >
-                              <DepartmentMemberSections
-                                contractors={departmentVisibleContractors}
-                                economists={departmentEconomists}
-                                otherStaff={departmentOtherStaff}
-                                searchApplied={Boolean(normalizedQuery)}
-                              />
-                            </Box>
-                          </Stack>
-                        ) : selectedOverviewCard ? (
-                          <Stack spacing={1.15}>
-                            <Stack
-                              direction={{ xs: 'column', sm: 'row' }}
-                              spacing={1}
-                              justifyContent="space-between"
-                              alignItems={{ xs: 'stretch', sm: 'flex-start' }}
-                            >
-                              <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>
-                                  {selectedOverviewCard.unit.name}
-                                </Typography>
-                                <Typography sx={{ fontSize: 12, color: hierarchyPageColors.textSecondary, overflowWrap: 'anywhere' }}>
-                                  {selectedOverviewCard.department.name}
-                                </Typography>
-                              </Box>
-                              <CompactUnitActions
-                                canManageMembers={selectedOverviewCard.unit.actions.canManageMembers}
-                                onManageContractors={() => openContractorDialog(selectedOverviewCard.unit)}
-                                onOpenSchema={() => openUnitEditor(selectedOverviewCard.unit)}
-                                showContractorsButton={false}
-                                unitName={selectedOverviewCard.unit.name}
-                              />
-                            </Stack>
-
-                            <UnitStatRow
-                              childrenCount={selectedOverviewCard.unit.children.length}
-                              staffCount={selectedOverviewCard.totalStaff}
-                            />
-                            <Divider />
-
-                            {selectedOverviewRootOnlyStaff.length > 0 ? (
-                              <Box
-                                sx={{
-                                  borderRadius: 1.5,
-                                  border: `1px dashed ${alpha(hierarchyPageColors.canvasBorder, 0.95)}`,
-                                  px: 1,
-                                  py: 0.85,
-                                }}
-                              >
-                                <Typography sx={{ fontSize: 12, fontWeight: 600, color: hierarchyPageColors.textSecondary, mb: 0.6 }}>
-                                  На уровне {selectedOverviewCard.department.name}
-                                </Typography>
-                                <PeopleFlatList
-                                  emptyLabel=""
-                                  hideHeader
-                                  members={selectedOverviewRootOnlyStaff}
-                                  readonly
-                                  title=""
-                                />
-                              </Box>
-                            ) : null}
-
-                            <Box
-                              sx={{
-                                maxHeight: { xs: 'none', xl: 488 },
-                                overflowY: 'auto',
-                                pr: 0.2,
-                              }}
-                            >
-                              {selectedOverviewMemberView === 'staff' ? (
-                                <UnitOrgReadonlyList
-                                  emptyLabel="Сотрудников пока нет."
-                                  units={[selectedOverviewCard.filteredUnit]}
-                                />
-                              ) : (
-                                <PeopleFlatList
-                                  emptyLabel="Контрагентов пока нет."
-                                  hideHeader
-                                  members={selectedOverviewVisibleMembers}
-                                  readonly
-                                  title="Контрагенты объединения"
-                                />
-                              )}
-                            </Box>
-                          </Stack>
-                        ) : null}
-                      </CardContent>
-                    </Card>
+                    {unassignedUsersError ? <Alert severity="error" action={<Button onClick={() => void loadUnassignedUsers()}>Повторить</Button>}>{unassignedUsersError}</Alert> : null}
+                    {unassignedUsersError && unassignedMembers.length === 0 ? null : isLoadingUnassignedUsers && unassignedMembers.length === 0 ? (
+                      <Stack direction="row" spacing={1} alignItems="center" role="status">
+                        <CircularProgress size={16} /><Typography variant="body2" color="text.secondary">Загрузка списка...</Typography>
+                      </Stack>
+                    ) : (
+                      <Box sx={{ maxHeight: { xs: 'none', md: 360 }, overflowY: 'auto' }}>
+                        <PeopleFlatList emptyLabel={normalizedQuery ? 'По заданному поиску нераспределённых сотрудников не найдено.' : 'Все сотрудники закреплены за подразделениями.'}
+                          hideHeader members={unassignedMembers} title="Нераспределённые сотрудники"
+                          onAssign={assignUnitOptions.length > 0 ? openAssignMemberDialog : undefined} assignActionLabel="Назначить" />
+                      </Box>
+                    )}
+                    {unassignedMembers.length > 0 && assignUnitOptions.length === 0 ? (
+                      <Typography variant="body2" color="text.secondary">Нет доступных объединений для назначения.</Typography>
+                    ) : null}
                   </Stack>
                 </Box>
-
-                {normalizedQuery ? (
-                  <Typography sx={{ fontSize: 12, color: hierarchyPageColors.textSecondary }}>
-                    Показано {overviewCards.length} объединений, {overviewCards.reduce((sum, card) => sum + card.visibleUnits, 0)} видимых групп, {sumVisibleMembers(overviewCards, 'visibleStaff')} сотрудников и {sumVisibleMembers(overviewCards, 'visibleContractors')} контрагентов.
-                  </Typography>
-                ) : null}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Stack>
-      )}
-
-      {departments.length > 0 && canManageUnitMembers ? (
-        <Card
-          variant="outlined"
-          sx={{
-            ...sectionCardSx,
-            borderRadius: 2.5,
-            borderColor: alpha(hierarchyPageColors.canvasBorder, 0.95),
-          }}
-        >
-          <CardContent sx={{ p: { xs: 1.25, md: 1.7 }, '&:last-child': { pb: { xs: 1.25, md: 1.7 } } }}>
-            <Stack spacing={1.2}>
-              <Stack
-                direction="row"
-                spacing={1}
-                justifyContent="space-between"
-                alignItems="center"
-                useFlexGap
-                flexWrap="wrap"
-              >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: { xs: 16, md: 18 }, fontWeight: 600, lineHeight: 1.2 }}>
-                    Нераспределённые сотрудники
-                  </Typography>
-                  <Typography sx={{ fontSize: 12, color: hierarchyPageColors.textSecondary }}>
-                    Активные сотрудники, не закреплённые ни за одним объединением. Нажмите на кнопку рядом с сотрудником, чтобы быстро определить его в нужное объединение.
-                  </Typography>
-                </Box>
-                <UnitStatTile
-                  color={hierarchyPageColors.softPink}
-                  label="Сотрудники"
-                  value={unassignedMembers.length}
-                />
-              </Stack>
-
-              <Divider />
-
-              {unassignedUsersError ? <Alert severity="error" action={<Button onClick={() => void loadUnassignedUsers()}>Повторить</Button>}>{unassignedUsersError}</Alert> : null}
-              {unassignedUsersError && unassignedMembers.length === 0 ? null : isLoadingUnassignedUsers && unassignedMembers.length === 0 ? (
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 0.5 }}>
-                  <CircularProgress size={16} />
-                  <Typography variant="body2" color="text.secondary">
-                    Загрузка списка...
-                  </Typography>
-                </Stack>
-              ) : (
-                <Box sx={{ maxHeight: { xs: 'none', md: 360 }, overflowY: 'auto', pr: 0.2 }}>
-                  <PeopleFlatList
-                    emptyLabel={normalizedQuery
-                      ? 'По заданному поиску нераспределённых сотрудников не найдено.'
-                      : 'Все сотрудники закреплены за подразделениями.'}
-                    hideHeader
-                    members={unassignedMembers}
-                    onAssign={(member) => openAssignMemberDialog(member)}
-                    title="Нераспределённые сотрудники"
-                  />
-                </Box>
-              )}
-            </Stack>
-          </CardContent>
-        </Card>
-      ) : null}
+              </>
+            ) : null}
+          </Stack>
+        </CardContent>
+      </Card>
 
       <Dialog fullScreen open={isEditorOpen} onClose={closeUnitEditor}>
         {editorRootUnit ? (
@@ -1616,13 +765,10 @@ export const UnitHierarchyPageView = () => {
                           title="Состав"
                         />
 
-                        {detailContractors.length > 0 ? (
-                          <PeopleFlatList
-                            emptyLabel=""
-                            members={detailContractors}
-                            title="Контрагенты"
-                          />
-                        ) : null}
+                        <UnitContractorsSection key={activeUnitDetails.unit_id} members={detailContractors}
+                          editLabel={`Редактировать контрагентов подразделения ${activeUnitDetails.name}`}
+                          onEdit={activeUnitDetails.id_parent === null && activeUnitDetails.actions.canManageContractors
+                            ? () => openContractorDialog(activeUnitDetails) : undefined} />
                       </Stack>
                     ) : (
                       <Typography variant="body2" color="text.secondary">

@@ -126,10 +126,13 @@ try {
     });
     const tableViews = ['requests-staff', 'requests-operator'];
     const dialogViews = ['employee-scope', 'file-preview', 'manual-offer', 'password-reset', 'feedback',
-        'admin-access', 'plan-create', 'request-create', 'request-submit'];
+        'admin-access', 'plan-create', 'request-create', 'request-submit', 'contractor-bindings', 'contractor-profile', 'request-review'];
     const startViews = new Map([['guide-staff', 6]]);
     const expectedText = {
         hierarchy: 'Вложенная группа', 'hierarchy-actions': 'Вложенная группа',
+        'hierarchy-overview': 'Нераспределённые сотрудники',
+        'contractor-bindings': 'Учебный поставщик', 'contractor-profile': 'Учебный поставщик',
+        'request-review': 'sales@example.invalid',
         'employee-scope': 'Карточка сотрудника', password: 'Изменение пароля',
         'notifications-staff': 'Поступило новое КП',
         'contractor-directory': 'Учебный поставщик', plan: 'Общий план', process: 'Общая диаграмма процесса заявок',
@@ -204,7 +207,7 @@ try {
                 name: 'Учебная заявка.png', mimeType: 'image/png', buffer: Buffer.from(documentPng, 'base64'),
             });
             if (name === 'request-submit') {
-                await page.getByRole('button', { name: 'Создать заявку', exact: true }).scrollIntoViewIfNeeded();
+                await page.getByRole('button', { name: 'Проверить и создать заявку', exact: true }).scrollIntoViewIfNeeded();
             }
         }
         if (name === 'assign-owner' || name === 'request-close') {
@@ -340,7 +343,7 @@ try {
     if (errors.length)
         throw new Error(errors.join('\n'));
     await fs.writeFile(path.join(checks, 'verification.json'), JSON.stringify({
-        date: '2026-11-19', source: 'Current React and IAM views with labelled training data and intercepted read-only API fixtures',
+        date: new Date().toISOString().slice(0, 10), source: 'Current React and IAM views with labelled training data and intercepted read-only API fixtures',
         screenshots: [...names].map((name) => name + '.png'),
         chapterCount: Object.values(guides).reduce((count, guide) => count + guide.sections.length, 0),
         desktop: '1440x1000', mobile: '390x844', search: true, errors,

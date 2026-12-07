@@ -10,6 +10,47 @@ from app.services import process_notification_events as module
 from shared.process_notifications import build_process_notification_event
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("email_enabled", [False, True])
+@pytest.mark.parametrize("is_bound", [False, True])
+async def test_contractor_binding_broadcast_targets_active_staff_and_respects_mail_mode(monkeypatch, email_enabled, is_bound):
+    from app.services.notifications import NotificationService
+    monkeypatch.setattr(module.settings, "email_enabled", email_enabled)
+    users = AsyncMock()
+    rows = [(SimpleNamespace(id=user_id, id_role=role, status=status), None, None) for user_id, role, status in [
+        ("actor", 6, "active"), ("peer", 7, "active"), ("blocked", 6, "inactive"), ("contractor", 3, "active"),
+    ]]
+    users.list_by_ids_with_profiles_and_roles.return_value = rows
+    users.get_by_id.side_effect = lambda user_id: next(row[0] for row in rows if row[0].id == user_id)
+    sender = SimpleNamespace(send_email=AsyncMock())
+    factory = lambda: sender
+    monkeypatch.setattr(module, "build_queued_email_sender", factory)
+    preference = SimpleNamespace(is_channel_enabled=AsyncMock(side_effect=lambda **kw: kw["user_id"] != "peer"))
+    monkeypatch.setattr(module, "UserNotificationPreferencesService", lambda *args, **kw: preference)
+    profiles = AsyncMock()
+    profiles.get_by_id.return_value = SimpleNamespace(mail="staff@example.test")
+    channels = AsyncMock()
+    channels.get_primary_by_type.return_value = None
+    uow = SimpleNamespace(users=users, profiles=profiles, user_contact_channels=channels, user_notification_preferences=AsyncMock())
+    repo = _FakeNotificationsRepo()
+    service = NotificationService(repo, after_commit_hook_registrar=lambda hook: None)
+    event = build_process_notification_event(event_type="contractor.unit_binding_changed", actor_user_id="actor",
+        payload={"unit_id": 10, "unit_name": "Отдел", "company_name": "Ромашка", "is_bound": is_bound,
+                 "recipient_user_ids": ["actor", "peer", "blocked", "contractor"]})
+    handler = module.ProcessNotificationEventHandler()
+    await handler._dispatch(uow=uow, service=service, repo=repo, event=event)
+    await handler._dispatch(uow=uow, service=service, repo=repo, event=event)
+    assert [item.user_id for item in repo.created] == ["actor", "peer"]
+    assert all(item.type == "system.warning" for item in repo.created)
+    assert all(item.payload["event_type"] == event.event_type for item in repo.created)
+    assert all(item.link_url == "/contractors" for item in repo.created)
+    assert sender.send_email.await_count == int(email_enabled)
+    if email_enabled:
+        assert sender.send_email.await_args.kwargs["recipient_user_id"] == "actor"
+    else:
+        preference.is_channel_enabled.assert_not_awaited()
+
+
 class _FakeNotificationsRepo:
     def __init__(self) -> None:
         self.created = []

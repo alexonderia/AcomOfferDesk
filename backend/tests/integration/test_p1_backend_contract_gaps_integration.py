@@ -275,6 +275,9 @@ class _DownloadFilesRepo:
         _ = file_id
         return self.normative
 
+    async def is_feedback_file(self, *, file_id: int) -> bool:
+        return False
+
 
 class _DownloadRequestsRepo:
     def __init__(self, *, linked: bool = False, owner_user_id: str | None = None) -> None:
@@ -1144,7 +1147,7 @@ def test_feedback_create_validates_payload(test_client, set_current_user, make_c
 def test_feedback_create_validates_too_long_payload(test_client, set_current_user, make_current_user):
     set_current_user(make_current_user(permissions={PermissionCodes.FEEDBACK_CREATE}))
 
-    response = test_client.post("/api/v1/feedback", json={"text": "x" * 3001})
+    response = test_client.post("/api/v1/feedback", json={"text": "x" * 20001})
 
     assert response.status_code == 422
 
@@ -1161,7 +1164,7 @@ def test_feedback_list_allows_superadmin_and_denies_non_superadmin(
     response = test_client.get("/api/v1/feedback")
 
     assert response.status_code == 200
-    assert response.json()["data"]["items"] == [{"id": 7, "text": "existing feedback", "author_user_id": None, "author_name": None, "created_at": None}]
+    assert response.json()["data"]["items"] == [{"id": 7, "text": "existing feedback", "author_user_id": None, "author_name": None, "created_at": None, "can_view_details": True}]
 
     set_current_user(make_current_user(role_id=settings.economist_role_id, permissions={PermissionCodes.FEEDBACK_CREATE}))
     denied_response = test_client.get("/api/v1/feedback")

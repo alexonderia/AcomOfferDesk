@@ -24,6 +24,7 @@ class FileDownloadService:
         can_download_business_files = has_permission(current_user, PermissionCodes.FILES_DOWNLOAD)
         if not can_download_business_files and not any(has_permission(current_user, permission) for permission in (
             PermissionCodes.NORMATIVE_FILES_READ, PermissionCodes.REQUESTS_READ, PermissionCodes.DEPARTMENT_REQUESTS_READ,
+            PermissionCodes.FEEDBACK_READ,
         )):
             raise Forbidden("Insufficient permissions for file download")
 
@@ -37,6 +38,8 @@ class FileDownloadService:
             await self._request_service_factory().ensure_can_view_hidden_files(
                 current_user=current_user, request_id=source_request_id,
             )
+        elif await uow.files.is_feedback_file(file_id=file_id):
+            UserPolicy.ensure_can_view_feedback(current_user)
         elif not is_normative_file and not can_download_business_files:
             raise Forbidden("Insufficient permissions for file download")
         elif is_normative_file:

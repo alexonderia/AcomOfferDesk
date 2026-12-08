@@ -101,7 +101,8 @@ const VALIDATION_TRANSLATIONS: Record<string, string> = {
   'String should have at least 8 characters': 'Минимум 8 символов',
   'String should have at most 72 characters': 'Максимум 72 символа',
   'String should have at most 128 characters': 'Максимум 128 символов',
-  'String should have at most 255 characters': 'Максимум 255 символов'
+  'String should have at most 255 characters': 'Максимум 255 символов',
+  'String should have at most 20000 characters': 'Максимум 20 000 символов'
 };
 
 const isLikelyMojibake = (value: string): boolean => {

@@ -46,6 +46,9 @@ export const useHeaderConfig = () => {
         if (location.pathname === '/contractors') {
             return [{ key: 'contractors', label: 'Контрагенты' }];
         }
+        if (location.pathname === '/feedback') {
+            return [{ key: 'feedback-inbox', label: 'Отзывы пользователей' }];
+        }
         if (location.pathname === '/requests') {
             return [{ key: 'requests', label: 'Заявки' }];
         }

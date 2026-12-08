@@ -2,6 +2,7 @@ import { Box, Stack, TextField, Typography } from '@mui/material';
 import type { RequestEmailPreview, RequestEmailPreviewAttachment } from '@shared/api/requests/previewRequestEmails';
 import type { FilePreviewSource } from '@shared/lib/files/preview';
 import { RequestEmailFilePill } from './RequestEmailFilePill';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { RequestEmailReviewSection } from './RequestEmailReviewSection';
 
 export const RequestEmailMessagePanel = ({ message, edit, disabled, fontStyles, fileSource, onChange }: {
@@ -31,7 +32,11 @@ export const RequestEmailMessagePanel = ({ message, edit, disabled, fontStyles, 
     <Stack direction="row" gap={0.75} flexWrap="wrap">
       {message.attachments.length ? message.attachments.map((item, index) => {
         const source = fileSource(item);
-        return source ? <RequestEmailFilePill key={index} source={source} disabled={disabled} /> : <Typography variant="body2" key={index}>{item.name}</Typography>;
+        return source ? <RequestEmailFilePill key={index} source={source} disabled={disabled}
+          gallery={createFilePreviewGallery(message.attachments.flatMap((attachment) => {
+            const attachmentSource = fileSource(attachment);
+            return attachmentSource ? [{ source: attachmentSource }] : [];
+          }), source)} /> : <Typography variant="body2" key={index}>{item.name}</Typography>;
       }) : <Typography variant="body2" color="text.secondary">Без вложений</Typography>}
     </Stack>
   </Stack>

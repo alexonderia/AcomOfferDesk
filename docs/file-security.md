@@ -49,6 +49,9 @@ frontend -> backend -> file_guard -> verdict -> backend persistence
 
 ## Разрешённые типы файлов
 
+Вложения обратной связи проходят тот же guard до сохранения. Доступ к ним
+проверяется отдельно через `feedback.read`; см. [контракт обратной связи](development/feedback.md).
+
 Разрешённые расширения:
 
 * `.pdf`

@@ -1,5 +1,6 @@
 import { MouseEvent as ReactMouseEvent, useState, type ReactNode } from 'react';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
@@ -168,7 +169,8 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
         {
             label: 'КП',
             content: offer.files.length > 0 ? (<Stack direction="row" flexWrap="wrap" gap={0.7}>
-            {offer.files.map((file) => (<FilePreviewTrigger key={`card-file-${file.id}`} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}>
+            {offer.files.map((file) => (<FilePreviewTrigger key={`card-file-${file.id}`} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}
+              gallery={createFilePreviewGallery(offer.files.map((attachment) => ({ source: { name: attachment.name, downloadUrl: attachment.download_url }, onDownload: () => onDownloadFile(attachment.download_url, attachment.name) })), { name: file.name, downloadUrl: file.download_url })}>
                 {(openPreview) => <Tooltip title={file.name} arrow>
                 <Chip label={getFileLabelWithHint(file.name)} variant="outlined" size="small" sx={{
                             borderRadius: 999,
@@ -436,7 +438,8 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             minWidth: 170,
             width: '1.05fr',
             renderCell: (offer) => offer.files.length > 0 ? (<Stack direction="row" flexWrap="wrap" gap={0.7}>
-            {offer.files.map((file) => (<FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}>
+            {offer.files.map((file) => (<FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}
+              gallery={createFilePreviewGallery(offer.files.map((attachment) => ({ source: { name: attachment.name, downloadUrl: attachment.download_url }, onDownload: () => onDownloadFile(attachment.download_url, attachment.name) })), { name: file.name, downloadUrl: file.download_url })}>
                 {(openPreview) => <Tooltip title={file.name} arrow>
                 <Chip label={getFileLabelWithHint(file.name)} variant="outlined" size="small" sx={{
                             borderRadius: 999,

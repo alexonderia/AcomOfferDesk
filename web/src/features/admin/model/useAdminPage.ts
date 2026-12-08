@@ -192,6 +192,8 @@ export const useAdminPage = () => {
   const isLeadLike = isLeadEconomist || isProjectManager || isEconomist;
   const isAdmin = session?.roleId === ROLE.ADMIN;
   const canCreateManualContractor = hasPermission(session, 'contractors.manual.create');
+  const canManageContractorBindings = hasPermission(session, 'contractors.units.manage');
+  const [isBindingsDialogOpen, setIsBindingsDialogOpen] = useState(false);
   const canCreateUser = hasPermission(session, 'users.create');
   const canAssignUnitOnCreate = hasPermission(session, 'units.members.manage')
     && hasPermission(session, 'units.read');
@@ -593,6 +595,10 @@ export const useAdminPage = () => {
     getRoleLabel,
     canCreateUser,
     canCreateManualContractor,
+    canManageContractorBindings,
+    isBindingsDialogOpen,
+    openBindingsDialog: () => { if (canManageContractorBindings) setIsBindingsDialogOpen(true); },
+    closeBindingsDialog: () => setIsBindingsDialogOpen(false),
     canAssignUnitOnCreate,
     canShowUnitOnCreate,
     canOpenCreateDialog,

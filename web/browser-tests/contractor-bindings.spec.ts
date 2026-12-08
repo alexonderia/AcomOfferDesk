@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const fixture = async (page: Page, canManage = true) => {
+const fixture = async (page: Page, canManage = true, roleId = 6) => {
   let bound = false;
   let reads = 0;
   let catalogReads = 0;
@@ -14,11 +14,11 @@ const fixture = async (page: Page, canManage = true) => {
     let body: unknown = { data: { items: [], unread_count: 0, total: 0 } };
     if (url.pathname === '/api/v1/auth/csrf') body = { csrf_token: 'fixture-csrf' };
     else if (url.pathname === '/api/v1/auth/session') body = { data: {
-      user_id: 'fixture-economist', login: 'fixture-economist', role_id: 6, role: 'staff', status: 'active',
+      user_id: 'fixture-staff', login: 'fixture-staff', role_id: roleId, role: 'staff', status: 'active',
       business_access: true, email_enabled: false,
-      permissions: ['contractors.read', 'contractors.manual.create', ...(canManage ? ['contractors.units.manage'] : [])],
+      permissions: [...(roleId === 2 ? [] : ['contractors.read']), 'users.read', 'contractors.manual.create', ...(canManage ? ['contractors.units.manage'] : [])],
     } };
-    else if (url.pathname === '/api/v1/contractors') {
+    else if (url.pathname === '/api/v1/contractors' || url.pathname === '/api/v1/users') {
       const catalog = url.searchParams.get('for_unit_bindings') === 'true';
       if (catalog) catalogReads++; else reads++;
       body = { data: { total: 1, items: [{ user_id: 'fixture-company', role_id: 3, status: 'active',
@@ -37,6 +37,48 @@ const fixture = async (page: Page, canManage = true) => {
   });
   return { writes, reads: () => reads, catalogReads: () => catalogReads };
 };
+
+for (const roleId of [1, 2]) {
+  test(`role ${roleId} opens quick bindings from the admin contractor category and saves`, async ({ page }, info) => {
+    const state = await fixture(page, true, roleId);
+    await page.goto('/admin?users_tab=contractors');
+    const quick = page.getByRole('button', { name: 'Привязать контрагентов к подразделению', exact: true });
+    await expect(quick).toBeVisible();
+    expect(state.catalogReads()).toBe(0);
+    await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
+    await expect(quick).toBeDisabled();
+    await page.getByRole('button', { name: 'Отменить', exact: true }).click();
+    await quick.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Контрагенты и подразделения', exact: true });
+    const checkbox = dialog.getByRole('checkbox', { name: 'Учебное подразделение', exact: true });
+    await expect(checkbox).toBeVisible();
+    await checkbox.check();
+    const save = dialog.getByRole('button', { name: 'Сохранить', exact: true });
+    await save.click();
+    await expect.poll(() => state.writes.length).toBe(1);
+    await expect(save).toBeEnabled();
+    const previousReads = state.reads();
+    await save.click();
+    await expect.poll(() => state.writes.length).toBe(2);
+    await expect(save).toBeDisabled();
+    await expect.poll(state.reads).toBeGreaterThan(previousReads);
+    expect(state.writes[1]).toEqual({ root_unit_ids: [10] });
+    await page.screenshot({ path: info.outputPath(`admin-${roleId}-bindings.png`), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(quick).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test(`role ${roleId} has no quick binding action without permission`, async ({ page }) => {
+    const state = await fixture(page, false, roleId);
+    await page.goto('/admin?users_tab=contractors');
+    await expect(page.getByRole('main').getByRole('combobox', { name: 'Категория пользователей', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Привязать контрагентов к подразделению', exact: true })).toHaveCount(0);
+    expect(state.catalogReads()).toBe(0);
+  });
+}
 
 test('matches toolbar sizes and opens the hierarchy binding dialog with save and retry', async ({ page }, testInfo) => {
   const errors: string[] = [];

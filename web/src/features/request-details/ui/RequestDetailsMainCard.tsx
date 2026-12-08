@@ -20,6 +20,7 @@ import { StatusPill, type StatusPillTone } from '@shared/ui/StatusPill';
 import { formatDate } from '@shared/lib/formatters';
 import { getFileKey } from '@shared/lib/files';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { RequestDetailsInfoPanel } from '@shared/components/RequestDetailsInfoPanel';
 import { useIsMobileViewport } from '@shared/lib/responsive';
 import type { RequestStatus } from '../model/requestDetailsUtils';
@@ -153,6 +154,10 @@ export const RequestDetailsMainCard = ({
   );
   const [isResponsibleContactHighlighted, setIsResponsibleContactHighlighted] = useState(false);
 
+  const previewItems = [
+    ...existingFiles.map((file) => ({ source: { name: file.name, downloadUrl: file.download_url }, onDownload: () => onDownloadFile(file.download_url, file.name) })),
+    ...newFiles.map((file) => ({ source: { name: file.name, file } })),
+  ];
   return (
     <Box
       component="section"
@@ -312,7 +317,7 @@ export const RequestDetailsMainCard = ({
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
           {existingFiles.length > 0 ? (
             existingFiles.map((file) => (
-              <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}>
+              <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)} gallery={createFilePreviewGallery(previewItems, { name: file.name, downloadUrl: file.download_url })}>
                 {(openPreview) => (
                   <Chip
                     label={file.name}
@@ -328,7 +333,7 @@ export const RequestDetailsMainCard = ({
             <Typography variant="body2">Файлы не прикреплены</Typography>
           )}
           {newFiles.map((file) => (
-            <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }}>
+            <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(previewItems, { name: file.name, file })}>
               {(openPreview) => (
                 <Chip
                   label={file.name}

@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models.orm_models import File, NormativeFile, OfferFile, RequestFile, RequestHiddenFile, StorageObject
+from app.models.orm_models import FeedbackFile, File, NormativeFile, OfferFile, RequestFile, RequestHiddenFile, StorageObject
 from app.models.background_work import StorageDeletionTask
 
 
@@ -373,11 +373,16 @@ class FileRepository:
         )
 
     async def count_links(self, *, file_id: int) -> int:
+        feedback_count = await self._scalar_count(select(func.count(FeedbackFile.id)).where(FeedbackFile.id == file_id))
         request_count = await self._scalar_count(select(func.count(RequestFile.id)).where(RequestFile.id == file_id))
         hidden_count = await self._scalar_count(select(func.count(RequestHiddenFile.id)).where(RequestHiddenFile.id == file_id))
         offer_count = await self._scalar_count(select(func.count(OfferFile.id)).where(OfferFile.id == file_id))
         normative_count = await self._scalar_count(select(func.count(NormativeFile.id)).where(NormativeFile.id_file == file_id))
-        return request_count + hidden_count + offer_count + normative_count
+        return request_count + hidden_count + offer_count + normative_count + feedback_count
+
+    async def is_feedback_file(self, *, file_id: int) -> bool:
+        result = await self._session.execute(select(FeedbackFile.id).where(FeedbackFile.id == file_id))
+        return result.scalar_one_or_none() is not None
 
     async def get_hidden_request_id(self, *, file_id: int) -> str | None:
         result = await self._session.execute(select(RequestHiddenFile.id_request).where(RequestHiddenFile.id == file_id))

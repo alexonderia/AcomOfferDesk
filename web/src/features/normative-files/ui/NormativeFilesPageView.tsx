@@ -20,6 +20,7 @@ import { hasPermission } from '@shared/auth/permissions';
 import { DataTable, type DataTableColumn } from '@shared/components/DataTable';
 import { downloadFile } from '@shared/api/fileDownload';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { getUploadFileSizeError } from '@shared/lib/files';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { useNormativeFilesPage } from '../model/useNormativeFilesPage';
@@ -190,7 +191,8 @@ export const NormativeFilesPageView = () => {
               normativeFileStatusLabels[row.status]
             ),
             <Stack key={`actions-${row.id}`} direction="row" spacing={1} useFlexGap alignItems="center">
-              <FilePreviewTrigger source={{ name: row.original_name, downloadUrl: row.download_url }}>
+              <FilePreviewTrigger source={{ name: row.original_name, downloadUrl: row.download_url }}
+                gallery={createFilePreviewGallery(items.map((item) => ({ source: { name: item.original_name, downloadUrl: item.download_url } })), { name: row.original_name, downloadUrl: row.download_url })}>
                 {(openPreview) => <Tooltip title="Предпросмотр">
                   <IconButton color="primary" aria-label="Предпросмотр" onClick={openPreview} sx={fileActionSx}>
                     <VisibilityOutlinedIcon fontSize="small" />

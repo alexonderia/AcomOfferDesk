@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class FeedBackCreateRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=3000)
+    text: str = Field(..., min_length=1, max_length=20000)
 
     @field_validator("text")
     @classmethod
@@ -26,6 +26,21 @@ class FeedBackItemData(BaseModel):
     author_user_id: str | None = None
     author_name: str | None = None
     created_at: datetime | None = None
+    can_view_details: bool = False
+
+
+class FeedBackFileData(BaseModel):
+    id: int
+    name: str
+    download_url: str
+
+
+class FeedBackDetailsData(FeedBackItemData):
+    files: list[FeedBackFileData] = Field(default_factory=list)
+
+
+class FeedBackDetailsResponse(BaseModel):
+    data: FeedBackDetailsData
 
 
 class FeedBackListData(BaseModel):

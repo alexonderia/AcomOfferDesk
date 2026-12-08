@@ -18,6 +18,7 @@ import { createManualOfferForRequest } from '@shared/api/offers/createManualOffe
 import { getRequestContractors, type RequestContractorItem } from '@shared/api/users/getRequestContractors';
 import { getFileKey } from '@shared/lib/files';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { RequiredFieldLabel } from '@shared/components/forms/RequiredFieldLabel';
 import { useLiveFieldVisibility, textFieldAutocompleteProps } from '@shared/lib/forms';
 import { formatRuPhone, isValidRuPhone } from '@shared/lib/phone';
@@ -525,7 +526,7 @@ export const CreateManualOfferDialog = ({ open, requestId, onClose, onCreated }:
             {files.length > 0 ? (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 {files.map((file) => (
-                  <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }}>
+                  <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(files.map((attachment) => ({ source: { name: attachment.name, file: attachment } })), { name: file.name, file })}>
                     {(openPreview) => (
                       <Chip
                         label={file.name}

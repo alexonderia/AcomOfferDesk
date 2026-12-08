@@ -137,6 +137,9 @@ class FileService:
     async def create_normative_file(self, *, upload: PreparedUpload) -> File:
         return await self._store(upload=upload)
 
+    async def create_feedback_file(self, *, upload: PreparedUpload) -> File:
+        return await self._store(upload=upload)
+
     async def build_download_url(self, *, db_file: File) -> str:
         storage_object = self._require_storage_object(db_file)
         try:

@@ -6,7 +6,15 @@ export type FeedbackListItem = {
   author_user_id?: string | null;
   author_name?: string | null;
   created_at?: string | null;
+  can_view_details?: boolean;
 };
+
+export type FeedbackDetails = FeedbackListItem & {
+  files: { id: number; name: string; download_url: string }[];
+};
+
+export const getFeedbackDetails = async (id: number): Promise<FeedbackDetails> =>
+  (await fetchJson<{ data: FeedbackDetails }>(`/api/v1/feedback/${id}`, { method: 'GET' }, 'Не удалось загрузить обратную связь')).data;
 
 type FeedbackListResponse = {
   data: {

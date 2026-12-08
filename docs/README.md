@@ -13,6 +13,7 @@
 - [План рефакторинга и порядок внедрения](development/refactoring-plan.md)
 - [Backend: слои, данные, ошибки и логирование](development/backend-guidelines.md)
 - [Frontend: компоненты, состояние, типы и UI](development/frontend-guidelines.md)
+- [Обратная связь: форма, автор, вложения и просмотр](development/feedback.md)
 - [Жизненный цикл заявок и КП](development/request-offer-lifecycle.md)
 - [Выделение спецификации из договора и закрытые исходники](development/request-specification.md)
 - [Тестирование: команды, каталог, покрытие и smoke](development/testing-strategy.md)

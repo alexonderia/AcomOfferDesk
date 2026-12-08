@@ -1,29 +1,21 @@
 import FeedbackOutlined from '@mui/icons-material/FeedbackOutlined';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Box,
   Button,
+  Chip,
   Stack,
   Tooltip,
   Typography
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { useState } from 'react';
+import { useRef } from 'react';
 import { ValidatedTextField } from '@shared/components/forms/ValidatedTextField';
 import { RequiredFieldLabel } from '@shared/components/forms/RequiredFieldLabel';
-import { useLiveValidatedForm } from '@shared/lib/forms';
-import { z } from 'zod';
-import { createFeedback } from '@shared/api/feedback/createFeedback';
 import { ActionButton } from '@shared/components/ActionButton';
-import { blurActiveElement } from '@shared/lib/dom/blurActiveElement';
-import { useSystemToasts } from '@shared/ui/toasts';
 import { AppDialog } from '@shared/components/AppDialog';
 
-const schema = z.object({
-  text: z.string().trim().min(1, 'Введите текст обратной связи').max(3000, 'Максимум 3000 символов')
-});
-
-type FormValues = z.infer<typeof schema>;
+import { useFeedbackForm } from '@features/feedback/model/useFeedbackForm';
+import { ALLOWED_UPLOAD_FILE_INPUT_ACCEPT } from '@shared/lib/files';
 
 type FeedbackButtonProps = {
   iconOnly?: boolean;
@@ -32,45 +24,9 @@ type FeedbackButtonProps = {
 
 export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackButtonProps) => {
   const theme = useTheme();
-  const { showErrorToast, showSuccessToast } = useSystemToasts();
-  const [open, setOpen] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    formState: { errors, isSubmitting }
-  } = useLiveValidatedForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      text: ''
-    }
-  });
-
-  const currentTextLength = (watch('text') ?? '').length;
-
-  const handleOpen = () => {
-    blurActiveElement();
-    setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-    reset({ text: '' });
-  };
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      await createFeedback({ text: values.text.trim() });
-      window.dispatchEvent(new Event('feedback:created'));
-      showSuccessToast('Спасибо! Обратная связь отправлена.');
-      reset({ text: '' });
-    } catch (submitError) {
-      const message = submitError instanceof Error ? submitError.message : 'Не удалось отправить обратную связь';
-      showErrorToast(message);
-    }
-  };
+  const fileInput = useRef<HTMLInputElement>(null);
+  const { open, files, register, formState: { errors }, isSubmitting, currentTextLength, isTextValid,
+    handleOpen, handleClose, onSubmit, addFiles, removeFile } = useFeedbackForm();
 
   return (
     <>
@@ -148,16 +104,20 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
         <Button onClick={handleClose} disabled={isSubmitting}>Отмена</Button>
         <Button type="submit" form="feedback-form" variant="contained" disabled={isSubmitting}>{isSubmitting ? 'Отправляем...' : 'Отправить'}</Button>
       </>}>
-          <Box component="form" id="feedback-form" onSubmit={handleSubmit(onSubmit)}>
+          <Box component="form" id="feedback-form" onSubmit={onSubmit}>
             <Stack spacing={2}>
+              <Typography variant="body2" color="text.secondary">Опишите проблему или предложение. Ваше имя и время отправки сохранятся автоматически.</Typography>
               <ValidatedTextField
-                label={<RequiredFieldLabel label="Ваш отзыв" isValid={schema.shape.text.safeParse(watch('text')).success} />}
+                label={<RequiredFieldLabel label="Подробное описание ситуации" isValid={isTextValid} />}
                 fieldName="text"
                 multiline
-                minRows={4}
-                inputProps={{ maxLength: 3000, 'aria-required': true }}
+                minRows={7}
+                maxRows={12}
+                placeholder="Что произошло? Какие действия к этому привели? Что вы ожидали увидеть и что получилось? Укажите страницу или номер заявки."
+                disabled={isSubmitting}
+                inputProps={{ maxLength: 20000, 'aria-required': true }}
                 error={Boolean(errors.text)}
-                helperText={errors.text ? `${errors.text.message} · ${currentTextLength}/3000` : `${currentTextLength}/3000`}
+                helperText={errors.text ? `${errors.text.message} · ${currentTextLength}/20000` : `${currentTextLength}/20000`}
                 registration={register('text')}
                 sx={{
                   '& .MuiOutlinedInput-root': {
@@ -167,8 +127,16 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
                   }
                 }}
               />
-
-
+              <Button variant="outlined" disabled={isSubmitting} onClick={() => fileInput.current?.click()}>
+                Прикрепить файлы или фотографии
+              </Button>
+              <input ref={fileInput} type="file" hidden multiple accept={ALLOWED_UPLOAD_FILE_INPUT_ACCEPT} disabled={isSubmitting}
+                onChange={(event) => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+              <Typography variant="caption" color="text.secondary">До 10 файлов, каждый до 5 МБ, всего до 20 МБ: PDF, DOCX, XLSX, JPG, PNG. Выбрано: {files.length}/10.</Typography>
+              <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
+                {files.map((file, index) => <Chip key={`${file.name}-${index}`} label={file.name} disabled={isSubmitting}
+                  onDelete={() => removeFile(index)} sx={{ maxWidth: '100%' }} />)}
+              </Stack>
             </Stack>
           </Box>
       </AppDialog>

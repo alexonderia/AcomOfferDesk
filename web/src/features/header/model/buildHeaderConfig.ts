@@ -39,6 +39,7 @@ type MoreMenuOptions = {
     showFeedback?: boolean;
     showLogout?: boolean;
     showSystem?: boolean;
+    showFeedbackInbox?: boolean;
 };
 const LABELS = {
     profile: '\u041f\u0440\u043e\u0444\u0438\u043b\u044c',
@@ -60,7 +61,7 @@ const LABELS = {
     openRequests: '\u041e\u0442\u043a\u0440\u044b\u0442\u044b\u0435',
     activeRequests: '\u0410\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u044b\u0435 \u0437\u0430\u044f\u0432\u043a\u0438',
 } as const;
-const buildMoreNavItem = ({ showProfile = true, showContractors = false, showNormative = false, showRoleGuide = true, showFeedback = true, showLogout = true, showSystem = false, }: MoreMenuOptions): HeaderMobileNavItem => {
+const buildMoreNavItem = ({ showProfile = true, showContractors = false, showNormative = false, showRoleGuide = true, showFeedback = true, showLogout = true, showSystem = false, showFeedbackInbox = false, }: MoreMenuOptions): HeaderMobileNavItem => {
     const children: HeaderMobileNavItem[] = [];
     if (showProfile) {
         children.push({ key: 'profile', label: LABELS.profile });
@@ -79,6 +80,9 @@ const buildMoreNavItem = ({ showProfile = true, showContractors = false, showNor
     }
     if (showFeedback) {
         children.push({ key: 'feedback', label: LABELS.feedback });
+    }
+    if (showFeedbackInbox) {
+        children.push({ key: 'feedback-inbox', label: 'Отзывы пользователей', to: '/feedback' });
     }
     if (showLogout) {
         children.push({ key: 'logout', label: LABELS.logout });
@@ -124,7 +128,8 @@ const buildSuperadminMobileNavItems = (showNormative: boolean, canOpenUsersPage:
         showProfile: true,
         showNormative,
         showRoleGuide: true,
-        showFeedback: canViewFeedback,
+        showFeedback: true,
+        showFeedbackInbox: canViewFeedback,
         showLogout: true,
         showSystem: true,
     }));
@@ -352,7 +357,7 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             || isNormativeFilesPage)
         && (canOpenUsersPage || canOpenContractorsPage);
     const canUseSuperadminTabs = isSuperadmin
-        && (canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans || canOpenUsersPage || canOpenHierarchyPage)
+        && (canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans || canOpenUsersPage || canOpenHierarchyPage || canViewFeedback)
         && (isSuperadminDashboard
             || isSuperadminSavings
             || isSuperadminPlan
@@ -360,6 +365,7 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             || isSuperadminUsersPage
             || isSuperadminHierarchyPage
             || pathname === '/admin/system'
+            || (canViewFeedback && pathname === '/feedback')
             || isNormativeFilesPage);
     const defaultMobileNavItems = resolveDefaultMobileNavItems({
         isSuperadmin,
@@ -392,9 +398,12 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             : [];
         return {
             mode: 'sidebar',
-            sidebarItems: [{ key: 'system', label: 'Состояние системы', to: '/admin/system' }],
+            sidebarItems: [
+                { key: 'system', label: 'Состояние системы', to: '/admin/system' },
+                ...(canViewFeedback ? [{ key: 'feedback-inbox', label: 'Отзывы пользователей', to: '/feedback' }] : []),
+            ],
             tabs,
-            activeTab: pathname === '/admin/system' ? 'system' : isSuperadminDashboard
+            activeTab: pathname === '/admin/system' ? 'system' : pathname === '/feedback' && canViewFeedback ? 'feedback-inbox' : isSuperadminDashboard
                 ? 'dashboard'
                 : isSuperadminSavings
                     ? 'savings'

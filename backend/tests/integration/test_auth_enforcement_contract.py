@@ -91,6 +91,9 @@ class _EmailVerificationProfilesRepo:
 
 
 class _FilesRepo:
+    async def is_feedback_file(self, *, file_id: int) -> bool:
+        return False
+
     async def get_hidden_request_id(self, *, file_id: int):
         return None
 

@@ -418,9 +418,17 @@ class FeedBack(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    author_name_snapshot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     author_user_id: Mapped[Optional[str]] = mapped_column(Text, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     author_name: Mapped[Optional[str]] = query_expression()
+
+
+class FeedbackFile(Base):
+    __tablename__ = "feedback_files"
+
+    id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("feed_back.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 class UserStatusPeriod(Base):

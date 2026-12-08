@@ -6,6 +6,7 @@ import { ConfirmationDialog } from '@shared/components/ConfirmationDialog';
 import type { FilePreviewSource } from '@shared/lib/files/preview';
 import { useRequestEmailEditor } from '../model/useRequestEmailEditor';
 import { RequestEmailFilePill } from './RequestEmailFilePill';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { RequestEmailMessagePanel } from './RequestEmailMessagePanel';
 import { RequestEmailRecipientInfo } from './RequestEmailRecipientInfo';
 import { RequestEmailRecipientRow } from './RequestEmailRecipientRow';
@@ -76,12 +77,12 @@ export const RequestEmailReviewDialog = ({ preview: initialPreview, additionalEm
           <Typography variant="caption" color="text.secondary">Для контрагентов · {summary.files.length}</Typography>
         </Stack>
         <Stack direction="row" gap={0.75} flexWrap="wrap">
-          {summary.files.length ? summary.files.map((source, index) => <RequestEmailFilePill key={index} source={source} disabled={disabled} />) : <Typography variant="body2" color="text.secondary">Файлов нет</Typography>}
+          {summary.files.length ? summary.files.map((source, index) => <RequestEmailFilePill key={index} source={source} gallery={createFilePreviewGallery(summary.files.map((attachment) => ({ source: attachment })), source)} disabled={disabled} />) : <Typography variant="body2" color="text.secondary">Файлов нет</Typography>}
         </Stack>
         {summary.sourceFiles?.length ? <RequestEmailReviewSection title="Закрытые исходники" summary={`Только для сотрудников · ${summary.sourceFiles.length}`}>
           <Stack spacing={1}>
             <Typography variant="caption" color="text.secondary">В письма не войдут. Сверьте спецификацию: позиции, количество, отсутствие цен и реквизитов.</Typography>
-            <Stack direction="row" gap={0.75} flexWrap="wrap">{summary.sourceFiles.map((source, index) => <RequestEmailFilePill key={index} source={source} disabled={disabled} />)}</Stack>
+            <Stack direction="row" gap={0.75} flexWrap="wrap">{summary.sourceFiles.map((source, index) => <RequestEmailFilePill key={index} source={source} gallery={createFilePreviewGallery(summary.sourceFiles!.map((attachment) => ({ source: attachment })), source)} disabled={disabled} />)}</Stack>
           </Stack>
         </RequestEmailReviewSection> : null}
       </Stack>

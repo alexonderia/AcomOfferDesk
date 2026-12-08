@@ -2,6 +2,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import { Box, Button, Checkbox, FormControlLabel, IconButton, List, ListItem, Stack, Typography } from '@mui/material';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { getFileKey } from '@shared/lib/files';
 
 export const RequestUploadList = ({ files, hiddenKeys, extractionKeys, onHiddenChange, onExtractionChange, onRemove, disabled = false }: {
@@ -18,7 +19,7 @@ export const RequestUploadList = ({ files, hiddenKeys, extractionKeys, onHiddenC
     <Stack direction="row" alignItems="center" spacing={1}>
       <InsertDriveFileOutlinedIcon color="action" fontSize="small" />
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <FilePreviewTrigger source={{ name: file.name, file }}>
+        <FilePreviewTrigger source={{ name: file.name, file }} gallery={createFilePreviewGallery(files.map((attachment) => ({ source: { name: attachment.name, file: attachment } })), { name: file.name, file })}>
           {(open) => <Button onClick={open} size="small" sx={{ px: 0, justifyContent: 'flex-start', textAlign: 'left', textTransform: 'none', overflowWrap: 'anywhere', maxWidth: '100%', minWidth: 0 }}>
             {file.name}
           </Button>}

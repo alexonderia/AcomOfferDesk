@@ -20,6 +20,7 @@ import { formatDate, formatAmount } from '@shared/lib/formatters';
 import { getFileKey } from '@shared/lib/files';
 import { downloadFile } from '@shared/api/fileDownload';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { useOfferWorkspace } from '../model/useOfferWorkspace';
 import { RequestDetailsMainCard } from '@features/request-details/ui/RequestDetailsMainCard';
@@ -377,6 +378,10 @@ export const OfferWorkspaceView = () => {
           const canSaveOfferChanges = hasOfferAmountChanges || hasOfferFileChanges;
           const offerStatusLabel = getOfferStatusLabel(offerItem.status ?? null);
           const filesToRender = isCurrent ? existingOfferFiles : offerItem.files;
+          const previewItems = [
+            ...filesToRender.map((file) => ({ source: { name: file.name, downloadUrl: file.download_url } })),
+            ...(isCurrentInEditMode ? newOfferFiles.map((file) => ({ source: { name: file.name, file } })) : []),
+          ];
           return (
             <Paper
               key={offerItem.offer_id}
@@ -525,7 +530,7 @@ export const OfferWorkspaceView = () => {
                   <Typography color="text.secondary">Файлы КП не прикреплены.</Typography>
                 ) : (
                   filesToRender.map((file) => (
-                    <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }}>
+                    <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} gallery={createFilePreviewGallery(previewItems, { name: file.name, downloadUrl: file.download_url })}>
                       {(openPreview) => (
                         <Chip
                           label={file.name}
@@ -540,7 +545,7 @@ export const OfferWorkspaceView = () => {
                 )}
                 {isCurrentInEditMode
                   ? newOfferFiles.map((file) => (
-                    <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }}>
+                    <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(previewItems, { name: file.name, file })}>
                       {(openPreview) => (
                         <Chip
                           label={file.name}

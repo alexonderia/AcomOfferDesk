@@ -23,6 +23,7 @@ const iconByKey: Record<string, ReactNode> = {
   hierarchy: <LanOutlinedIcon fontSize="small" />,
   requests: <InsertDriveFileOutlined fontSize="small" />,
   feedback: <FeedbackOutlined fontSize="small" />,
+  'feedback-inbox': <FeedbackOutlined fontSize="small" />,
   offers: <FilePresentOutlinedIcon fontSize="small" />,
   roles: <GroupOutlined fontSize="small" />,
   contact: <ModeEditOutline fontSize="small" />,

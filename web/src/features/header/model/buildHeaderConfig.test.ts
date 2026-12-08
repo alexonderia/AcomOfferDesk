@@ -30,6 +30,21 @@ const baseArgs = () => ({
 const mobileKeys = (config: ReturnType<typeof buildHeaderConfig>) => (config.mobileNavItems ?? []).map((item) => item.key);
 const tabKeys = (config: ReturnType<typeof buildHeaderConfig>) => config.tabs.map((tab) => tab.key);
 describe('buildHeaderConfig role navigation', () => {
+    it('exposes feedback inbox separately from sending feedback on desktop and mobile', () => {
+        const config = buildHeaderConfig({ ...baseArgs(), roleId: ROLE.SUPERADMIN, pathname: '/feedback',
+            canViewFeedback: true, canOpenUsersPage: true });
+        const inbox = { key: 'feedback-inbox', label: 'Отзывы пользователей', to: '/feedback' };
+        expect(config.sidebarItems).toContainEqual(inbox);
+        expect(config.mobileNavItems?.find((item) => item.key === 'more')?.children).toContainEqual(inbox);
+        expect(config.mobileNavItems?.find((item) => item.key === 'more')?.children).toContainEqual({ key: 'feedback', label: 'Обратная связь' });
+        expect(config.activeTab).toBe('feedback-inbox');
+        expect(tabKeys(config)).toContain('users');
+    });
+    it('hides feedback inbox without feedback.read', () => {
+        const config = buildHeaderConfig({ ...baseArgs(), roleId: ROLE.SUPERADMIN });
+        expect(config.sidebarItems?.some((item) => item.to === '/feedback')).toBe(false);
+        expect(config.mobileNavItems?.some((item) => item.children?.some((child) => child.to === '/feedback'))).toBe(false);
+    });
     it.each([ROLE.ADMIN, ROLE.CONTRACTOR, ROLE.PROJECT_MANAGER, ROLE.LEAD_ECONOMIST, ROLE.ECONOMIST, ROLE.OPERATOR, ROLE.SECURITY_OFFICER])('does not expose system status navigation to role %s', (roleId) => {
         const config = buildHeaderConfig({ ...baseArgs(), roleId });
         expect(config.sidebarItems?.some((item) => item.key === 'system') ?? false).toBe(false);

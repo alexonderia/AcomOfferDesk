@@ -80,6 +80,24 @@ const buildUser = (userId: string, roleId: number, fullName: string): UserListIt
 });
 
 describe('useAdminPage', () => {
+  it.each([ROLE.SUPERADMIN, ROLE.ADMIN])('opens quick contractor bindings for role %s with permission', async (roleId) => {
+    useAuthMock.mockReturnValue({ session: { ...baseSession, roleId, permissions: [...baseSession.permissions, 'contractors.units.manage'] } });
+    const { result } = renderHook(() => useAdminPage(), { wrapper });
+    await waitFor(() => expect(result.current.isLoadingUsers).toBe(false));
+    expect(result.current.canManageContractorBindings).toBe(true);
+    act(() => result.current.openBindingsDialog());
+    expect(result.current.isBindingsDialogOpen).toBe(true);
+    act(() => result.current.closeBindingsDialog());
+    expect(result.current.isBindingsDialogOpen).toBe(false);
+  });
+  it.each([ROLE.SUPERADMIN, ROLE.ADMIN])('keeps quick bindings closed for role %s without permission', async (roleId) => {
+    useAuthMock.mockReturnValue({ session: { ...baseSession, roleId } });
+    const { result } = renderHook(() => useAdminPage(), { wrapper });
+    await waitFor(() => expect(result.current.isLoadingUsers).toBe(false));
+    expect(result.current.canManageContractorBindings).toBe(false);
+    act(() => result.current.openBindingsDialog());
+    expect(result.current.isBindingsDialogOpen).toBe(false);
+  });
   beforeEach(() => {
     useAuthMock.mockReset();
     getUsersMock.mockReset();

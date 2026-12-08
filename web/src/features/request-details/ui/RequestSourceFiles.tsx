@@ -3,6 +3,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Alert, Box, Button, Chip, ClickAwayListener, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useRef, useState } from 'react';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { ALLOWED_UPLOAD_FILE_INPUT_ACCEPT, MAX_UPLOAD_FILE_SIZE_MB, getFileKey } from '@shared/lib/files';
 import { useRequestSourceFiles } from '../model/useRequestSourceFiles';
 
@@ -16,6 +17,10 @@ export const RequestSourceFiles = ({ requestId, canUpload = false, canDelete = f
   const inputRef = useRef<HTMLInputElement>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const showUpload = isEditMode && canUpload;
+  const previewItems = [
+    ...files.filter((file) => !deletedFileIds.includes(file.id)).map((file) => ({ source: { name: file.name, downloadUrl: file.download_url } })),
+    ...newFiles.map((file) => ({ source: { name: file.name, file } })),
+  ];
   if (!showUpload && !loading && !error && !files.length && !newFiles.length) return null;
   return <Stack spacing={0.75}>
     <Stack direction="row" spacing={0.5} alignItems="center">
@@ -42,7 +47,7 @@ export const RequestSourceFiles = ({ requestId, canUpload = false, canDelete = f
     {loading ? <Typography role="status">Загружаем скрытые файлы…</Typography> : null}
     {error ? <Alert severity="error" action={<Button onClick={retry}>Повторить</Button>}>{error}</Alert> : null}
     <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} alignItems="center">
-      {files.filter((file) => !deletedFileIds.includes(file.id)).map((file) => <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }}>
+      {files.filter((file) => !deletedFileIds.includes(file.id)).map((file) => <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} gallery={createFilePreviewGallery(previewItems, { name: file.name, downloadUrl: file.download_url })}>
         {(open) => <Tooltip arrow describeChild placement="top" title={file.is_specification_source === true
           ? 'Исходник для ТЗ' : file.is_specification_source === false ? 'Скрытое вложение' : 'Назначение неизвестно'}>
           <Chip label={file.name} variant="outlined" onClick={open}
@@ -51,7 +56,7 @@ export const RequestSourceFiles = ({ requestId, canUpload = false, canDelete = f
             sx={{ borderRadius: 999, maxWidth: '100%' }} />
         </Tooltip>}
       </FilePreviewTrigger>)}
-      {newFiles.map((file) => <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }}>
+      {newFiles.map((file) => <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(previewItems, { name: file.name, file })}>
         {(open) => <Chip label={file.name} variant="outlined" color="primary" onClick={open}
           onDelete={isEditMode && !isSaving ? () => onRemoveNewFile?.(file) : undefined}
           sx={{ borderRadius: 999, maxWidth: '100%' }} />}

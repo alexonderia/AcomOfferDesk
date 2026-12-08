@@ -20,6 +20,7 @@ import { useAuth } from '@app/providers/AuthProvider';
 import { UsersTable } from '@features/admin/components/UsersTable';
 import { ContractorsListView } from '@features/contractors/components/ContractorsListView';
 import { ContractorCreateDialog } from '@features/contractors/components/ContractorCreateDialog';
+import { ContractorBindingsDialog } from '@features/unit-hierarchy/ui/ContractorBindingsDialog';
 import { ROLE } from '@shared/constants/roles';
 import { RequiredFieldLabel } from '@shared/components/forms/RequiredFieldLabel';
 import { ValidatedTextField } from '@shared/components/forms/ValidatedTextField';
@@ -73,6 +74,10 @@ export const AdminPageView = () => {
     onSubmit,
     form,
     unitOptions,
+    canManageContractorBindings,
+    isBindingsDialogOpen,
+    openBindingsDialog,
+    closeBindingsDialog,
   } = useAdminPage();
 
   useEffect(() => { if (!isDialogOpen) setDetailsExpanded(false); }, [isDialogOpen]);
@@ -169,6 +174,7 @@ export const AdminPageView = () => {
       emptyMessage="Список пользователей пока пуст."
       onStatusUpdated={loadUsers}
       onAddClick={!isGlobalSearch && canOpenCreateDialog ? openCreateDialog : undefined}
+      onManageBindingsClick={canManageContractorBindings ? openBindingsDialog : undefined}
     />
   );
   const employeeList = (
@@ -205,6 +211,10 @@ export const AdminPageView = () => {
           </Stack>
         )
       ) : activeTab === 'contractors' ? contractorList : employeeList}
+
+      {canManageContractorBindings && isBindingsDialogOpen ? (
+        <ContractorBindingsDialog open onClose={closeBindingsDialog} onSaved={loadUsers} />
+      ) : null}
 
       {isContractorRole ? (
         <ContractorCreateDialog open={isDialogOpen} onClose={handleClose} onCreated={loadUsers} />

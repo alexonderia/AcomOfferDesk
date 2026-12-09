@@ -108,12 +108,14 @@ class IamClient:
         self, *, account_id: str, new_password: str,
         actor_account_id: str, actor_session_id: str,
         department_scope_verified: bool = False,
+        subordinate_scope_verified: bool = False,
     ) -> None:
         await self._request(
             "POST", f"/internal/accounts/{account_id}/password/reset",
             json={"new_password": new_password, "actor_account_id": actor_account_id,
                   "actor_session_id": actor_session_id,
-                  "department_scope_verified": department_scope_verified},
+                  "department_scope_verified": department_scope_verified,
+                  "subordinate_scope_verified": subordinate_scope_verified},
         )
 
     async def provision_direct_credentials(
@@ -407,11 +409,15 @@ class IamClient:
         *,
         account_id: uuid.UUID | str,
         permissions: set[str] | frozenset[str],
+        managed_permissions: set[str] | frozenset[str] | None = None,
     ) -> IamAccountPermissions:
+        body = {"permissions": sorted(permissions)}
+        if managed_permissions is not None:
+            body["managed_permissions"] = sorted(managed_permissions)
         response = await self._request(
             "PUT",
             f"/internal/accounts/{account_id}/permission-grants",
-            json={"permissions": sorted(permissions)},
+            json=body,
         )
         payload = response.json()
         return IamAccountPermissions(

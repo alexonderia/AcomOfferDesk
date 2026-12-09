@@ -10,6 +10,7 @@ from app.domain.contractor_validation import (
     validate_ru_phone,
 )
 from app.schemas.actions import UserActionsSchema
+from app.domain.permission_catalog import ImplementationStatus
 
 
 class UserListItemSchema(BaseModel):
@@ -48,6 +49,7 @@ class UserProfileViewData(BaseModel):
     full_name: str | None = None
     phone: str | None = None
     mail: str | None = None
+    actions: UserActionsSchema = Field(default_factory=UserActionsSchema)
 
 
 class UserProfileViewResponse(BaseModel):
@@ -246,6 +248,38 @@ class SetSubordinateUnavailabilityPeriodRequest(BaseModel):
 
 class SetSubordinateUnavailabilityPeriodResponse(BaseModel):
     data: SubordinateProfileData
+
+
+class PermissionAccessSchema(BaseModel):
+    code: str
+    label: str
+    group: str
+    description: str
+    web_note: str | None = None
+    implementation_status: ImplementationStatus
+    implementation_label: str
+    scope_description: str
+    conditions: str
+    assignment_guidance: str
+    enabled: bool
+    granted_via_role: bool
+    granted_individually: bool
+
+
+class UserAccessData(BaseModel):
+    user_id: str
+    can_manage: bool
+    accesses: list[PermissionAccessSchema]
+    token_refresh_required: bool = False
+    warning: str | None = None
+
+
+class UserAccessResponse(BaseModel):
+    data: UserAccessData
+
+
+class UserAccessUpdateRequest(BaseModel):
+    permissions: list[str]
 
 
 class DepartmentDelegationAccessSchema(BaseModel):

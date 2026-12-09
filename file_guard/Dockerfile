@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         curl \
         file \
@@ -16,7 +17,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY file_guard/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --timeout 120 --retries 10 --upgrade pip==26.3 \
+    && python -m pip install --no-cache-dir -r requirements.txt
 
 COPY file_guard/app ./app
 COPY file_guard/docker-entrypoint.sh /app/docker-entrypoint.sh

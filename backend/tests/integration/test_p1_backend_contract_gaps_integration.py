@@ -279,6 +279,13 @@ class _DownloadFilesRepo:
         return False
 
 
+    async def get_normative_ids_by_file_id(self, *, file_id):
+        return [1] if self.normative else []
+
+    async def get_normative_file_row(self, *, normative_id):
+        return SimpleNamespace(id=1, file_id=10, unit_id=1)
+
+
 class _DownloadRequestsRepo:
     def __init__(self, *, linked: bool = False, owner_user_id: str | None = None) -> None:
         self.linked = linked
@@ -529,7 +536,7 @@ class _NormativeFilesRepo:
         self.normative_name_locks: list[str] = []
         self.normative_id_allocation_lock_calls = 0
 
-    async def acquire_normative_file_name_lock(self, *, original_name: str) -> None:
+    async def acquire_normative_file_name_lock(self, *, original_name: str, unit_id: int | None = None) -> None:
         self.normative_name_locks.append(original_name)
 
     async def acquire_normative_file_id_allocation_lock(self) -> None:
@@ -558,17 +565,17 @@ class _NormativeFilesRepo:
     async def get_next_normative_file_id(self):
         return 1 if self.existing_file_id is None else 2
 
-    async def create_normative_file_record(self, *, normative_id: int, file_id: int, status: str = "actual") -> None:
+    async def create_normative_file_record(self, *, normative_id: int, file_id: int, status: str = "actual", unit_id: int | None = None) -> None:
         self.created.append((normative_id, file_id, status))
 
-    async def upsert_normative_file(self, *, normative_id: int, file_id: int, status: str = "actual") -> None:
+    async def upsert_normative_file(self, *, normative_id: int, file_id: int, status: str = "actual", unit_id: int | None = None) -> None:
         self.upserts.append((normative_id, file_id))
 
     async def list_normative_files(self, *, status: str | None = None):
         return []
 
-    async def get_normative_file_row(self, *, normative_id: int):
-        return None
+    async def get_normative_file_row(self, *, normative_id: int, for_update: bool = False):
+        return SimpleNamespace(id=normative_id, file_id=self.existing_file_id, unit_id=1, status="actual", original_name="norm.txt") if self.existing_file_id is not None else None
 
     async def update_normative_file_status(self, *, normative_id: int, status: str) -> bool:
         _ = (normative_id, status)
@@ -578,6 +585,9 @@ class _NormativeFilesRepo:
 class _NormativeUow:
     def __init__(self, repo: _NormativeFilesRepo | None = None) -> None:
         self.files = repo or _NormativeFilesRepo()
+        self.users = SimpleNamespace(list_active_units=AsyncMock(return_value=[(1,None)]),
+                                     list_active_unit_memberships=AsyncMock(return_value=[("user-1",1)]))
+        self.units = SimpleNamespace(list_units=AsyncMock(return_value=[SimpleNamespace(id=1, name="Department", id_parent=None)]))
 
     async def __aenter__(self):
         return self
@@ -1190,7 +1200,7 @@ def test_normative_file_upload_allows_create_permission(
     set_uow(_NormativeUow(files_repo))
 
     response = test_client.post(
-        "/api/v1/normative-files",
+        "/api/v1/normative-files?unit_id=1",
         files={"file": ("norm.txt", b"normative text", "text/plain")},
     )
 
@@ -1268,7 +1278,7 @@ def test_normative_file_create_rejects_duplicate_name_regardless_of_content(
     set_uow(_NormativeUow(files_repo))
 
     response = test_client.post(
-        "/api/v1/normative-files",
+        "/api/v1/normative-files?unit_id=1",
         files={"file": ("norm.txt", b"normative text", "text/plain")},
     )
 
@@ -1656,12 +1666,12 @@ def test_normative_read_permission_allows_only_normative_content(
 ):
     from unittest.mock import AsyncMock
 
-    files = _DownloadFilesRepo()
+    files = _DownloadFilesRepo(normative=is_normative)
     files.is_normative_file = AsyncMock(return_value=is_normative)
     read_bytes = AsyncMock(return_value=b"normative-content")
     monkeypatch.setattr(requests_api.FileService, "read_bytes", read_bytes)
     set_uow(_DownloadUow(files_repo=files))
-    set_current_user(make_current_user(role_id=settings.admin_role_id, permissions=permissions))
+    set_current_user(make_current_user(user_id="owner-1", role_id=settings.admin_role_id, permissions=permissions))
 
     response = test_client.get("/api/v1/files/77/download")
 

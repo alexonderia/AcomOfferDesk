@@ -73,6 +73,9 @@ class _FakeRequestRepoForCreate:
 
 
 class _FakeFilesRepo:
+    async def get_normative_file_row(self, *, normative_id):
+        return SimpleNamespace(id=normative_id, file_id=1, status="actual", unit_id=1)
+
     async def get_normative_file_status(self, *, normative_id: int):
         _ = normative_id
         return "actual"
@@ -100,6 +103,7 @@ class _FakeUsersRepo:
 
     async def list_active_unit_memberships(self):
         return [
+            ("user-1", 1),
             ("owner-33", 1),
             ("owner-44", 1),
             ("owner-45", 1),
@@ -674,7 +678,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
 
     class Files(_FakeFilesRepo):
         async def get_normative_file_row(self, *, normative_id):
-            return SimpleNamespace(id=1, file_id=8, original_name="normative.pdf", status="actual")
+            return SimpleNamespace(id=1, file_id=8, original_name="normative.pdf", status="actual", unit_id=1)
 
         async def get_normative_file(self, *, normative_id):
             return SimpleNamespace(id=8, name="normative.pdf", mime_type="application/pdf")

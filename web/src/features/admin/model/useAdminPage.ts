@@ -192,7 +192,7 @@ export const useAdminPage = () => {
   const isLeadLike = isLeadEconomist || isProjectManager || isEconomist;
   const isAdmin = session?.roleId === ROLE.ADMIN;
   const canCreateManualContractor = hasPermission(session, 'contractors.manual.create');
-  const canManageContractorBindings = hasPermission(session, 'contractors.units.manage');
+  const canManageContractorBindings = (hasPermission(session, 'contractors.units.manage') || hasPermission(session, 'company_contacts.manage_any'));
   const [isBindingsDialogOpen, setIsBindingsDialogOpen] = useState(false);
   const canCreateUser = hasPermission(session, 'users.create');
   const canAssignUnitOnCreate = hasPermission(session, 'units.members.manage')
@@ -395,7 +395,7 @@ export const useAdminPage = () => {
       if (isGlobalSearch) {
         const [response, contractorItems] = await Promise.all([
           getUsers(),
-          hasPermission(session, 'contractors.read')
+          (hasPermission(session, 'contractors.read') || hasPermission(session, 'company_contacts.manage_any'))
             ? listContractors()
             : !isLeadLike
               ? getUsers(roleByTab.contractors).then((result) => result.items.map(mapUserListItemToContractorListItem))
@@ -407,7 +407,7 @@ export const useAdminPage = () => {
         setUsers(response.items.filter((user) => user.role_id !== ROLE.CONTRACTOR));
         setContractors(contractorItems);
       } else if (!isLeadLike && activeTab === 'contractors') {
-        const items = hasPermission(session, 'contractors.read')
+        const items = (hasPermission(session, 'contractors.read') || hasPermission(session, 'company_contacts.manage_any'))
           ? await listContractors()
           : (await getUsers(roleByTab.contractors)).items.map(mapUserListItemToContractorListItem);
         if (loadUsersRequestIdRef.current !== requestId) {

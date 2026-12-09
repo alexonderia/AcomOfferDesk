@@ -6,7 +6,7 @@ from app.domain.exceptions import Conflict, NotFound
 from app.domain.iam_identity import stable_iam_account_id
 from app.domain.iam_roles import technical_role_name
 from app.domain.iam_status import iam_auth_status_for_user_status
-from app.infrastructure.iam_client import IamClient
+from app.infrastructure.iam_client import IamClient, IamCredentialState
 from app.models.auth_models import UserAuthAccount
 from app.repositories.user_auth_accounts import UserAuthAccountRepository
 
@@ -20,6 +20,19 @@ class IamBindingSyncResult:
     password_set: bool
 
 
+async def require_matching_iam_account(
+    *, iam_client: IamClient, account_id: str, user_id: str, role_id: int,
+) -> IamCredentialState:
+    """Fail closed before administering credentials or grants through a binding."""
+    role = technical_role_name(role_id)
+    if role is None:
+        raise Conflict("Роль пользователя не соответствует ни одной роли IAM")
+    state = await iam_client.get_credential_state(account_id=account_id)
+    if state.id != account_id or state.login != user_id or state.role != role:
+        raise Conflict("Идентификатор, логин или роль учётной записи IAM не соответствуют пользователю")
+    return state
+
+
 async def sync_existing_iam_binding(
     *,
     user_auth_accounts: UserAuthAccountRepository,
@@ -29,9 +42,9 @@ async def sync_existing_iam_binding(
     apply: bool,
     iam_account_id: UUID | None = None,
 ) -> IamBindingSyncResult:
+    """Restore local metadata from a verified IAM account without changing its credentials."""
     if role_id == settings.contractor_role_id:
         raise Conflict("Контрагентам не выдаётся доступ в систему")
-    """Restore local metadata from a verified IAM account without changing its credentials."""
     role = technical_role_name(role_id)
     if role is None:
         raise Conflict("Роль пользователя не соответствует ни одной роли IAM")
@@ -53,9 +66,7 @@ async def sync_existing_iam_binding(
     )
     if conflict is not None:
         raise Conflict("Учётная запись IAM уже связана с другим пользователем")
-    state = await iam_client.get_credential_state(account_id=subject)
-    if state.id != subject or state.login != user_id or state.role != role:
-        raise Conflict("Идентификатор, логин или роль учётной записи IAM не соответствуют пользователю")
+    state = await require_matching_iam_account(iam_client=iam_client, account_id=subject, user_id=user_id, role_id=role_id)
 
     if binding is None:
         action = "create_binding"

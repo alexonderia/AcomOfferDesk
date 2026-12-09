@@ -223,8 +223,13 @@ try {
             await page.getByRole('combobox').filter({ hasText: 'Открыта' }).click();
             await page.getByRole('option', { name: 'Закрыта', exact: true }).click();
         }
-        if (name === 'admin-access')
+        if (name === 'admin-access') {
             await page.getByText('training-economist', { exact: true }).first().click();
+            await dialog().getByRole('button', { name: 'Настроить доступы' }).click();
+            await dialog().getByRole('textbox', { name: 'Поиск доступа' }).fill('заявок');
+            await dialog().getByRole('region', { name: 'Конструктор доступов пользователя' })
+                .evaluate((element) => element.scrollIntoView({ block: 'start' }));
+        }
         if (name === 'password-reset')
             await page.getByRole('button', { name: 'Сбросить пароль', exact: true }).click();
         if (name === 'feedback')
@@ -233,6 +238,10 @@ try {
             await dialog().getByRole('img').waitFor();
         if (expectedText[name])
             await page.getByText(expectedText[name], { exact: true }).first().waitFor();
+        if (name === 'normative') {
+            await page.getByRole('combobox', { name: 'Каталог подразделения' }).click();
+            await page.getByRole('option', { name: 'Учебное подразделение', exact: true }).click();
+        }
         await fontReady();
         if (name === 'system') {
             const preview = await frame().boundingBox();

@@ -13,7 +13,7 @@ from app.domain.exceptions import Conflict, Forbidden, NotFound
 from app.infrastructure.iam_client import IamClient
 from app.models.orm_models import User
 from app.schemas.users import UserPasswordResetRequest
-from app.services.user_password_reset import reset_user_password
+from app.services.user_password_reset import reset_user_password, resolve_password_reset_scope
 from app.api.action_flags import UserActionBuilder, ContractorActionBuilder
 
 
@@ -30,7 +30,7 @@ def setup_reset(monkeypatch):
         ))),
     )
     client = SimpleNamespace(
-        get_credential_state=AsyncMock(return_value=SimpleNamespace(login='employee', role='economist')),
+        get_credential_state=AsyncMock(return_value=SimpleNamespace(id='target-id', login='employee', role='economist')),
         reset_user_password=AsyncMock(),
     )
     monkeypatch.setattr('app.services.user_password_reset.IamClient', lambda: client)
@@ -45,7 +45,7 @@ async def test_admin_can_reset_users_in_own_department_including_nested_units(se
     uow, client = setup_reset
     actor = replace(ACTOR, user_id='admin', system_role='admin', role_id=2)
     uow.users.get_by_id.return_value = User(id='employee', id_role=target_role_id, status='active')
-    client.get_credential_state.return_value = SimpleNamespace(login='employee', role=iam_role)
+    client.get_credential_state.return_value = SimpleNamespace(id='target-id', login='employee', role=iam_role)
     await reset_user_password(uow, current_user=actor, user_id='employee', new_password=PASSWORD)
     client.reset_user_password.assert_awaited_once_with(
         account_id='target-id', new_password=PASSWORD, actor_account_id='actor-id', actor_session_id='session-id',
@@ -77,7 +77,7 @@ async def test_reset_requires_verified_password_permission_even_for_privileged_r
     client.reset_user_password.assert_not_awaited()
 
 
-@pytest.mark.parametrize('actor_role,in_scope,expected', [(1, False, True), (2, True, True), (2, False, False), (4, True, False)])
+@pytest.mark.parametrize('actor_role,in_scope,expected', [(1, False, True), (2, True, True), (2, False, False), (4, True, True), (5, True, True), (6, True, True), (6, False, False)])
 def test_password_action_uses_same_policy_for_employee_and_contractor_lists(actor_role, in_scope, expected):
     actor = replace(ACTOR, role_id=actor_role)
     staff = UserActionBuilder.build_list_item(actor, target_user_id='employee', target_role_id=6,
@@ -113,13 +113,61 @@ async def test_contractor_password_reset_is_rejected_for_every_business_status(s
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('role_id,status', [(role, 'active') for role in range(3, 9)] + [(1, 'inactive'), (1, 'review'), (2, 'inactive')])
-async def test_only_active_privileged_roles_may_reset(setup_reset, role_id, status):
+@pytest.mark.parametrize('role_id,status', [(3, 'active'), (1, 'inactive'), (1, 'review'), (2, 'inactive'), (6, 'inactive'), (6, 'review')])
+async def test_reset_rejects_contractor_and_inactive_actors(setup_reset, role_id, status):
     uow, client = setup_reset
     with pytest.raises(Forbidden):
         await reset_user_password(uow, current_user=replace(ACTOR, role_id=role_id, status=status), user_id='employee', new_password=PASSWORD)
     client.reset_user_password.assert_not_awaited()
     uow.users.get_by_id.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('actor_role_id', [4, 5, 6])
+@pytest.mark.parametrize('target_role_id', [6, 7])
+async def test_granted_staff_permission_resets_real_hierarchy_descendant(setup_reset, actor_role_id, target_role_id):
+    from app.domain.iam_roles import technical_role_name
+
+    uow, client = setup_reset
+    actor = replace(ACTOR, user_id='manager', role_id=actor_role_id, system_role=technical_role_name(actor_role_id))
+    users = {
+        'manager': User(id='manager', id_role=actor_role_id, status='active'),
+        'employee': User(id='employee', id_role=target_role_id, status='active'),
+        'peer': User(id='peer', id_role=6, status='active'),
+    }
+    uow.users.get_by_id.side_effect = users.get
+    uow.users.list_active_units.return_value = [(10, None), (11, 10), (12, 11), (13, 10)]
+    # A general department membership must not expand management past the deeper assigned unit.
+    uow.users.list_active_unit_memberships.return_value = [('manager', 10), ('manager', 11), ('employee', 12), ('peer', 13)]
+    client.get_credential_state.return_value = SimpleNamespace(id='target-id', login='employee', role=technical_role_name(target_role_id))
+    assert await resolve_password_reset_scope(uow.users, current_user=actor) == {'employee'}
+    await reset_user_password(uow, current_user=actor, user_id='employee', new_password=PASSWORD)
+    client.reset_user_password.assert_awaited_once_with(
+        account_id='target-id', new_password=PASSWORD, actor_account_id='actor-id', actor_session_id='session-id',
+        subordinate_scope_verified=True,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('memberships', [
+    [('manager', 11), ('employee', 13)],  # sibling branch
+    [('manager', 11), ('employee', 20)],  # another department
+    [('manager', 11), ('employee', 11)],  # same-role peer
+    [('manager', 11), ('employee', 10)],  # ancestor
+    [('employee', 12)], [('manager', 11)], [],  # missing active membership
+    [('manager', 11), ('employee', 999)],  # inactive/absent unit
+])
+async def test_granted_permission_never_resets_outside_subordinates(setup_reset, memberships):
+    uow, client = setup_reset
+    actor = replace(ACTOR, user_id='manager', role_id=6, system_role='economist')
+    users = {user_id: User(id=user_id, id_role=6, status='active') for user_id in ('manager', 'employee')}
+    uow.users.get_by_id.side_effect = users.get
+    uow.users.list_active_units.return_value = [(10, None), (11, 10), (12, 11), (13, 10), (20, None)]
+    uow.users.list_active_unit_memberships.return_value = memberships
+    with pytest.raises(Forbidden):
+        await reset_user_password(uow, current_user=actor, user_id='employee', new_password=PASSWORD)
+    client.get_credential_state.assert_not_awaited()
+    client.reset_user_password.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -144,8 +192,8 @@ async def test_missing_or_mismatched_identity_never_resets_another_account(setup
         with pytest.raises(Conflict):
             await reset_user_password(uow, current_user=ACTOR, user_id='employee', new_password=PASSWORD)
     uow.user_auth_accounts.get_by_user_provider.return_value = SimpleNamespace(is_active=True, external_subject_id='target-id')
-    for login, role in [('different-user', 'economist'), ('employee', 'superadmin')]:
-        client.get_credential_state.return_value = SimpleNamespace(login=login, role=role)
+    for account_id, login, role in [('wrong-account', 'employee', 'economist'), ('target-id', 'different-user', 'economist'), ('target-id', 'employee', 'superadmin')]:
+        client.get_credential_state.return_value = SimpleNamespace(id=account_id, login=login, role=role)
         with pytest.raises(Conflict):
             await reset_user_password(uow, current_user=ACTOR, user_id='employee', new_password=PASSWORD)
     client.reset_user_password.assert_not_awaited()

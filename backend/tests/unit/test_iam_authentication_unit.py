@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwt
+import jwt
 
 from app.api import dependencies
 from app.core.config import settings
@@ -66,6 +66,12 @@ def test_decodes_iam_rs256_claims_without_network_calls(rsa_keys) -> None:
     assert claims.permissions == frozenset({PermissionCodes.REQUESTS_READ})
 
 
+def test_retired_permissions_in_signed_token_are_ignored_without_breaking_login(rsa_keys):
+    from app.domain.permissions import RETIRED_PERMISSIONS
+    claims = decode_iam_access_token(_token(rsa_keys, permissions=[PermissionCodes.REQUESTS_READ, *RETIRED_PERMISSIONS]))
+    assert claims.permissions == frozenset({PermissionCodes.REQUESTS_READ})
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -85,7 +91,7 @@ def test_rejects_invalid_or_expired_claims(rsa_keys, overrides) -> None:
 
 def test_rejects_unknown_kid_and_symmetric_algorithm(rsa_keys, caplog) -> None:
     token_with_wrong_kid = jwt.encode(
-        jwt.get_unverified_claims(_token(rsa_keys)),
+        jwt.decode(_token(rsa_keys), options={"verify_signature": False}),
         rsa_keys,
         algorithm="RS256",
         headers={"kid": "unknown"},
@@ -94,7 +100,7 @@ def test_rejects_unknown_kid_and_symmetric_algorithm(rsa_keys, caplog) -> None:
         decode_iam_access_token(token_with_wrong_kid)
 
     symmetric = jwt.encode(
-        jwt.get_unverified_claims(_token(rsa_keys)),
+        jwt.decode(_token(rsa_keys), options={"verify_signature": False}),
         "x" * 64,
         algorithm="HS256",
         headers={"kid": "test-kid"},
@@ -118,7 +124,7 @@ def test_accepts_active_and_retiring_keys_during_overlap(rsa_keys, monkeypatch) 
     ).decode("utf-8")
     monkeypatch.setattr(settings, "iam_signing_verification_keys", {"old-kid": old_public})
     old_token = jwt.encode(
-        jwt.get_unverified_claims(_token(rsa_keys)),
+        jwt.decode(_token(rsa_keys), options={"verify_signature": False}),
         old_private,
         algorithm="RS256",
         headers={"kid": "old-kid"},
@@ -164,7 +170,7 @@ def test_rejects_signature_from_wrong_rsa_private_key(rsa_keys) -> None:
         serialization.NoEncryption(),
     ).decode("utf-8")
     token = jwt.encode(
-        jwt.get_unverified_claims(_token(rsa_keys)),
+        jwt.decode(_token(rsa_keys), options={"verify_signature": False}),
         wrong_private,
         algorithm="RS256",
         headers={"kid": "test-kid"},
@@ -178,12 +184,30 @@ def test_rejects_signature_from_wrong_rsa_private_key(rsa_keys) -> None:
     ["sub", "sid", "role", "permissions", "iat", "exp", "iss", "aud"],
 )
 def test_requires_all_registered_iam_claims(rsa_keys, missing_claim: str) -> None:
-    payload = jwt.get_unverified_claims(_token(rsa_keys))
+    payload = jwt.decode(_token(rsa_keys), options={"verify_signature": False})
     payload.pop(missing_claim)
     token = jwt.encode(payload, rsa_keys, algorithm="RS256", headers={"kid": "test-kid"})
 
     with pytest.raises(Unauthorized):
         decode_iam_access_token(token)
+
+
+def test_der_public_key_cannot_be_used_as_hmac_secret(rsa_keys):
+    import base64
+    import hashlib
+    import hmac
+    import json
+
+    key = serialization.load_pem_private_key(rsa_keys.encode(), password=None)
+    public_der = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    payload = jwt.decode(_token(rsa_keys), options={"verify_signature": False})
+    def part(value):
+        return base64.urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).rstrip(b'=')
+    signing_input = part({'alg': 'HS256', 'typ': 'JWT', 'kid': 'test-kid'}) + b'.' + part(payload)
+    signature = base64.urlsafe_b64encode(hmac.new(public_der, signing_input, hashlib.sha256).digest()).rstrip(b'=')
+    forged = (signing_input + b'.' + signature).decode()
+    with pytest.raises(Unauthorized):
+        decode_iam_access_token(forged)
 
 
 @pytest.mark.asyncio

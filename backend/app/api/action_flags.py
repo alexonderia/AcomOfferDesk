@@ -34,8 +34,6 @@ def serialize_permissions(current_user: CurrentUser) -> list[str]:
 
 
 def _can_manage_subordinate_target(current_user: CurrentUser, *, target_role_id: int) -> bool:
-    if has_permission(current_user, PermissionCodes.PROFILE_MANAGE_ANY):
-        return target_role_id in SUBORDINATE_PROFILE_ROLE_IDS
     if current_user.role_id == settings.superadmin_role_id:
         return target_role_id in SUBORDINATE_PROFILE_ROLE_IDS
     if current_user.role_id == settings.project_manager_role_id:
@@ -270,9 +268,12 @@ class UserActionBuilder:
             can_update_role = False
             can_update_manager = False
         return UserActionsSchema(
+            can_manage_access=UserPolicy.can_manage_user_access(
+                current_user, target_user_id=target_user_id, target_role_id=target_role_id,
+            ),
             can_reset_password=UserPolicy.can_reset_user_password(
                 current_user, target_user_id=target_user_id, target_role_id=target_role_id,
-                is_in_department=is_in_password_reset_scope,
+                is_in_reset_scope=is_in_password_reset_scope,
             ),
             can_view_profile=can_manage_subordinate_target,
             can_update_status=can_update_status,
@@ -339,7 +340,7 @@ class ContractorActionBuilder:
         return UserActionsSchema(
             can_reset_password=target_user_id is not None and UserPolicy.can_reset_user_password(
                 current_user, target_user_id=target_user_id, target_role_id=settings.contractor_role_id,
-                is_in_department=is_in_password_reset_scope,
+                is_in_reset_scope=is_in_password_reset_scope,
             ),
             can_view_profile=UserPolicy.can_read_contractor_profile(current_user),
             can_update_role=False,

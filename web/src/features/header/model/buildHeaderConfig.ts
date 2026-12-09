@@ -1,6 +1,5 @@
 import type { HeaderConfig, HeaderMobileNavItem } from './types';
 import { ROLE } from '@shared/constants/roles';
-import { isRequestDetailsPath } from '@shared/lib/routing/parseRequestRoutes';
 type BuildHeaderConfigArgs = {
     roleId: number | null;
     pathname: string;
@@ -294,7 +293,7 @@ const resolveDefaultMobileNavItems = ({ isSuperadmin, isProjectManager, isLeadEc
     }
     return buildAdminMobileNavItems(isAdmin && canOpenUsersPage, isAdmin && canOpenHierarchyPage);
 };
-export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCreateRequest, canRegisterUser: _canRegisterUser, canOpenUsersPage, canOpenHierarchyPage, canOpenContractorsPage, canManageNormativeFiles, canViewFeedback, canViewDashboardProcess, canViewDashboardSavings, canViewDashboardPlans, breadcrumbs = [], onNavigateToDashboard, onNavigateToSavings, onNavigateToPlan, onNavigateToRequests, onNavigateToRequestCreate: _onNavigateToRequestCreate, onNavigateToAdmin, onNavigateToHierarchy, onNavigateToContractors, onNavigateToNormativeFiles, onNavigateToAdminCreate: _onNavigateToAdminCreate, onNavigateBackToRequests: _onNavigateBackToRequests, }: BuildHeaderConfigArgs): HeaderConfig => {
+const buildBaseHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCreateRequest, canRegisterUser: _canRegisterUser, canOpenUsersPage, canOpenHierarchyPage, canOpenContractorsPage, canManageNormativeFiles, canViewFeedback, canViewDashboardProcess, canViewDashboardSavings, canViewDashboardPlans, breadcrumbs = [], onNavigateToDashboard, onNavigateToSavings, onNavigateToPlan, onNavigateToRequests, onNavigateToRequestCreate: _onNavigateToRequestCreate, onNavigateToAdmin, onNavigateToHierarchy, onNavigateToContractors, onNavigateToNormativeFiles, onNavigateToAdminCreate: _onNavigateToAdminCreate, onNavigateBackToRequests: _onNavigateBackToRequests, }: BuildHeaderConfigArgs): HeaderConfig => {
     const isSuperadmin = roleId === ROLE.SUPERADMIN;
     const isAdmin = roleId === ROLE.ADMIN;
     const isSecurityOfficer = roleId === ROLE.SECURITY_OFFICER;
@@ -309,64 +308,17 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
         normativeFilesActive: isNormativeFilesPage,
         onNavigateToNormativeFiles,
     };
-    const isAdminPage = pathname === '/admin';
-    const isHierarchyPage = pathname === '/admin/hierarchy';
-    const isRequestDetailsPage = isRequestDetailsPath(pathname);
-    const isOfferWorkspacePage = /^\/offers\/\d+\/workspace$/.test(pathname);
-    const isResponsibilityDashboard = (isProjectManager || isLeadEconomist || isEconomist) && canViewDashboardProcess && pathname === '/pm-dashboard';
-    const isResponsibilitySavings = (isProjectManager || isLeadEconomist || isEconomist) && canViewDashboardSavings && pathname === '/pm-dashboard/savings';
-    const isResponsibilityPlan = isLeadLike && canViewDashboardPlans && pathname === '/pm-dashboard/plan';
-    const isResponsibilityRequestsPage = (isProjectManager || isLeadEconomist) && (pathname.startsWith('/requests') || isOfferWorkspacePage);
-    const isResponsibilityEmployeesPage = (isProjectManager || isLeadEconomist) && pathname.startsWith('/admin');
-    const isResponsibilityContractorsPage = (isProjectManager || isLeadEconomist) && pathname.startsWith('/contractors');
-    const isSuperadminDashboard = isSuperadmin && canViewDashboardProcess && pathname === '/pm-dashboard';
-    const isSuperadminSavings = isSuperadmin && canViewDashboardSavings && pathname === '/pm-dashboard/savings';
-    const isSuperadminPlan = isSuperadmin && canViewDashboardPlans && pathname === '/pm-dashboard/plan';
-    const isSuperadminRequestsPage = isSuperadmin && (pathname.startsWith('/requests') || isOfferWorkspacePage);
-    const isSuperadminUsersPage = isSuperadmin && isAdminPage;
-    const isSuperadminHierarchyPage = isSuperadmin && isHierarchyPage;
-    const isAdminUsersPage = isAdmin && isAdminPage;
-    const isAdminHierarchyPage = isAdmin && isHierarchyPage;
-    const isSecurityOfficerContractorsPage = isSecurityOfficer && pathname.startsWith('/contractors');
-    const isLeadRequestsTab = isLeadLike && (pathname.startsWith('/requests') || isOfferWorkspacePage);
-    const isLeadEconomistsTab = isLeadLike && pathname.startsWith('/admin');
-    const isLeadPlanTab = isLeadLike && pathname === '/pm-dashboard/plan';
-    const isLeadDashboardTab = isEconomist
-        && ((canViewDashboardProcess && pathname === '/pm-dashboard')
-            || (canViewDashboardSavings && pathname === '/pm-dashboard/savings'));
     const hasEconomistDashboardNav = canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans;
-    const canUseLeadTabs = isLeadLike
-        && !isProjectManager
-        && !isLeadEconomist
-        && (isLeadRequestsTab || isLeadEconomistsTab || isLeadPlanTab || isLeadDashboardTab)
-        && hasEconomistDashboardNav
-        && (canOpenUsersPage || isEconomist);
-    const canUseEconomistTabs = isEconomist
-        && (pathname.startsWith('/requests') || pathname.startsWith('/admin') || pathname.startsWith('/contractors') || isOfferWorkspacePage)
-        && canOpenUsersPage;
-    const canUseOperatorTabs = isOperator && pathname.startsWith('/requests');
-    const canUseSecurityOfficerTabs = isSecurityOfficer && canOpenContractorsPage && isSecurityOfficerContractorsPage;
+    // A role's menu is selected by permissions; the current page only selects its active item.
+    const canUseLeadTabs = isEconomist && hasEconomistDashboardNav;
+    const canUseEconomistTabs = isEconomist && canOpenUsersPage;
+    const canUseOperatorTabs = isOperator;
+    const canUseSecurityOfficerTabs = isSecurityOfficer && canOpenContractorsPage;
     const canUseProjectManagerTabs = (isProjectManager || isLeadEconomist)
         && (canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans || canOpenContractorsPage)
-        && (isResponsibilityDashboard
-            || isResponsibilitySavings
-            || isResponsibilityPlan
-            || isResponsibilityRequestsPage
-            || isResponsibilityEmployeesPage
-            || isResponsibilityContractorsPage
-            || isNormativeFilesPage)
         && (canOpenUsersPage || canOpenContractorsPage);
     const canUseSuperadminTabs = isSuperadmin
-        && (canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans || canOpenUsersPage || canOpenHierarchyPage || canViewFeedback)
-        && (isSuperadminDashboard
-            || isSuperadminSavings
-            || isSuperadminPlan
-            || isSuperadminRequestsPage
-            || isSuperadminUsersPage
-            || isSuperadminHierarchyPage
-            || pathname === '/admin/system'
-            || (canViewFeedback && pathname === '/feedback')
-            || isNormativeFilesPage);
+        && (canViewDashboardProcess || canViewDashboardSavings || canViewDashboardPlans || canOpenUsersPage || canOpenHierarchyPage || canViewFeedback);
     const defaultMobileNavItems = resolveDefaultMobileNavItems({
         isSuperadmin,
         isProjectManager,
@@ -403,19 +355,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
                 ...(canViewFeedback ? [{ key: 'feedback-inbox', label: 'Отзывы пользователей', to: '/feedback' }] : []),
             ],
             tabs,
-            activeTab: pathname === '/admin/system' ? 'system' : pathname === '/feedback' && canViewFeedback ? 'feedback-inbox' : isSuperadminDashboard
-                ? 'dashboard'
-                : isSuperadminSavings
-                    ? 'savings'
-                    : isSuperadminPlan
-                        ? 'plan'
-                        : isSuperadminHierarchyPage
-                            ? 'hierarchy'
-                            : isSuperadminUsersPage
-                                ? 'users'
-                                : isNormativeFilesPage
-                                    ? 'normative'
-                                    : 'requests',
             onTabChange: canUseSuperadminTabs
                 ? (value) => {
                     if (value === 'dashboard' && canViewDashboardProcess) {
@@ -465,21 +404,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
                 ...(canOpenHierarchyPage ? [{ key: 'hierarchy', value: 'hierarchy', label: LABELS.hierarchy }] : []),
                 ...(canOpenContractorsPage ? [{ key: 'contractors', value: 'contractors', label: LABELS.contractors }] : []),
             ],
-            activeTab: isResponsibilityDashboard
-                ? 'dashboard'
-                : isResponsibilitySavings
-                    ? 'savings'
-                    : isResponsibilityPlan
-                        ? 'plan'
-                        : isHierarchyPage
-                            ? 'hierarchy'
-                            : isResponsibilityEmployeesPage
-                                ? 'employees'
-                                : isResponsibilityContractorsPage
-                                    ? 'contractors'
-                                    : isNormativeFilesPage
-                                        ? 'normative'
-                                        : 'requests',
             onTabChange: (value) => {
                 if (value === 'dashboard' && canViewDashboardProcess) {
                     onNavigateToDashboard();
@@ -515,25 +439,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             ...normativeNavProps,
         };
     }
-    if (isRequestDetailsPage
-        && !isSuperadmin
-        && !canUseProjectManagerTabs
-        && !canUseLeadTabs
-        && !canUseEconomistTabs
-        && !canUseOperatorTabs) {
-        return {
-            mode: 'sidebar',
-            breadcrumbs,
-            tabs: [],
-            actions: [],
-            mobileNavItems: defaultMobileNavItems,
-            showFeedback: true,
-            showRoleGuide: true,
-            showProfile: true,
-            showLogout: true,
-            ...normativeNavProps,
-        };
-    }
     if (canUseLeadTabs) {
         return {
             mode: 'sidebar',
@@ -548,19 +453,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
                 ...(canOpenHierarchyPage ? [{ key: 'hierarchy', value: 'hierarchy', label: LABELS.hierarchy }] : []),
                 ...(canOpenContractorsPage ? [{ key: 'contractors', value: 'contractors', label: LABELS.contractors }] : []),
             ],
-            activeTab: isResponsibilityDashboard
-                ? 'dashboard'
-                : isResponsibilitySavings
-                    ? 'savings'
-                    : isResponsibilityPlan
-                        ? 'plan'
-                        : isHierarchyPage
-                            ? 'hierarchy'
-                            : pathname === '/admin'
-                                ? 'economists'
-                                : pathname.startsWith('/contractors')
-                                    ? 'contractors'
-                                    : 'requests',
             onTabChange: (value) => {
                 if (value === 'dashboard' && canViewDashboardProcess) {
                     onNavigateToDashboard();
@@ -610,19 +502,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
                 ...(canOpenHierarchyPage ? [{ key: 'hierarchy', value: 'hierarchy', label: LABELS.hierarchy }] : []),
                 ...(canOpenContractorsPage ? [{ key: 'contractors', value: 'contractors', label: LABELS.contractors }] : []),
             ],
-            activeTab: isResponsibilityDashboard
-                ? 'dashboard'
-                : isResponsibilitySavings
-                    ? 'savings'
-                    : isResponsibilityPlan
-                        ? 'plan'
-                        : isHierarchyPage
-                            ? 'hierarchy'
-                            : pathname.startsWith('/admin')
-                                ? 'economists'
-                                : pathname.startsWith('/contractors')
-                                    ? 'contractors'
-                                    : 'requests',
             onTabChange: (value) => {
                 if (value === 'dashboard' && canViewDashboardProcess) {
                     onNavigateToDashboard();
@@ -664,7 +543,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             breadcrumbs,
             mobileNavItems: buildOperatorMobileNavItems(),
             tabs: [{ key: 'requests', value: 'requests', label: LABELS.requests }],
-            activeTab: 'requests',
             onTabChange: () => {
                 onNavigateToRequests();
             },
@@ -682,7 +560,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             breadcrumbs,
             mobileNavItems: buildSecurityOfficerMobileNavItems(canOpenContractorsPage),
             tabs: [{ key: 'contractors', value: 'contractors', label: LABELS.contractors }],
-            activeTab: 'contractors',
             onTabChange: () => {
                 onNavigateToContractors();
             },
@@ -694,7 +571,7 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             ...normativeNavProps,
         };
     }
-    if (isAdminUsersPage || isAdminHierarchyPage) {
+    if (isAdmin && (canOpenUsersPage || canOpenHierarchyPage)) {
         const tabs = [
             ...(canOpenUsersPage ? [{ key: 'users', value: 'users', label: LABELS.users }] : []),
             ...(canOpenHierarchyPage ? [{ key: 'hierarchy', value: 'hierarchy', label: LABELS.hierarchy }] : []),
@@ -704,7 +581,6 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
             breadcrumbs,
             mobileNavItems: buildAdminMobileNavItems(canOpenUsersPage, canOpenHierarchyPage),
             tabs,
-            activeTab: isAdminHierarchyPage ? 'hierarchy' : 'users',
             onTabChange: (value) => {
                 if (value === 'users' && canOpenUsersPage) {
                     onNavigateToAdmin();
@@ -734,4 +610,56 @@ export const buildHeaderConfig = ({ roleId, pathname, canCreateRequest: _canCrea
         showLogout: true,
         ...normativeNavProps,
     };
+};
+
+const resolveActiveTab = (args: BuildHeaderConfigArgs, config: HeaderConfig): string | undefined => {
+    const { pathname } = args;
+    if (pathname === '/admin/system' && args.roleId === ROLE.SUPERADMIN) return 'system';
+    if (pathname.startsWith('/feedback') && args.canViewFeedback) return 'feedback-inbox';
+    if (pathname.startsWith('/contractors') && args.canOpenContractorsPage) {
+        return config.tabs.some((tab) => tab.key === 'users') ? 'users' : 'contractors';
+    }
+    if (pathname === '/normative-files' && args.canManageNormativeFiles) return 'normative';
+    if (pathname === '/admin/hierarchy' && args.canOpenHierarchyPage) return 'hierarchy';
+    if (pathname === '/admin' && args.canOpenUsersPage) {
+        return config.tabs.find((tab) => ['users', 'employees', 'economists'].includes(tab.key))?.value;
+    }
+    if (pathname === '/pm-dashboard/savings' && args.canViewDashboardSavings) return 'savings';
+    if (pathname === '/pm-dashboard/plan' && args.canViewDashboardPlans) return 'plan';
+    if (pathname === '/pm-dashboard' && args.canViewDashboardProcess) return 'dashboard';
+    if ((pathname.startsWith('/requests') || /^\/offers\/\d+\/workspace$/.test(pathname))
+        && config.tabs.some((tab) => tab.value === 'requests')) return 'requests';
+    return undefined;
+};
+
+export const buildHeaderConfig = (args: BuildHeaderConfigArgs): HeaderConfig => {
+    const config = buildBaseHeaderConfig(args);
+    if (config.mode === 'hidden') return config;
+
+    // Individual grants must remain reachable in every role's navigation layout.
+    const contractorsInUsers = config.tabs.some((tab) => tab.key === 'users');
+    const showSeparateContractors = args.canOpenContractorsPage && !contractorsInUsers;
+    const sidebarItems = [...(config.sidebarItems ?? [])];
+    if (showSeparateContractors && !config.tabs.some((tab) => tab.key === 'contractors')
+        && !sidebarItems.some((item) => item.key === 'contractors')) {
+        sidebarItems.push({ key: 'contractors', label: LABELS.contractors, to: '/contractors' });
+    }
+    const mobileNavItems = config.mobileNavItems ?? [];
+    const catalogLinks: HeaderMobileNavItem[] = [
+        ...(showSeparateContractors && !mobileNavItems.some((item) => item.key === 'contractors')
+            ? [{ key: 'contractors', label: LABELS.contractors, to: '/contractors' }] : []),
+        ...(args.canManageNormativeFiles && !mobileNavItems.some((item) => item.key === 'normative')
+            ? [{ key: 'normative', label: LABELS.normative, to: '/normative-files' }] : []),
+    ];
+    const withCatalogs = mobileNavItems.map((item) => {
+        if (item.key !== 'more') return item;
+        const children = (item.children ?? []).filter((child) => child.key !== 'contractors' && child.key !== 'normative');
+        const index = children.findIndex((child) => ['guide', 'feedback', 'logout'].includes(child.key));
+        children.splice(index < 0 ? children.length : index, 0, ...catalogLinks);
+        return { ...item, children };
+    });
+    if (!withCatalogs.some((item) => item.key === 'more') && catalogLinks.length > 0) {
+        withCatalogs.push({ key: 'more', label: LABELS.more, children: catalogLinks });
+    }
+    return { ...config, activeTab: resolveActiveTab(args, config), sidebarItems, mobileNavItems: withCatalogs };
 };

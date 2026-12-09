@@ -18,7 +18,7 @@ export const HierarchyProfileProvider = ({ children }: { children: ReactNode }) 
   const { session } = useAuth();
   const [member, setMember] = useState<UnitMember | null>(null);
   const canOpenEmployeeCard = hasPermission(session, 'users.read');
-  const canOpenContractorCard = hasPermission(session, 'contractors.profile.read');
+  const canOpenContractorCard = (hasPermission(session, 'contractors.profile.read') || hasPermission(session, 'company_contacts.manage_any'));
   const profileAction = useCallback((selected: UnitMember) => {
     const canOpen = selected.role_id === ROLE.CONTRACTOR ? canOpenContractorCard : canOpenEmployeeCard;
     return canOpen ? () => setMember(selected) : undefined;

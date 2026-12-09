@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from iam_app.core.config import settings
 from iam_app.core.security import pkce_s256
@@ -36,6 +36,54 @@ async def _create_account(service: IamService, *, login: str = "grants.user") ->
         auth_status="active",
     )
     return account_id
+
+
+@pytest.mark.asyncio
+async def test_scoped_updates_do_not_restore_revoked_grants_from_stale_snapshot(session):
+    service = IamService(session)
+    account_id = await _create_account(service)
+    await service.replace_account_permission_grants(account_id=account_id, permission_names=['offers.accept', 'requests.update'])
+    # Both Acom management families have read the same old state.
+    first_snapshot = await service.get_account_permissions(account_id=account_id)
+    second_snapshot = await service.get_account_permissions(account_id=account_id)
+    assert first_snapshot == second_snapshot
+    await service.replace_account_permission_grants(account_id=account_id, permission_names=[], managed_permission_names=['offers.accept'])
+    result = await service.replace_account_permission_grants(account_id=account_id, permission_names=['requests.update'], managed_permission_names=['requests.update'])
+    assert result.individually_granted_permissions == ['requests.update']
+    assert 'offers.accept' not in result.effective_permissions
+    assert set(ROLE_PERMISSIONS).issubset(result.effective_permissions)
+
+
+@pytest.mark.asyncio
+async def test_scoped_update_rejects_permissions_outside_managed_set(session):
+    service = IamService(session)
+    account_id = await _create_account(service)
+    with pytest.raises(Conflict):
+        await service.replace_account_permission_grants(account_id=account_id, permission_names=['offers.accept'], managed_permission_names=['requests.update'])
+    assert not (await service.get_account_permissions(account_id=account_id)).individually_granted_permissions
+
+
+@pytest.mark.asyncio
+async def test_scoped_grant_api_preserves_other_family_and_requires_internal_auth(session):
+    import httpx
+    from iam_app.db import get_session
+
+    service = IamService(session)
+    account_id = await _create_account(service)
+    await service.replace_account_permission_grants(account_id=account_id, permission_names=['offers.accept', 'requests.update'])
+    async def db_override():
+        yield session
+    app.dependency_overrides[get_session] = db_override
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://testserver') as client:
+            path = f'/internal/accounts/{account_id}/permission-grants'
+            payload = {'permissions': ['offers.accept'], 'managed_permissions': ['offers.accept']}
+            assert (await client.put(path, json=payload)).status_code == 403
+            response = await client.put(path, json=payload, headers={'X-Acom-Service-Token': settings.internal_service_token})
+            assert response.status_code == 200
+            assert set(response.json()['individually_granted_permissions']) == {'offers.accept', 'requests.update'}
+    finally:
+        app.dependency_overrides.pop(get_session, None)
 
 
 @pytest.mark.asyncio

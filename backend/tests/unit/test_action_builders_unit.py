@@ -303,7 +303,6 @@ def test_user_action_builder_hierarchy_peer_cannot_manage_status_or_role(make_cu
         permissions={
             PermissionCodes.USERS_STATUS_UPDATE,
             PermissionCodes.USERS_ROLE_UPDATE_ECONOMY,
-            PermissionCodes.USERS_MANAGER_UPDATE,
         },
     )
 
@@ -327,7 +326,7 @@ def test_user_action_builder_profile_manage_any_does_not_allow_status_for_non_su
         role_id=settings.lead_economist_role_id,
         permissions={
             PermissionCodes.USERS_STATUS_UPDATE,
-            PermissionCodes.PROFILE_MANAGE_ANY,
+            "profile.manage_any",
         },
     )
 
@@ -342,13 +341,13 @@ def test_user_action_builder_profile_manage_any_does_not_allow_status_for_non_su
     assert actions.can_view_profile is True
 
 
-def test_user_action_builder_profile_manage_any_does_not_allow_lead_status_for_lead_economist(make_current_user):
+def test_retired_profile_permission_does_not_open_peer_lead_profile(make_current_user):
     lead_economist = make_current_user(
         user_id="le-1",
         role_id=settings.lead_economist_role_id,
         permissions={
             PermissionCodes.USERS_STATUS_UPDATE,
-            PermissionCodes.PROFILE_MANAGE_ANY,
+            "profile.manage_any",
         },
     )
 
@@ -360,7 +359,7 @@ def test_user_action_builder_profile_manage_any_does_not_allow_lead_status_for_l
     )
 
     assert actions.can_update_status is False
-    assert actions.can_view_profile is True
+    assert actions.can_view_profile is False
 
 
 def test_user_action_builder_hierarchy_subordinate_can_manage_status_and_role(make_current_user):
@@ -370,7 +369,6 @@ def test_user_action_builder_hierarchy_subordinate_can_manage_status_and_role(ma
         permissions={
             PermissionCodes.USERS_STATUS_UPDATE,
             PermissionCodes.USERS_ROLE_UPDATE_ECONOMY,
-            PermissionCodes.USERS_MANAGER_UPDATE,
         },
     )
 
@@ -518,7 +516,6 @@ def test_user_action_builder_internal_manager_can_manage_subordinate(make_curren
         permissions={
             PermissionCodes.USERS_STATUS_UPDATE,
             PermissionCodes.USERS_ROLE_UPDATE_ECONOMY,
-            PermissionCodes.USERS_MANAGER_UPDATE,
             PermissionCodes.UNAVAILABILITY_MANAGE_SUBORDINATE,
         },
     )

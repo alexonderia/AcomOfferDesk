@@ -6,13 +6,14 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from jose import ExpiredSignatureError, JWTError, jwt
+import jwt
+from jwt import ExpiredSignatureError, PyJWTError
 
 from app.core.config import settings
 from app.core.request_id import get_request_id
 from app.domain.exceptions import AuthenticationUnavailable, Unauthorized
 from app.domain.iam_roles import local_role_id
-from app.domain.permissions import get_known_permissions
+from app.domain.permissions import RETIRED_PERMISSIONS, get_known_permissions
 
 
 AUTH_SERVICE_UNAVAILABLE_CODE = "AUTH_SERVICE_UNAVAILABLE"
@@ -79,18 +80,14 @@ def decode_iam_access_token(token: str) -> IamAccessClaims:
             issuer=settings.resolved_iam_issuer,
             audience=settings.iam_audience,
             options={
-                "require_sub": True,
-                "require_iat": True,
-                "require_exp": True,
-                "require_iss": True,
-                "require_aud": True,
+                "require": ["sub", "iat", "exp", "iss", "aud"],
             },
         )
     except ExpiredSignatureError as exc:
         raise Unauthorized("Token expired") from exc
     except Unauthorized:
         raise
-    except JWTError as exc:
+    except PyJWTError as exc:
         raise Unauthorized("Invalid token") from exc
 
     subject = str(payload.get("sub") or "").strip()
@@ -114,7 +111,7 @@ def decode_iam_access_token(token: str) -> IamAccessClaims:
     ):
         raise Unauthorized("Invalid token payload")
     permissions = frozenset(item.strip() for item in raw_permissions)
-    if not permissions.issubset(get_known_permissions()):
+    if not permissions.issubset(get_known_permissions() | RETIRED_PERMISSIONS):
         raise Unauthorized("Invalid token payload")
     raw_required_actions = payload.get("required_actions") or []
     if not isinstance(raw_required_actions, list) or not all(
@@ -126,7 +123,7 @@ def decode_iam_access_token(token: str) -> IamAccessClaims:
         session_id=session_id,
         system_role=system_role,
         role_id=role_id,
-        permissions=permissions,
+        permissions=permissions - RETIRED_PERMISSIONS,
         issued_at=issued_at,
         expires_at=expires_at,
         required_actions=frozenset(item.strip() for item in raw_required_actions),

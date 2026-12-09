@@ -27,6 +27,7 @@ describe('accountStateDraft', () => {
             unavailablePeriods: [],
             permissions: [],
             actions: {
+                manage_access: false,
                 view_profile: false,
                 update_status: false,
                 manage_contractor_unit_bindings: false,

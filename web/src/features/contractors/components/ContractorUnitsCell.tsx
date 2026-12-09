@@ -127,7 +127,7 @@ export const ContractorUnitsCell = ({ contractor, onSaved }: ContractorUnitsCell
         startIcon={<AccountTreeOutlined fontSize="small" />}
         onClick={handleOpen}
         aria-label={`root-units-${contractor.userId}`}
-        sx={{ textTransform: 'none', borderRadius: 1, minHeight: 32, whiteSpace: 'nowrap' }}
+        sx={{ textTransform: 'none', borderRadius: 1, minHeight: 32, whiteSpace: 'nowrap', fontSize: (theme) => theme.typography.body2.fontSize }}
       >
         {triggerLabel}
       </Button>

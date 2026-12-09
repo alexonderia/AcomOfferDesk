@@ -10,9 +10,10 @@ import {
   InfoRow, SourceSection, UserStatusPill,
 } from './UserCardPrimitives';
 import { UserHierarchyTree } from './UserHierarchyTree';
+import { UserAccessButton } from './UserAccessButton';
 
 type EmployeeCardUser = Pick<UserListItem, 'user_id' | 'status' | 'full_name' | 'phone' | 'mail' | 'email_verified'>
-  & Partial<Pick<UserListItem, 'units_count' | 'managers_count' | 'subordinates_count'>>;
+  & Partial<Pick<UserListItem, 'units_count' | 'managers_count' | 'subordinates_count' | 'actions'>>;
 
 export const EmployeeCardDialog = ({
   open, onClose, user, error, onRetry, hierarchy, unitsTree,
@@ -44,7 +45,11 @@ export const EmployeeCardDialog = ({
                 <CircularProgress size={20} /><Typography>Загрузка карточки сотрудника…</Typography>
               </Stack>
               : <>
-                  {headerActions}
+                  {headerActions || user.actions?.manage_access ? <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} flexWrap="wrap">
+                    {headerActions}
+                    {open ? <UserAccessButton key={user.user_id} userId={user.user_id} fullName={user.full_name}
+                      canManageAccess={user.actions?.manage_access} /> : null}
+                  </Stack> : null}
                   <Box>
                     <Stack spacing={1.2}>
                       <SourceSection title="Сотрудник">

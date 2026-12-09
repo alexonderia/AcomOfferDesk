@@ -121,6 +121,9 @@ def test_preview_and_creation_preserve_source_separately_and_reject_tampering(
     uow.requests.attach_hidden_file = AsyncMock()
     uow.requests.hide_from_contractors = AsyncMock()
     uow.files.get_normative_file_status = AsyncMock(return_value="actual")
+    uow.files.get_normative_file_row = AsyncMock(return_value=SimpleNamespace(id=1, file_id=1, status="actual", unit_id=1))
+    uow.users.list_active_units = AsyncMock(return_value=[(1, None)])
+    uow.users.list_active_unit_memberships = AsyncMock(return_value=[("user-1", 1)])
     uow.files.get_normative_file = AsyncMock(return_value=SimpleNamespace(id_storage_object=1, original_name="Норматив.pdf"))
     uow.files.create = AsyncMock(return_value=SimpleNamespace(id=1))
     stored = []

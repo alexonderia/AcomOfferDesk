@@ -17,6 +17,8 @@ from app.repositories.user_auth_accounts import UserAuthAccountRepository
 from app.repositories.users import UserRepository
 from app.services.department_scope import DepartmentScopeService
 from app.services.iam_permission_grants import IamPermissionGrantsService
+from app.domain.policies import UserPolicy
+from app.services.user_access import ensure_target_grants_read_access
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,14 +64,16 @@ class UserDepartmentDelegationsService:
         current_user: CurrentUser,
         target_user_id: str,
     ) -> DepartmentDelegationUserState:
+        UserPolicy.ensure_can_access_individual_grants(current_user)
         target_user = await self._users.get_by_id(target_user_id)
         if target_user is None:
-            raise NotFound("User not found")
+            raise NotFound("Пользователь не найден")
 
         can_manage = await self._resolve_can_manage_target(
             current_user=current_user,
             target_user_id=target_user.id,
         )
+        await ensure_target_grants_read_access(users=self._users, current_user=current_user, target_user_id=target_user.id, can_manage=can_manage)
         iam_account_id = await self._get_iam_account_id_for_user(user_id=target_user.id)
 
         permissions = IamAccountPermissions(frozenset(), frozenset(), frozenset())
@@ -77,6 +81,7 @@ class UserDepartmentDelegationsService:
         if iam_account_id is None:
             warning = "У пользователя отсутствует активная привязка IAM"
         else:
+            await self._iam_permission_grants.verify_target_identity(account_id=iam_account_id, user_id=target_user.id, role_id=target_user.id_role)
             permissions = await self._iam_permission_grants.get(
                 account_id=iam_account_id,
             )
@@ -99,21 +104,23 @@ class UserDepartmentDelegationsService:
         target_user_id: str,
         requested_access_codes: list[str],
     ) -> DepartmentDelegationUserState:
+        UserPolicy.ensure_can_access_individual_grants(current_user)
         target_user = await self._users.get_by_id(target_user_id)
         if target_user is None:
-            raise NotFound("User not found")
+            raise NotFound("Пользователь не найден")
 
         can_manage = await self._resolve_can_manage_target(
             current_user=current_user,
             target_user_id=target_user.id,
         )
         if not can_manage:
-            raise Forbidden("Insufficient permissions to manage department delegations")
+            raise Forbidden("Недостаточно прав для изменения доступов подразделения")
 
         iam_account_id = await self._get_iam_account_id_for_user(user_id=target_user.id)
         if iam_account_id is None:
             raise Conflict("У пользователя отсутствует активная привязка IAM")
 
+        await self._iam_permission_grants.verify_target_identity(account_id=iam_account_id, user_id=target_user.id, role_id=target_user.id_role)
         normalized_requested = self._normalize_requested_codes(requested_access_codes)
         requested_permissions = frozenset(
             DEPARTMENT_DELEGATION_ROLE_TO_PERMISSION[role_code]
@@ -179,7 +186,7 @@ class UserDepartmentDelegationsService:
         }
         unknown = sorted(normalized - allowed_codes)
         if unknown:
-            raise Conflict(f"Unsupported delegation role code(s): {', '.join(unknown)}")
+            raise Conflict("Выбраны неизвестные доступы. Обновите страницу и повторите сохранение.")
         return normalized
 
     def _build_accesses(

@@ -7,6 +7,7 @@ from app.domain.permissions import PermissionCodes
 from app.domain.policies import CurrentUser, RequestPolicy, UserPolicy
 from app.services.contractor_units import ContractorUnitService
 from app.services.department_scope import DepartmentScopeService
+from app.services.normative_files import NormativeFileService
 from app.services.unit_hierarchy import UnitHierarchyService
 from typing import TYPE_CHECKING
 
@@ -23,7 +24,7 @@ class FileDownloadService:
         uow = self._uow
         can_download_business_files = has_permission(current_user, PermissionCodes.FILES_DOWNLOAD)
         if not can_download_business_files and not any(has_permission(current_user, permission) for permission in (
-            PermissionCodes.NORMATIVE_FILES_READ, PermissionCodes.REQUESTS_READ, PermissionCodes.DEPARTMENT_REQUESTS_READ,
+            PermissionCodes.NORMATIVE_FILES_READ, PermissionCodes.NORMATIVE_FILES_MANAGE, PermissionCodes.REQUESTS_READ, PermissionCodes.DEPARTMENT_REQUESTS_READ,
             PermissionCodes.FEEDBACK_READ,
         )):
             raise Forbidden("Insufficient permissions for file download")
@@ -43,7 +44,18 @@ class FileDownloadService:
         elif not is_normative_file and not can_download_business_files:
             raise Forbidden("Insufficient permissions for file download")
         elif is_normative_file:
-            UserPolicy.ensure_can_view_normative_files(current_user)
+            service = NormativeFileService(uow.files, users=uow.users)
+            ids = await uow.files.get_normative_ids_by_file_id(file_id=file_id)
+            if not ids:
+                raise Forbidden("Нормативный документ недоступен")
+            for normative_id in ids:
+                try:
+                    await service.ensure_can_download(current_user=current_user, normative_id=normative_id)
+                    break
+                except Forbidden:
+                    continue
+            else:
+                raise Forbidden("Каталог нормативов находится вне доступных подразделений")
         else:
             request_owner_user_id = await uow.requests.get_request_owner_id_by_request_file_id(file_id=file_id)
             offer_owner_user_id = await uow.offers.get_request_owner_id_by_offer_file_id(file_id=file_id)

@@ -59,7 +59,10 @@ const responses = {
     '/api/v1/auth/capabilities': { data: { email_enabled: false }, email_enabled: false },
     '/api/v1/normative-files': { data: { items: [{
                     id: 1, file_id: 1, original_name: file.name, status: 'actual', created_at: date, download_url: file.download_url,
+                    unit_id: 1, unit_name: 'Учебное подразделение',
+                    actions: { can_download: true, can_replace: true, can_update_status: true, can_assign_department: false },
                 }] } },
+    '/api/v1/normative-files/catalogs': { data: { items: [{ unit_id: 1, name: 'Учебное подразделение', can_create: true }] } },
     '/api/v1/requests/check-id': { available: true, detail: 'Номер свободен' },
     '/api/v1/requests/УЧ-001/source-files': { files: [] },
     '/api/v1/users/request-contractors': { data: { items: [company] } },
@@ -79,6 +82,16 @@ const responses = {
             legacy_hierarchy: { is_business_source: false, note: '' },
         } },
     '/api/v1/users/training-economist/hierarchy/units-tree': { data: { items: [] } },
+    '/api/v1/users/training-economist/access': { data: {
+        user_id: 'training-economist', can_manage: true, token_refresh_required: false, warning: null,
+        accesses: [
+            { code: 'requests.read', label: 'Просмотр заявок', group: 'Заявки', description: 'В допустимой области', enabled: true, granted_via_role: true, granted_individually: false },
+            { code: 'requests.create', label: 'Создание заявок', group: 'Заявки', description: 'В допустимой области', enabled: true, granted_via_role: true, granted_individually: false },
+            { code: 'department.requests.read', label: 'Просмотр заявок подразделения', group: 'Доступы подразделения', description: 'По действующему участию в объединениях', enabled: false, granted_via_role: false, granted_individually: false },
+        ].map((item) => ({ ...item, implementation_status: 'implemented', implementation_label: 'Работает',
+            assignment_guidance: 'Учебному сотруднику, который работает с заявками',
+            scope_description: 'По активным объединениям учебного сотрудника', conditions: 'Проверяется доступ к заявке и отдельные права операции' })),
+    } },
     '/api/v1/users/training-economist/delegations/department': { data: {
             user_id: 'training-economist', role_id: 6, full_name: 'Борис', can_manage: true,
             accesses: [{

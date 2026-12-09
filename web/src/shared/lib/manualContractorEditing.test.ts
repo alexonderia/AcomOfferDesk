@@ -27,6 +27,7 @@ const buildUser = (overrides: Partial<UserListItem> = {}): UserListItem => ({
   managers_count: 0,
   subordinates_count: 0,
   actions: {
+    manage_access: false,
     view_profile: true,
     update_status: true,
     manage_contractor_unit_bindings: false,

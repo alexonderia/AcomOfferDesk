@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserListItem } from '@entities/user';
 import { ROLE } from '@shared/constants/roles';
+import { normalizeUserActions } from '@shared/api/mappers';
 import { getDepartmentDelegations, updateDepartmentDelegations, type UserDepartmentDelegations } from '@shared/api/users/getDepartmentDelegations';
 import { useUserDelegations } from './useUserDelegations';
 
@@ -10,7 +11,7 @@ vi.mock('@shared/api/users/getContractorDelegations', () => ({ getContractorDele
 const toasts = vi.hoisted(() => ({ showSystemToast: vi.fn(), showErrorToast: vi.fn() }));
 vi.mock('@shared/ui/toasts', () => ({ useSystemToasts: () => toasts }));
 
-const user = (id: string) => ({ user_id: id, role_id: ROLE.ECONOMIST }) as UserListItem;
+const user = (id: string) => ({ user_id: id, role_id: ROLE.ECONOMIST, actions: normalizeUserActions() }) as UserListItem;
 const state = (id: string) => ({ userId: id, roleId: ROLE.ECONOMIST, fullName: id, canManage: true, accesses: [], tokenRefreshRequired: false, warning: null }) satisfies UserDepartmentDelegations;
 
 describe('useUserDelegations', () => {

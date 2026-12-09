@@ -41,19 +41,22 @@ function valueToText(value: unknown): string {
   return "";
 }
 
-export type DataTableColumn = {
+export type DataTableColumn<T = unknown> = {
   key: string;
   label: ReactNode;
   align?: "left" | "center" | "right";
   width?: number;
   minWidth?: number;
   fraction?: number;
+  filterKind?: TableTemplateColumn<T>["filterKind"];
+  filterOptions?: TableTemplateColumn<T>["filterOptions"];
+  getFilterValue?: TableTemplateColumn<T>["getFilterValue"];
 };
 
 type LegacyDataViewMode = "table" | "cards";
 
 type DataTableProps<T> = {
-  columns: DataTableColumn[];
+  columns: DataTableColumn<T>[];
   rows: T[];
   rowKey: (row: T) => string | number;
   renderRow: (row: T) => ReactNode[];
@@ -128,6 +131,9 @@ export function DataTable<T>({
       width: typeof column.width === "number" ? `${column.width}px` : column.fraction ? `${column.fraction}fr` : undefined,
       minWidth: column.minWidth,
       align: column.align,
+      filterKind: column.filterKind,
+      filterOptions: column.filterOptions,
+      getFilterValue: column.getFilterValue,
       renderCell: (row) => {
         const currentCells = rowContentByKey.get(String(rowKey(row))) ?? renderRow(row);
         const content = currentCells[index];
@@ -203,6 +209,7 @@ export function DataTable<T>({
                   sx={{
                     display: "grid",
                     gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(0, 1fr))`,
+                    fontSize: theme.typography.body2.fontSize,
                     border: "1px solid",
                     borderColor: "divider",
                     borderRadius: `${theme.acomShape.controlRadius}px`,

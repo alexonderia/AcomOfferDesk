@@ -8,7 +8,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import anyio
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 
 from iam_app.core.config import settings
@@ -105,8 +106,8 @@ def encode_auth_request(payload: dict[str, Any]) -> str:
 
 def decode_auth_request(token: str) -> dict[str, Any]:
     try:
-        payload = jwt.decode(token, settings.auth_request_secret, algorithms=["HS256"])
-    except JWTError as exc:
+        payload = jwt.decode(token, settings.auth_request_secret, algorithms=["HS256"], options={"require": ["iat", "exp"]})
+    except PyJWTError as exc:
         raise ValueError("invalid auth request") from exc
     if payload.get("type") != "iam_auth_request":
         raise ValueError("invalid auth request")
@@ -127,8 +128,8 @@ def encode_browser_session(*, account_id: str, password_version: int) -> str:
 
 def decode_browser_session(token: str) -> dict[str, Any]:
     try:
-        payload = jwt.decode(token, settings.auth_request_secret, algorithms=["HS256"])
-    except JWTError as exc:
+        payload = jwt.decode(token, settings.auth_request_secret, algorithms=["HS256"], options={"require": ["sub", "iat", "exp"]})
+    except PyJWTError as exc:
         raise ValueError("invalid browser session") from exc
     if payload.get("type") != "iam_browser_session":
         raise ValueError("invalid browser session")

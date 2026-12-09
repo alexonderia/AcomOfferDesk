@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote, urlencode
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 
 from app.core.config import settings
 from app.domain.exceptions import Unauthorized
@@ -87,8 +88,9 @@ def decode_iam_flow(cookie_token: str) -> IamFlowClaims:
             cookie_token,
             settings.resolved_refresh_token_secret,
             algorithms=["HS256"],
+            options={"require": ["iat", "exp"]},
         )
-    except JWTError as exc:
+    except PyJWTError as exc:
         raise Unauthorized("Invalid IAM state") from exc
     if payload.get("type") != "iam_flow":
         raise Unauthorized("Invalid IAM state")

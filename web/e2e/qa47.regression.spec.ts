@@ -14,7 +14,7 @@ test.beforeAll(async ({ browser }) => {
     await qa.setup();
 });
 test.afterAll(async () => { await qa?.close(); });
-test.afterEach(async ({}, info) => {
+test.afterEach(async (_fixtures, info) => {
     const number = Number(info.title.match(/QA47-(\d+)/)?.[1]);
     const result = { number, title: info.title, status: info.status ?? 'unknown', duration: info.duration };
     qa.results.push(result);
@@ -343,7 +343,7 @@ test('QA47-21 required fields, unique number and encoded request link', async ()
 });
 test('QA47-22 hidden, inactive and foreign contractors stay outside eligibility', async () => {
     const hidden = await qa.request('22_hidden', 'ECONOMIST', [qa.user('HIDDEN').login]);
-    const control = await qa.request('22_control');
+    await qa.request('22_control');
     const eligible = (await qa.ok('ECONOMIST', `/requests/${encoded(hidden.id)}/offers/manual/eligible-contractors`)).items.map((item: {
         user_id: string;
     }) => item.user_id);

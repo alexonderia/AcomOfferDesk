@@ -30,7 +30,7 @@ export const getDefaultPathByRole = (roleId: number, permissions: string[] = [])
     return '/admin';
   }
 
-  if (permissions.includes('contractors.read')) {
+  if ((permissions.includes('contractors.read') || permissions.includes('company_contacts.manage_any'))) {
     return '/contractors';
   }
 

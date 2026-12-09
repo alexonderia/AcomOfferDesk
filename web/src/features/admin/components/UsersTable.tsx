@@ -1,5 +1,5 @@
 import { useUserDelegations } from "../model/useUserDelegations";
-﻿import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, Dialog, DialogContent, Divider, FormControlLabel, FormGroup, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import { UserPasswordResetButton } from "@shared/components/UserPasswordResetButton";

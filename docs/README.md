@@ -24,6 +24,8 @@
 
 - [IAM, BFF, регистрация, сессии и пароли](security/auth-and-onboarding.md)
 - [Permissions, grants, unit scope и контрагенты](security/permissions-matrix.md)
+- [Очистка прав и переход на нормативы подразделений](development/permission-cleanup-plan.md)
+- [Конструктор доступов: инструкция и зависимость прав от units](security/permissions-matrix.md#конструктор-доступов-суперадминистратора)
 - [Безопасность загрузки файлов](file-security.md)
 - [Предпросмотр файлов](operations/file-preview.md)
 

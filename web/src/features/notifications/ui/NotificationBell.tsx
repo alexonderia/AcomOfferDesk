@@ -209,7 +209,9 @@ export const NotificationBell = ({
 
     try {
       await loadNotifications({ offset: 0, limit: NOTIFICATION_PAGE_SIZE });
-    } catch {}
+    } catch {
+      // Ошибка загрузки отображается в центре уведомлений через состояние hook.
+    }
   };
 
   const handleNotificationClick = async (notification: Notification) => {
@@ -244,13 +246,17 @@ export const NotificationBell = ({
   const handleMarkAll = async () => {
     try {
       await markAllAsRead();
-    } catch {}
+    } catch {
+      // При ошибке отметки остаются прежними; запрос можно повторить.
+    }
   };
 
   const handleRetry = async () => {
     try {
       await loadNotifications({ offset: 0, limit: NOTIFICATION_PAGE_SIZE });
-    } catch {}
+    } catch {
+      // Повторная ошибка остаётся видимой в центре уведомлений.
+    }
   };
 
   const filterControls = (

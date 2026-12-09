@@ -10,7 +10,8 @@ from app.infrastructure.iam_client import IamClient
 
 
 @pytest.mark.asyncio
-async def test_iam_client_reads_and_replaces_individual_permission_grants() -> None:
+@pytest.mark.parametrize('managed', [None, frozenset({'requests.update'})])
+async def test_iam_client_reads_and_replaces_individual_permission_grants(managed) -> None:
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -34,6 +35,7 @@ async def test_iam_client_reads_and_replaces_individual_permission_grants() -> N
         updated = await client.replace_account_permission_grants(
             account_id="account-1",
             permissions=frozenset({"requests.update"}),
+            managed_permissions=managed,
         )
 
     assert fetched == updated
@@ -41,4 +43,7 @@ async def test_iam_client_reads_and_replaces_individual_permission_grants() -> N
     assert requests[0].url.path == "/internal/accounts/account-1/permissions"
     assert requests[1].method == "PUT"
     assert requests[1].url.path == "/internal/accounts/account-1/permission-grants"
-    assert json.loads(requests[1].content) == {"permissions": ["requests.update"]}
+    expected = {"permissions": ["requests.update"]}
+    if managed is not None:
+        expected['managed_permissions'] = sorted(managed)
+    assert json.loads(requests[1].content) == expected

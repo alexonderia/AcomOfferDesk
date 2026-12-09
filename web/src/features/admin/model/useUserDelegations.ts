@@ -25,6 +25,7 @@ export const useUserDelegations = (selectedUser: UserListItem | null, isContract
     }, [selectedUser?.user_id]);
 
     const shouldLoadDepartmentDelegations = Boolean(selectedUser
+        && !selectedUser.actions.manage_access
         && !isContractorsTab
         && (viewerRoleId === ROLE.SUPERADMIN
             || viewerRoleId === ROLE.ADMIN
@@ -66,6 +67,7 @@ export const useUserDelegations = (selectedUser: UserListItem | null, isContract
         };
     }, [selectedUser?.user_id, shouldLoadDepartmentDelegations]);
     const shouldLoadContractorDelegations = Boolean(selectedUser
+        && !selectedUser.actions.manage_access
         && !isContractorsTab
         && selectedUser.role_id === ROLE.LEAD_ECONOMIST
         && (viewerRoleId === ROLE.SUPERADMIN

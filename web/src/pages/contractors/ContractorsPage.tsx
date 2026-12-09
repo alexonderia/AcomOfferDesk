@@ -18,7 +18,7 @@ export const ContractorsPage = () => {
   const [isBindingsDialogOpen, setIsBindingsDialogOpen] = useState(false);
 
   const canManageContractors = hasPermission(session, 'contractors.manual.create');
-  const canManageBindings = hasPermission(session, 'contractors.units.manage');
+  const canManageBindings = (hasPermission(session, 'contractors.units.manage') || hasPermission(session, 'company_contacts.manage_any'));
 
   useSetPageBreadcrumbActions(null);
 

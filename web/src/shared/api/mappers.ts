@@ -27,6 +27,7 @@ type BackendOfferActionFlags = {
 
 
 type BackendUserActionFlags = {
+  can_manage_access?: boolean;
   can_reset_password?: boolean;
   can_view_profile?: boolean;
   can_update_status?: boolean;
@@ -67,6 +68,7 @@ export type OfferActions = {
 
 
 export type UserActions = {
+  manage_access: boolean;
   reset_password: boolean;
   view_profile: boolean;
   update_status: boolean;
@@ -107,6 +109,7 @@ export const normalizeOfferActions = (actions?: BackendOfferActionFlags): OfferA
 
 
 export const normalizeUserActions = (actions?: BackendUserActionFlags): UserActions => ({
+  manage_access: Boolean(actions?.can_manage_access),
   reset_password: Boolean(actions?.can_reset_password),
   view_profile: Boolean(actions?.can_view_profile),
   update_status: Boolean(actions?.can_update_status),

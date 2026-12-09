@@ -132,7 +132,9 @@ services:
       - project_net
 
   maintenance:
-    image: nginx:1.27-alpine
+    image: acomofferdesk-proxy:1.30.8
+    build:
+      context: ./infra/reverse-proxy
     container_name: maintenance
     restart: unless-stopped
     volumes:
@@ -150,7 +152,9 @@ services:
       - project_net
 
   gateway:
-    image: nginx:1.27-alpine
+    image: acomofferdesk-proxy:1.30.8
+    build:
+      context: ./infra/reverse-proxy
     container_name: gateway
     restart: unless-stopped
     volumes:

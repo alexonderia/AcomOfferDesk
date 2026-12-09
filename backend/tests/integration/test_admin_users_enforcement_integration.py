@@ -954,126 +954,13 @@ def test_user_without_role_update_permission_cannot_change_role(
     assert response.status_code == 403
 
 
-def test_project_manager_can_update_subordinate_manager(
-    test_client,
-    monkeypatch,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    async def _fake_manager_candidates(self, *, current_user, target_role_id, target_user_id=None):
-        _ = (self, current_user, target_role_id, target_user_id)
-        return [SimpleNamespace(user_id="lead-1")]
-
-    monkeypatch.setattr(users_service.UserQueryService, "list_manager_candidates", _fake_manager_candidates)
-    set_uow(_UsersUow())
-    pm = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions={PermissionCodes.USERS_MANAGER_UPDATE},
-    )
-    set_current_user(pm)
-
+@pytest.mark.parametrize("permissions", [set(), {"users.manager.update"}])
+def test_legacy_manager_mutation_is_removed(test_client, set_uow, set_current_user, make_current_user, permissions):
+    uow = _UsersUow()
+    set_uow(uow)
+    set_current_user(make_current_user(user_id="pm-1", role_id=settings.project_manager_role_id, permissions=permissions))
     response = test_client.patch("/api/v1/users/eco-1/manager", json={"manager_user_id": "lead-1"})
-
-    assert response.status_code == 200
-    assert response.json()["data"]["manager_user_id"] == "lead-1"
-
-
-def test_project_manager_cannot_remove_legacy_manager_outside_unit_scope(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    set_uow(_UsersUow())
-    manager = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions={PermissionCodes.USERS_MANAGER_UPDATE},
-    )
-    set_current_user(manager)
-
-    response = test_client.patch("/api/v1/users/pm-2/manager", json={"manager_user_id": None})
-
-    assert response.status_code == 403
-
-
-def test_project_manager_can_remove_lead_legacy_manager_inside_unit_scope(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    set_uow(_UsersUow())
-    manager = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions={PermissionCodes.USERS_MANAGER_UPDATE},
-    )
-    set_current_user(manager)
-
-    response = test_client.patch("/api/v1/users/lead-1/manager", json={"manager_user_id": None})
-
-    assert response.status_code == 200
-    assert response.json()["data"]["manager_user_id"] is None
-
-
-def test_project_manager_cannot_assign_project_manager_to_economist_directly(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    set_uow(_UsersUow())
-    manager = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions={PermissionCodes.USERS_MANAGER_UPDATE},
-    )
-    set_current_user(manager)
-
-    response = test_client.patch("/api/v1/users/eco-1/manager", json={"manager_user_id": "pm-1"})
-
-    assert response.status_code == 409
-
-
-def test_project_manager_cannot_assign_descendant_as_manager_due_to_cycle(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    set_uow(_UsersUow())
-    manager = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions={PermissionCodes.USERS_MANAGER_UPDATE},
-    )
-    set_current_user(manager)
-
-    response = test_client.patch("/api/v1/users/lead-1/manager", json={"manager_user_id": "eco-2"})
-
-    assert response.status_code == 409
-
-
-def test_user_without_users_manager_update_cannot_change_manager(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
-    set_uow(_UsersUow())
-    no_access = make_current_user(
-        user_id="pm-1",
-        role_id=settings.project_manager_role_id,
-        permissions=set(),
-    )
-    set_current_user(no_access)
-
-    response = test_client.patch("/api/v1/users/eco-1/manager", json={"manager_user_id": "lead-1"})
-
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_economist_users_list_is_limited_to_own_contour(test_client, set_uow, set_current_user, make_current_user):
@@ -1141,37 +1028,11 @@ def test_admin_sees_all_contractors_via_role_filtered_users_endpoint(
     assert user_ids == {"contractor-1"}
 
 
-def test_manager_candidates_follow_new_matrix_and_exclude_self_and_descendants(
-    test_client,
-    set_uow,
-    set_current_user,
-    make_current_user,
-):
+def test_legacy_manager_candidates_are_removed(test_client, set_uow, set_current_user, make_current_user):
     set_uow(_UsersUow())
-    superadmin = make_current_user(
-        user_id="root-1",
-        role_id=settings.superadmin_role_id,
-        permissions={PermissionCodes.USERS_CREATE},
-    )
-    set_current_user(superadmin)
-
-    pm_response = test_client.get("/api/v1/users/manager-candidates?target_role_id=4&target_user_id=pm-2")
-    lead_response = test_client.get("/api/v1/users/manager-candidates?target_role_id=5&target_user_id=lead-1")
-    eco_response = test_client.get("/api/v1/users/manager-candidates?target_role_id=6&target_user_id=eco-1")
-
-    assert pm_response.status_code == 200
-    assert lead_response.status_code == 200
-    assert eco_response.status_code == 200
-
-    pm_candidate_ids = {item["user_id"] for item in pm_response.json()["data"]["items"]}
-    lead_candidate_ids = {item["user_id"] for item in lead_response.json()["data"]["items"]}
-    eco_candidate_ids = {item["user_id"] for item in eco_response.json()["data"]["items"]}
-
-    assert pm_candidate_ids == {"pm-1"}
-    assert "eco-2" not in lead_candidate_ids
-    assert {"pm-1", "pm-2", "lead-1", "lead-2"}.issuperset(lead_candidate_ids)
-    assert "pm-1" not in eco_candidate_ids
-    assert {"lead-1", "lead-2", "eco-2", "eco-3"}.issuperset(eco_candidate_ids)
+    set_current_user(make_current_user(user_id="pm-1", role_id=settings.project_manager_role_id,
+                                      permissions={PermissionCodes.USERS_CREATE}))
+    assert test_client.get("/api/v1/users/manager-candidates?target_role_id=4").status_code == 404
 
 
 def test_me_hierarchy_endpoint_returns_unit_based_and_legacy_data(
@@ -1270,7 +1131,7 @@ def test_admin_password_reset_enforces_department_on_http_request(
     uow.users._memberships.append(('contractor-1', 2))
     target = uow.users._users[target_id]
     iam = SimpleNamespace(
-        get_credential_state=AsyncMock(return_value=SimpleNamespace(login=target_id, role=technical_role_name(target.id_role))),
+        get_credential_state=AsyncMock(return_value=SimpleNamespace(id=uow.user_auth_accounts._bindings[target_id].external_subject_id, login=target_id, role=technical_role_name(target.id_role))),
         reset_user_password=AsyncMock(),
     )
     monkeypatch.setattr('app.services.user_password_reset.IamClient', lambda: iam)
@@ -1305,3 +1166,57 @@ def test_user_list_password_action_comes_from_department_scope(
     assert items['eco-1']['actions']['can_reset_password'] is True
     assert items['admin-1']['actions']['can_reset_password'] is False
     assert 'pm-2' not in items
+
+
+@pytest.mark.parametrize('actor_id,role_id,target_id,expected', [
+    ('eco-1', 6, 'eco-2', 204), ('eco-1', 6, 'operator-1', 204),
+    ('eco-1', 6, 'lead-2', 403), ('eco-1', 6, 'lead-1', 403),
+    ('eco-1', 6, 'admin-1', 403), ('eco-1', 6, 'pm-2', 403),
+    ('eco-1', 6, 'eco-1', 403), ('eco-1', 6, 'superadmin-1', 403),
+    ('lead-1', 5, 'eco-1', 204), ('lead-1', 5, 'eco-2', 204),
+    ('lead-1', 5, 'lead-2', 403), ('pm-1', 4, 'lead-2', 204),
+])
+def test_granted_password_reset_enforces_hierarchy_over_http(
+    test_client, monkeypatch, set_uow, set_current_user, make_current_user,
+    actor_id, role_id, target_id, expected,
+):
+    from app.domain.iam_roles import technical_role_name
+
+    uow = _UsersUow()
+    target = uow.users._users[target_id]
+    iam = SimpleNamespace(
+        get_credential_state=AsyncMock(return_value=SimpleNamespace(id=uow.user_auth_accounts._bindings[target_id].external_subject_id, login=target_id, role=technical_role_name(target.id_role))),
+        reset_user_password=AsyncMock(),
+    )
+    monkeypatch.setattr('app.services.user_password_reset.IamClient', lambda: iam)
+    set_uow(uow)
+    set_current_user(make_current_user(user_id=actor_id, role_id=role_id, permissions={PermissionCodes.USERS_PASSWORD_UPDATE}))
+    response = test_client.post(f'/api/v1/users/{target_id}/password/reset', json={
+        'new_password': 'Hierarchy replacement password 123',
+        'password_confirmation': 'Hierarchy replacement password 123',
+        'subordinate_scope_verified': True,
+        'department_scope_verified': True,
+    })
+    assert response.status_code == expected
+    if expected == 204:
+        iam.reset_user_password.assert_awaited_once()
+        assert iam.reset_user_password.call_args.kwargs['subordinate_scope_verified'] is True
+        assert 'department_scope_verified' not in iam.reset_user_password.call_args.kwargs
+    else:
+        iam.get_credential_state.assert_not_awaited()
+        iam.reset_user_password.assert_not_awaited()
+
+
+def test_staff_password_action_uses_subordinates_not_whole_department(
+    test_client, set_uow, set_current_user, make_current_user,
+):
+    set_uow(_UsersUow())
+    set_current_user(make_current_user(user_id='eco-1', role_id=settings.economist_role_id,
+                                      permissions={PermissionCodes.USERS_READ, PermissionCodes.USERS_PASSWORD_UPDATE}))
+    response = test_client.get('/api/v1/users')
+    assert response.status_code == 200
+    items = {item['user_id']: item for item in response.json()['data']['items']}
+    assert items['eco-2']['actions']['can_reset_password'] is True
+    assert items['operator-1']['actions']['can_reset_password'] is True
+    for target_id in ('eco-1', 'lead-1', 'lead-2'):
+        assert items[target_id]['actions']['can_reset_password'] is False

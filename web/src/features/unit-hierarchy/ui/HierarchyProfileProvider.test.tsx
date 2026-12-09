@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { appTheme } from '@shared/theme/appTheme';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UnitMember } from '@shared/api/units';
+import { normalizeUserActions } from '@shared/api/mappers';
 import { HierarchyProfileProvider } from './HierarchyProfileProvider';
 import { PeopleFlatList, PeopleTree } from './PeopleTree';
 import { UnitOrgReadonlyList } from './UnitOrgReadonlyList';
@@ -47,6 +48,15 @@ describe('hierarchy employee profiles', () => {
     mocks.units.mockResolvedValue(units);
     mocks.contractor.mockReset();
     mocks.contractor.mockResolvedValue(contractorProfile);
+  });
+
+  it('offers access settings when the loaded employee profile carries the server action', async () => {
+    mocks.profile.mockResolvedValue({ ...profile, actions: normalizeUserActions({ can_manage_access: true }) });
+    renderList();
+    open();
+    const card = await screen.findByRole('dialog', { name: 'Карточка сотрудника' });
+    expect(await within(card).findByRole('button', { name: 'Настроить доступы' })).toBeVisible();
+    expect(within(card).queryByRole('region', { name: 'Конструктор доступов пользователя' })).not.toBeInTheDocument();
   });
 
   it('loads only on click, displays contact details and closes without leaving hierarchy', async () => {

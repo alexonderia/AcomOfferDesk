@@ -277,7 +277,7 @@ export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, own
             renderValue: (value) => {
                 const text = String(value ?? '-');
                 return (<Tooltip title={text} arrow placement="top-start" disableHoverListener={text.trim().length <= 80}>
-                        <Typography component="span" sx={{
+                        <Typography component="span" variant="body2" sx={{
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',

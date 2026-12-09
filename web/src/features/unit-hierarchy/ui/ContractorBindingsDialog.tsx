@@ -339,7 +339,7 @@ export const ContractorBindingsDialog = ({
                               variant="contained"
                               disabled={!hasChanges || isRowSaving}
                               onClick={() => void handleSaveRow(row)}
-                              sx={{ textTransform: 'none', boxShadow: 'none', whiteSpace: 'nowrap' }}
+                              sx={{ textTransform: 'none', boxShadow: 'none', whiteSpace: 'nowrap', fontSize: (theme) => theme.typography.body2.fontSize }}
                             >
                               {isRowSaving ? 'Сохранение...' : 'Сохранить'}
                             </Button>

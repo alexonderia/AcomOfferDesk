@@ -1,7 +1,7 @@
 import type { TableUiScale, ColumnResizeState, SortDirection, DataViewMode, TableTemplateFilterOption, TableTemplateColumn, TableTemplateProps } from "./tableTemplate/types";
 import { alignToFlex, normalizeSearch, getColumnMinWidth, isStretchableColumnWidth, valueToText, valueToDisplay, getSearchTextByColumn, getFilterTextByColumn, getSortValueByColumn, getColumnSignature, getContactFieldLabel, compareSortValues, resolveDefaultColumnWidths, moveColumnOrder, getPaginationItems, MIN_COLUMN_WIDTH } from "./tableTemplate/model";
 export type { TableTemplateColumn, TableTemplateFilterOption, TableTemplateProps } from './tableTemplate/types';
-﻿import { ChangeEvent, MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import AddRounded from "@mui/icons-material/AddRounded";
 import DragIndicatorRounded from "@mui/icons-material/DragIndicatorRounded";
 import ArrowDownwardRounded from "@mui/icons-material/ArrowDownwardRounded";
@@ -954,6 +954,17 @@ export function TableTemplate<T>({
           </Stack>
         )}
 
+        {isCardsView && visibleColumns.some((column) => column.filterKind === 'select') ? (
+          <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
+            {visibleColumns.filter((column) => column.filterKind === 'select').map((column) => (
+              <Button key={column.id} size="small" variant="outlined" startIcon={<FilterAltRounded />}
+                aria-label={`Фильтр: ${column.header}`} aria-expanded={selectFilterAnchor?.columnId === column.id}
+                onClick={(event) => handleOpenSelectFilter(column.id, event)} sx={{ fontSize }}>
+                {column.header}{(columnFilters[column.id] ?? []).length > 0 ? ` (${columnFilters[column.id].length})` : ''}
+              </Button>
+            ))}
+          </Stack>
+        ) : null}
         <Popover
           open={Boolean(settingsAnchorEl)}
           anchorEl={settingsAnchorEl}
@@ -1217,6 +1228,8 @@ export function TableTemplate<T>({
                         ) : null}
                         {column.filterKind === 'select' ? (
                           <ButtonBase
+                            aria-label={`Фильтр: ${column.header}`}
+                            aria-expanded={selectFilterAnchor?.columnId === column.id}
                             onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
                               handleOpenSelectFilter(column.id, event)
                             }
@@ -1284,6 +1297,7 @@ export function TableTemplate<T>({
                         columnGap: `${gridColumnGap}px`,
                         px: rowPaddingX,
                         minHeight: rowHeight,
+                        fontSize,
                         borderRadius: `${theme.acomShape.controlRadius}px`,
                         bgcolor: 'background.paper',
                         border: '1px solid',
@@ -1398,7 +1412,7 @@ export function TableTemplate<T>({
                     const id = column.id.toLocaleLowerCase();
                     return id.includes('login') || signature.includes('login') || signature.includes('id');
                   });
-                  const statusColumn = visibleColumns.find((column) => column.filterKind === 'select');
+                  const statusColumn = visibleColumns.find((column) => column.filterKind === 'select' && column.id.toLowerCase().includes('status'));
                   const cardDetailColumns = visibleColumns.filter((column) => {
                     return column.id !== nameColumn?.id && column.id !== identityColumn?.id && column.id !== statusColumn?.id;
                   });

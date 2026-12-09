@@ -11,7 +11,7 @@ from app.repositories.users import UserRepository
 from app.services.department_scope import DepartmentScopeService
 from app.services.unit_hierarchy import HierarchyCounts, UnitHierarchyService
 from app.domain.user_models import EconomistListItem, MeResult, RequestContractorListItem, RequestEconomistListItem, SubordinateProfileResult, UnavailabilityPeriodData, UserListItem
-from app.services.user_rules import SUBORDINATE_PROFILE_ROLE_IDS, _hierarchy_rule_for_role, _is_descendant_user
+from app.services.user_rules import SUBORDINATE_PROFILE_ROLE_IDS, _is_descendant_user
 
 
 class UserQueryService:
@@ -208,63 +208,6 @@ class UserQueryService:
             for user, profile in rows
         ]
         return await self._apply_email_verified(await self._apply_hierarchy_counts(items))
-
-    async def list_manager_candidates(
-        self,
-        current_user: CurrentUser,
-        *,
-        target_role_id: int,
-        target_user_id: str | None = None,
-    ) -> list[UserListItem]:
-        if not (
-            UserPolicy.can_register_user(current_user)
-            or UserPolicy.can_update_user_manager(current_user)
-        ):
-            raise Forbidden("Недостаточно прав для просмотра кандидатов в руководители")
-
-        if current_user.role_id == settings.lead_economist_role_id and target_role_id != settings.economist_role_id:
-            raise Forbidden("Ведущий экономист может управлять только экономистами")
-        if current_user.role_id == settings.economist_role_id and target_role_id != settings.economist_role_id:
-            raise Forbidden("Экономист может управлять только экономистами")
-        if current_user.role_id == settings.project_manager_role_id and target_role_id not in {
-            settings.project_manager_role_id,
-            settings.lead_economist_role_id,
-            settings.economist_role_id,
-        }:
-            raise Forbidden("Руководитель проекта может управлять только руководителями проекта, ведущими экономистами и экономистами")
-
-        role_rule = _hierarchy_rule_for_role(role_id=target_role_id)
-        if not role_rule.parent_allowed:
-            return []
-
-        hierarchy = UnitHierarchyService(self._users)
-        rows = await self._users.list_by_role_ids_with_profiles_and_roles(
-            role_ids=list(role_rule.allowed_parent_role_ids),
-        )
-        rows = [row for row in rows if row[0].status == "active"]
-
-        visible_user_ids = await hierarchy.get_visible_user_ids(current_user=current_user)
-        if visible_user_ids is not None:
-            rows = [row for row in rows if row[0].id in visible_user_ids]
-
-        if target_user_id is not None:
-            unit_based_manager_ids = set(await hierarchy.get_manager_user_ids(user_id=target_user_id))
-            if unit_based_manager_ids:
-                rows = [row for row in rows if row[0].id in unit_based_manager_ids]
-            rows = [row for row in rows if row[0].id != target_user_id]
-
-        return [
-            UserListItem(
-                user_id=user.id,
-                role_id=user.id_role,
-                id_parent=user.id_parent,
-                status=user.status,
-                full_name=profile.full_name if profile else None,
-                phone=profile.phone if profile else None,
-                mail=profile.mail if profile else None,
-            )
-            for user, profile, _ in rows
-        ]
 
     async def list_economists(self, current_user: CurrentUser) -> list[EconomistListItem]:
         UserPolicy.ensure_can_list_users(current_user)

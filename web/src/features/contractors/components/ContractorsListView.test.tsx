@@ -61,6 +61,7 @@ const buildContractor = (): ContractorListItem => ({
     createdAt: '2026-06-01T10:00:00Z',
     updatedAt: '2026-06-10T11:00:00Z',
     actions: {
+      manage_access: false,
         view_profile: true,
         update_status: true,
         manage_contractor_unit_bindings: true,

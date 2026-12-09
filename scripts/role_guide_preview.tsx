@@ -192,7 +192,7 @@ function Scene() {
             return <ContractorsPage />;
         case 'users':
         case 'admin-access':
-            return <UsersTable users={[employee]} emptyMessage="Нет пользователей" getRoleLabel={(id) => id === ROLE.LEAD_ECONOMIST ? 'Ведущий экономист' : 'Экономист'} isContractorsTab={false} canViewRoleIds={false} canUpdateStatus canUpdateRole allowedRoleOptions={[ROLE.ECONOMIST, ROLE.LEAD_ECONOMIST]} onStatusUpdated={asyncNoop}/>;
+            return <UsersTable users={[{ ...employee, actions: { ...employee.actions, manage_access: view === 'admin-access' } }]} emptyMessage="Нет пользователей" getRoleLabel={(id) => id === ROLE.LEAD_ECONOMIST ? 'Ведущий экономист' : 'Экономист'} isContractorsTab={false} canViewRoleIds={false} canUpdateStatus canUpdateRole allowedRoleOptions={[ROLE.ECONOMIST, ROLE.LEAD_ECONOMIST]} onStatusUpdated={asyncNoop}/>;
         case 'password-reset':
             return <UserPasswordResetButton userId={employee.user_id} canResetPassword/>;
         case 'system':

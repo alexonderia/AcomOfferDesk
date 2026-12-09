@@ -30,6 +30,49 @@ const baseArgs = () => ({
 const mobileKeys = (config: ReturnType<typeof buildHeaderConfig>) => (config.mobileNavItems ?? []).map((item) => item.key);
 const tabKeys = (config: ReturnType<typeof buildHeaderConfig>) => config.tabs.map((tab) => tab.key);
 describe('buildHeaderConfig role navigation', () => {
+    it.each([ROLE.SUPERADMIN, ROLE.ADMIN])('keeps contractors inside Users without a duplicate menu entry for role %s', (roleId) => {
+        const config = buildHeaderConfig({ ...baseArgs(), roleId, pathname: '/contractors',
+            canOpenUsersPage: true, canOpenContractorsPage: true });
+        expect(tabKeys(config)).toContain('users');
+        expect(tabKeys(config)).not.toContain('contractors');
+        expect(config.sidebarItems?.some((item) => item.key === 'contractors')).toBe(false);
+        const mobile = (config.mobileNavItems ?? []).flatMap((item) => item.children ?? [item]);
+        expect(mobile.some((item) => item.to === '/contractors')).toBe(false);
+        expect(mobile.some((item) => item.to === '/admin')).toBe(true);
+        expect(config.activeTab).toBe('users');
+    });
+    it.each([ROLE.SUPERADMIN, ROLE.ADMIN, ROLE.PROJECT_MANAGER, ROLE.LEAD_ECONOMIST, ROLE.ECONOMIST, ROLE.OPERATOR, ROLE.SECURITY_OFFICER])(
+        'keeps navigation structure on every page for role %s', (roleId) => {
+            const args = { ...baseArgs(), roleId, canOpenUsersPage: true, canOpenHierarchyPage: true,
+                canOpenContractorsPage: true, canManageNormativeFiles: true, canViewFeedback: true,
+                canViewDashboardProcess: true, canViewDashboardSavings: true, canViewDashboardPlans: true };
+            const structure = (pathname: string) => {
+                const config = buildHeaderConfig({ ...args, pathname });
+                return { tabs: config.tabs, sidebarItems: config.sidebarItems, mobileNavItems: config.mobileNavItems,
+                    showNormativeFiles: config.showNormativeFiles };
+            };
+            const expected = structure('/requests');
+            for (const pathname of ['/contractors', '/feedback', '/normative-files', '/admin', '/admin/hierarchy',
+                '/pm-dashboard', '/pm-dashboard/savings', '/pm-dashboard/plan', '/admin/system', '/requests/REQ-1', '/offers/1/workspace']) {
+                expect(structure(pathname), pathname).toEqual(expected);
+            }
+        }
+    );
+    it.each([ROLE.ADMIN, ROLE.ECONOMIST, ROLE.OPERATOR])('does not highlight another section on normative page for role %s', (roleId) => {
+        const config = buildHeaderConfig({ ...baseArgs(), roleId, pathname: '/normative-files',
+            canOpenUsersPage: true, canManageNormativeFiles: true });
+        expect(config.activeTab).toBe('normative');
+    });
+    it.each([ROLE.ADMIN, ROLE.OPERATOR, ROLE.ECONOMIST, ROLE.SECURITY_OFFICER, ROLE.SUPERADMIN])(
+        'exposes granted contractor and normative catalogs for role %s without duplicates', (roleId) => {
+            const config = buildHeaderConfig({ ...baseArgs(), roleId, canOpenContractorsPage: true, canManageNormativeFiles: true });
+            const mobile = (config.mobileNavItems ?? []).flatMap((item) => item.children ?? [item]);
+            expect(mobile.filter((item) => item.to === '/contractors')).toHaveLength(1);
+            expect(mobile.filter((item) => item.to === '/normative-files')).toHaveLength(1);
+            expect(config.tabs.some((tab) => tab.key === 'contractors')
+                || config.sidebarItems?.some((item) => item.to === '/contractors')).toBe(true);
+        }
+    );
     it('exposes feedback inbox separately from sending feedback on desktop and mobile', () => {
         const config = buildHeaderConfig({ ...baseArgs(), roleId: ROLE.SUPERADMIN, pathname: '/feedback',
             canViewFeedback: true, canOpenUsersPage: true });

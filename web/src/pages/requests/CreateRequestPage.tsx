@@ -626,7 +626,7 @@ export const CreateRequestPage = () => {
                     >
                       {actualNormativeFiles.map((item) => (
                         <MenuItem key={item.id} value={item.id}>
-                          {item.original_name}
+                          {item.unit_name ? `${item.unit_name} — ${item.original_name}` : item.original_name}
                         </MenuItem>
                       ))}
                     </Select>

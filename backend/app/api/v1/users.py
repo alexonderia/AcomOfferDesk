@@ -19,7 +19,6 @@ from app.api.v1.units import _unit_node_schema
 from app.schemas.units import UnitTreeData, UnitTreeResponse
 from app.domain.user_models import ManualContractorCreateInput, ManualContractorUpdateInput
 from app.services.manual_contractors import ManualContractorService
-from app.services.user_managers import UserManagerService
 from app.services.user_queries import UserQueryService
 from app.services.user_roles import UserRoleService
 from app.services.user_self import UserSelfService
@@ -31,6 +30,8 @@ from app.services.unit_hierarchy import UnitHierarchyService, UserHierarchyProfi
 from app.services.units import UnitService
 from app.services.user_contractor_delegations import UserContractorDelegationsService
 from app.services.user_department_delegations import UserDepartmentDelegationsService
+from app.services.user_access import UserAccessService
+from app.schemas.users import UserAccessData, UserAccessResponse, UserAccessUpdateRequest
 from app.services.user_notification_preferences import UserNotificationPreferencesService
 
 router = APIRouter()
@@ -233,34 +234,6 @@ async def list_users(
     return UserListResponse(
         data=UserListData(
             items=[_user_list_schema(current_user, item, subordinate_ids, password_reset_scope) for item in users],
-        ),
-    )
-
-
-@router.get(
-    "/users/manager-candidates",
-    response_model=UserListResponse,
-    deprecated=True,
-    summary="[Legacy] Кандидаты в руководители по users.id_parent",
-)
-@router.get("/users/manager-candidates/", response_model=UserListResponse, include_in_schema=False, deprecated=True)
-async def list_manager_candidates(
-    target_role_id: int = Query(..., ge=1),
-    target_user_id: str | None = Query(default=None, min_length=1),
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> UserListResponse:
-    async with uow:
-        service = UserQueryService(uow.users, uow.user_status_periods)
-        users = await service.list_manager_candidates(
-            current_user=current_user,
-            target_role_id=target_role_id,
-            target_user_id=target_user_id,
-        )
-
-    return UserListResponse(
-        data=UserListData(
-            items=[_user_list_schema(current_user, item) for item in users],
         ),
     )
 
@@ -520,7 +493,12 @@ async def get_user_details(
     async with uow:
         profile = await get_user_profile_view(users=uow.users, current_user=current_user, user_id=user_id)
     response.headers["Cache-Control"] = "no-store"
-    return UserProfileViewResponse(data=UserProfileViewData(**asdict(profile)))
+    return UserProfileViewResponse(data=UserProfileViewData(
+        **asdict(profile),
+        actions=UserActionBuilder.build_list_item(
+            current_user, target_user_id=profile.user_id, target_role_id=profile.role_id,
+        ),
+    ))
 
 
 @router.get("/users/{user_id}/profile", response_model=SubordinateProfileResponse)
@@ -581,6 +559,36 @@ async def get_user_hierarchy_units_tree(
         )
 
     return UnitTreeResponse(data=UnitTreeData(items=[_unit_node_schema(item) for item in items]))
+
+
+@router.get("/users/{user_id}/access", response_model=UserAccessResponse)
+async def get_user_access(
+    user_id: str = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
+    uow: UnitOfWork = Depends(get_uow),
+) -> UserAccessResponse:
+    async with uow:
+        state = await UserAccessService(
+            users=uow.users, user_auth_accounts=uow.user_auth_accounts,
+        ).get_state(current_user=current_user, target_user_id=user_id)
+    return UserAccessResponse(data=UserAccessData(**asdict(state)))
+
+
+@router.put("/users/{user_id}/access", response_model=UserAccessResponse)
+async def update_user_access(
+    payload: UserAccessUpdateRequest,
+    user_id: str = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
+    uow: UnitOfWork = Depends(get_uow),
+) -> UserAccessResponse:
+    async with uow:
+        state = await UserAccessService(
+            users=uow.users, user_auth_accounts=uow.user_auth_accounts,
+        ).update_state(
+            current_user=current_user, target_user_id=user_id,
+            requested_permissions=payload.permissions,
+        )
+    return UserAccessResponse(data=UserAccessData(**asdict(state)))
 
 
 @router.get("/users/{user_id}/delegations/department", response_model=UserDepartmentDelegationsResponse)
@@ -894,29 +902,4 @@ async def update_user_role(
 
     return UserRoleUpdateResponse(
         data=UserRoleUpdateData(user_id=result.user_id, role_id=result.role_id),
-    )
-
-
-@router.patch(
-    "/users/{user_id}/manager",
-    response_model=UserManagerUpdateResponse,
-    deprecated=True,
-    summary="[Legacy] Смена руководителя через users.id_parent",
-)
-async def update_user_manager(
-    payload: UserManagerUpdateRequest,
-    user_id: str = Path(...),
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> UserManagerUpdateResponse:
-    async with uow:
-        service = UserManagerService(uow.users)
-        result = await service.update_manager(
-            current_user=current_user,
-            user_id=user_id,
-            manager_user_id=payload.manager_user_id,
-        )
-
-    return UserManagerUpdateResponse(
-        data=UserManagerUpdateData(user_id=result.user_id, manager_user_id=result.manager_user_id),
     )

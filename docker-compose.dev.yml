@@ -5,13 +5,13 @@ services:
 
   rabbitmq:
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
 
   minio:
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
 
   ngrok:
     image: ngrok/ngrok:latest
@@ -22,7 +22,7 @@ services:
     volumes:
       - ./backend/ngrok.yml:/etc/ngrok.yml:ro
     ports:
-      - "4040:4040"
+      - "127.0.0.1:4040:4040"
     profiles:
       - ngrok
     depends_on:

@@ -107,7 +107,7 @@ class ContractorUnitService:
         contractor_user_id: str,
     ) -> bool:
         """Security and platform administrators have global contractor visibility."""
-        if current_user.role_id in {
+        if UserPolicy.can_manage_any_company_contacts(current_user) or current_user.role_id in {
             settings.superadmin_role_id,
             settings.security_officer_role_id,
         }:
@@ -136,16 +136,18 @@ class ContractorUnitService:
     async def list_manageable_root_unit_ids(self, *, current_user: CurrentUser) -> set[int]:
         if not self.can_manage_bindings(current_user):
             return set()
-        if current_user.role_id == settings.superadmin_role_id:
+        if (UserPolicy.can_manage_any_company_contacts(current_user)
+                or current_user.role_id == settings.superadmin_role_id):
             return {
                 int(unit.id)
                 for unit in await self._list_active_root_units()
             }
-        return await self.list_direct_root_unit_ids_for_user(user_id=current_user.user_id)
+        return await self.list_effective_root_unit_ids_for_user(user_id=current_user.user_id)
 
     async def _list_visible_root_units(self, *, current_user: CurrentUser) -> list[Unit]:
         roots = await self._list_active_root_units()
-        if current_user.role_id == settings.superadmin_role_id:
+        if (UserPolicy.can_manage_any_company_contacts(current_user)
+                or current_user.role_id == settings.superadmin_role_id):
             return roots
         visible_ids = await self.list_effective_root_unit_ids_for_user(user_id=current_user.user_id)
         return [unit for unit in roots if int(unit.id) in visible_ids]
@@ -220,14 +222,14 @@ class ContractorUnitService:
         if not self.can_manage_bindings(current_user):
             await self.ensure_can_access_contractor(current_user=current_user, contractor_user_id=contractor_user_id)
 
-        direct_root_ids = await self.list_direct_root_unit_ids_for_user(user_id=contractor_user_id)
+        bound_root_ids = await self.list_effective_root_unit_ids_for_user(user_id=contractor_user_id)
         manageable_root_ids = await self.list_manageable_root_unit_ids(current_user=current_user)
         can_manage = self.can_manage_bindings(current_user)
         items = [
             ContractorRootUnitBindingState(
                 unit_id=int(unit.id),
                 unit_name=unit.name,
-                is_bound=int(unit.id) in direct_root_ids,
+                is_bound=int(unit.id) in bound_root_ids,
                 can_manage=can_manage and int(unit.id) in manageable_root_ids,
             )
             for unit in await self._list_visible_root_units(current_user=current_user)
@@ -339,8 +341,9 @@ class ContractorUnitService:
             raise Forbidden("Недостаточно прав для выбора одного или нескольких подразделений")
 
         current_direct_root_ids = await self.list_direct_root_unit_ids_for_user(user_id=contractor_user_id)
-        removed = (current_direct_root_ids & manageable_root_ids) - root_unit_ids
-        added = root_unit_ids - current_direct_root_ids
+        current_effective_root_ids = await self.list_effective_root_unit_ids_for_user(user_id=contractor_user_id)
+        removed = (current_effective_root_ids & manageable_root_ids) - root_unit_ids
+        added = root_unit_ids - current_effective_root_ids
         for root_unit_id in sorted(removed):
             changed_at = _utcnow_naive()
             await self._require_units().deactivate_contractor_memberships_in_root(

@@ -296,7 +296,7 @@ def test_department_atomic_permission_without_delegation_role_is_ignored(
 
     response = test_client.get("/api/v1/files/1/download")
 
-    assert PermissionCodes.DEPARTMENT_FILES_READ not in user.permissions
+    assert "department.files.read" not in user.permissions
     assert response.status_code == 403
 
 

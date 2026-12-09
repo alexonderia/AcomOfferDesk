@@ -54,6 +54,11 @@ def test_superadmin_has_all_known_permissions() -> None:
     assert role_map[settings.superadmin_role_id] == get_known_permissions()
 
 
+def test_only_superadmin_inherits_global_contractor_management():
+    for role_id, permissions in get_role_permissions_map().items():
+        assert (PermissionCodes.COMPANY_CONTACTS_MANAGE_ANY in permissions) == (role_id == settings.superadmin_role_id)
+
+
 def test_role_map_contains_only_atomic_permissions() -> None:
     role_map = get_role_permissions_map()
     flattened = {permission for permissions in role_map.values() for permission in permissions}

@@ -410,6 +410,7 @@ class NormativeFile(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     id_file: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), nullable=False)
+    unit_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("units.id", ondelete="RESTRICT"), nullable=True)
     status: Mapped[str] = mapped_column("document_status", Text, nullable=False, server_default="actual")
 
 

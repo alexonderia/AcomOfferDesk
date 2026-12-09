@@ -37,9 +37,11 @@ class _IamClient:
         *,
         account_id: str,
         permissions: frozenset[str],
+        managed_permissions: frozenset[str],
     ):
         assert account_id == "iam-account-id"
         self.put_calls.append(permissions)
+        permissions = (self.permissions.individually_granted_permissions - managed_permissions) | permissions
         self.permissions = IamAccountPermissions(
             permissions_from_role=self.permissions.permissions_from_role,
             individually_granted_permissions=permissions,
@@ -67,13 +69,7 @@ async def test_replaces_only_managed_subset_and_preserves_unrelated_grants() -> 
 
     assert result.changed is True
     assert client.put_calls == [
-        frozenset(
-            {
-                "department.offers.accept",
-                "contractors.profile.status.update",
-                "unrelated.permission",
-            }
-        )
+        frozenset({"department.offers.accept"})
     ]
     assert "department.requests.read" in result.permissions.effective_permissions
     assert "department.requests.read" not in result.permissions.individually_granted_permissions

@@ -26,6 +26,7 @@ class OfferActionsSchema(BaseModel):
 
 
 class UserActionsSchema(BaseModel):
+    can_manage_access: bool = False
     can_reset_password: bool = False
     can_view_profile: bool = False
     can_update_status: bool = False

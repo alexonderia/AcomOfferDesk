@@ -1,4 +1,5 @@
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
+import { NormativeDepartmentCell } from './NormativeDepartmentCell';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import {
@@ -13,10 +14,8 @@ import {
   Tooltip,
 } from '@mui/material';
 import { useRef, useState } from 'react';
-import { useAuth } from '@app/providers/AuthProvider';
-import { replaceNormativeFile, uploadNormativeFile } from '@shared/api/normative';
+import { replaceNormativeFile } from '@shared/api/normative';
 import { normativeFileStatusLabels, type NormativeFileItem, type NormativeFileStatus } from '@shared/api/normative/types';
-import { hasPermission } from '@shared/auth/permissions';
 import { DataTable, type DataTableColumn } from '@shared/components/DataTable';
 import { downloadFile } from '@shared/api/fileDownload';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
@@ -24,12 +23,8 @@ import { createFilePreviewGallery } from '@shared/components/file-preview/galler
 import { getUploadFileSizeError } from '@shared/lib/files';
 import { useSystemToasts } from '@shared/ui/toasts';
 import { useNormativeFilesPage } from '../model/useNormativeFilesPage';
-
-const columns: DataTableColumn[] = [
-  { key: 'name', label: 'Имя файла', minWidth: 280, fraction: 2.5 },
-  { key: 'status', label: 'Статус', minWidth: 180, fraction: 1 },
-  { key: 'actions', label: 'Действия', minWidth: 196, fraction: 0.8 },
-];
+import { NormativeFileUploadDialog } from '@shared/components/NormativeFileUploadDialog';
+import { blurActiveElement } from '@shared/lib/dom/blurActiveElement';
 
 const fileActionSx = {
   width: 44,
@@ -44,15 +39,25 @@ const fileActionSx = {
 const statusOptions: NormativeFileStatus[] = ['actual', 'outdated'];
 
 export const NormativeFilesPageView = () => {
-  const { session } = useAuth();
-  const canUpdateNormativeFileStatus = hasPermission(session, 'normative_files.status.update');
-  const canCreateNormativeFile = hasPermission(session, 'normative_files.create');
-  const { items, isLoading, error, updatingIds, reload, handleStatusChange } = useNormativeFilesPage();
+  const { items, catalogs, canCreate: canCreateNormativeFile,
+    assigningId, assignDepartment, isLoading, error, updatingIds, reload, handleStatusChange } = useNormativeFilesPage();
   const { showErrorToast, showSuccessToast } = useSystemToasts();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [replacingId, setReplacingId] = useState<number | null>(null);
+  const columns: DataTableColumn<NormativeFileItem>[] = [
+    { key: 'name', label: 'Имя файла', minWidth: 280, fraction: 2.5 },
+    { key: 'department', label: 'Подразделение', minWidth: 180, fraction: 1,
+      filterKind: 'select',
+      filterOptions: [
+        ...catalogs.map((catalog) => ({ value: String(catalog.unit_id), label: catalog.name })),
+        ...(items.some((item) => item.unit_id == null) ? [{ value: 'unassigned', label: 'Не распределён' }] : []),
+      ],
+      getFilterValue: (row) => row.unit_id == null ? 'unassigned' : String(row.unit_id),
+    },
+    { key: 'status', label: 'Статус', minWidth: 180, fraction: 1 },
+    { key: 'actions', label: 'Действия', minWidth: 196, fraction: 0.8 },
+  ];
 
   const handleDownload = async (item: NormativeFileItem) => {
     try {
@@ -70,28 +75,6 @@ export const NormativeFilesPageView = () => {
       showErrorToast(
         updateError instanceof Error ? updateError.message : 'Не удалось обновить статус нормативного документа'
       );
-    }
-  };
-
-  const handleUpload = async (file: File) => {
-    const sizeError = getUploadFileSizeError(file);
-    if (sizeError) {
-      showErrorToast(sizeError);
-      return;
-    }
-
-    setIsUploading(true);
-    try {
-      await uploadNormativeFile(file);
-      showSuccessToast('Нормативный документ загружен');
-      await reload();
-    } catch (uploadError) {
-      showErrorToast(uploadError instanceof Error ? uploadError.message : 'Не удалось загрузить нормативный документ');
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
     }
   };
 
@@ -125,19 +108,9 @@ export const NormativeFilesPageView = () => {
 
   return (
     <Stack spacing={1.5}>
-      {canCreateNormativeFile ? (
+      <NormativeFileUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={reload} />
+      {canCreateNormativeFile || items.some((item) => item.actions?.can_replace) ? (
         <>
-          <input
-            ref={fileInputRef}
-            type="file"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                void handleUpload(file);
-              }
-            }}
-          />
           <input
             ref={replaceInputRef}
             type="file"
@@ -161,7 +134,10 @@ export const NormativeFilesPageView = () => {
           rowKey={(row) => row.id}
           renderRow={(row) => [
             row.original_name,
-            canUpdateNormativeFileStatus ? (
+            <NormativeDepartmentCell key={`department-${row.id}`} item={row} catalogs={catalogs}
+              disabled={isLoading || uploadOpen || assigningId !== null || replacingId !== null || updatingIds.has(row.id)}
+              onAssign={assignDepartment} />,
+            row.actions?.can_update_status ? (
               <Stack
                 key={`status-${row.id}`}
                 direction="row"
@@ -172,7 +148,7 @@ export const NormativeFilesPageView = () => {
                 <FormControl size="small" sx={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: 180 }}>
                   <Select
                     value={row.status}
-                    disabled={updatingIds.has(row.id)}
+                    disabled={isLoading || uploadOpen || assigningId !== null || replacingId !== null || updatingIds.has(row.id)}
                     onChange={(event) => {
                       void handleStatusUpdate(row, event.target.value as NormativeFileStatus);
                     }}
@@ -191,8 +167,8 @@ export const NormativeFilesPageView = () => {
               normativeFileStatusLabels[row.status]
             ),
             <Stack key={`actions-${row.id}`} direction="row" spacing={1} useFlexGap alignItems="center">
-              <FilePreviewTrigger source={{ name: row.original_name, downloadUrl: row.download_url }}
-                gallery={createFilePreviewGallery(items.map((item) => ({ source: { name: item.original_name, downloadUrl: item.download_url } })), { name: row.original_name, downloadUrl: row.download_url })}>
+              {row.actions?.can_download ? <><FilePreviewTrigger source={{ name: row.original_name, downloadUrl: row.download_url }}
+                gallery={createFilePreviewGallery(items.filter((item) => item.actions?.can_download).map((item) => ({ source: { name: item.original_name, downloadUrl: item.download_url } })), { name: row.original_name, downloadUrl: row.download_url })}>
                 {(openPreview) => <Tooltip title="Предпросмотр">
                   <IconButton color="primary" aria-label="Предпросмотр" onClick={openPreview} sx={fileActionSx}>
                     <VisibilityOutlinedIcon fontSize="small" />
@@ -204,10 +180,11 @@ export const NormativeFilesPageView = () => {
                   <DownloadOutlinedIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
-              {canCreateNormativeFile ? (
+              </> : null}
+              {row.actions?.can_replace ? (
                 <Tooltip title="Заменить">
                   <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <IconButton color="primary" aria-label="Заменить" disabled={replacingId !== null}
+                    <IconButton color="primary" aria-label="Заменить" disabled={isLoading || uploadOpen || assigningId !== null || replacingId !== null}
                       onClick={() => { setReplacingId(row.id); replaceInputRef.current?.click(); }} sx={fileActionSx}>
                       <UploadFileOutlinedIcon fontSize="small" />
                     </IconButton>
@@ -220,13 +197,12 @@ export const NormativeFilesPageView = () => {
           emptyMessage="Нормативные документы не добавлены"
           storageKey="normative-files"
           stickyLastColumn={false}
-          addButtonLabel={isUploading ? 'Загружаем...' : 'Добавить документ'}
+          addButtonLabel="Добавить документ"
           onAddClick={
             canCreateNormativeFile
               ? () => {
-                  if (!isUploading) {
-                    fileInputRef.current?.click();
-                  }
+                  blurActiveElement();
+                  setUploadOpen(true);
                 }
               : undefined
           }

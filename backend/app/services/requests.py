@@ -24,6 +24,7 @@ from app.infrastructure.notification_publisher import publish_process_notificati
 from app.services.email_notifications import EmailNotificationService
 from app.domain.request_email import RequestEmailOptions
 from app.services.send_request_notification_email import EmailPreviewAttachment, RequestEmailPreview
+from app.services.normative_files import NormativeFileService
 from app.services.normative_email_attachment import NormativeEmailAttachmentService
 from app.services.contractor_units import ContractorUnitService
 from app.services.department_scope import DepartmentScopeService
@@ -34,7 +35,6 @@ from app.services.request_specification import RequestSpecificationService
 from app.services.notifications import NotificationService
 from shared.process_notifications import ProcessNotificationEvent, build_process_notification_event
 
-PARTNER_CARD_NORMATIVE_ID = 1
 EDITABLE_REQUEST_STATUSES = {"open", "review", "closed", "cancelled"}
 
 
@@ -183,6 +183,9 @@ class RequestService:
         await self._ensure_plan_assignment_allowed(
             current_user=current_user,
             plan_id=id_plan,
+        )
+        await NormativeFileService(self._files, users=self._users).ensure_can_select(
+            current_user=current_user, normative_id=normative_file_id,
         )
         normalized_additional_emails = self._normalize_additional_emails(additional_emails)
         normalized_hidden_contractor_ids = await self._normalize_hidden_contractor_ids(hidden_contractor_ids)
@@ -336,6 +339,9 @@ class RequestService:
             if not request_id.strip() or deadline_at is None or normative_file_id is None:
                 raise Conflict("Заполните заявку перед проверкой")
             hidden_ids = await self._normalize_hidden_contractor_ids(hidden_contractor_ids)
+            await NormativeFileService(self._files, users=self._users).ensure_can_select(
+                current_user=current_user, normative_id=normative_file_id,
+            )
             normative = await NormativeEmailAttachmentService(self._files).load_required_attachment(
                 normative_file_id=normative_file_id)
             db_file = await self._files.get_normative_file(normative_id=normative_file_id)
@@ -817,13 +823,6 @@ class RequestService:
         )
         await self._requests.attach_file(request_id=request_id, file_id=db_file.id)
         return db_file.id
-
-    async def _attach_partner_card_file(self, *, request_id: str) -> int:
-        return await self._attach_normative_file_copy(
-            request_id=request_id,
-            normative_file_id=PARTNER_CARD_NORMATIVE_ID,
-        )
-
 
     async def list_requests(self, *, current_user: CurrentUser) -> list[RequestListItem]:
         if not (

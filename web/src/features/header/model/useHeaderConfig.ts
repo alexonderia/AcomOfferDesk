@@ -15,9 +15,9 @@ export const useHeaderConfig = () => {
     const canCreateRequest = hasPermission(session, 'requests.create');
     const canOpenUsersPage = hasPermission(session, 'users.read');
     const canOpenHierarchyPage = hasPermission(session, 'units.read');
-    const canOpenContractorsPage = hasPermission(session, 'contractors.read');
+    const canOpenContractorsPage = (hasPermission(session, 'contractors.read') || hasPermission(session, 'company_contacts.manage_any'));
     const canRegisterUser = hasPermission(session, 'users.create');
-    const canManageNormativeFiles = hasPermission(session, 'normative_files.manage');
+    const canManageNormativeFiles = (hasPermission(session, 'normative_files.manage') || hasPermission(session, 'normative_files.read'));
     const canViewFeedback = hasPermission(session, 'feedback.read');
     const canViewDashboardProcess = hasPermission(session, 'dashboard.process.read')
         || hasPermission(session, 'department.dashboard.read');

@@ -86,7 +86,7 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
               <Route
                 path="/normative-files"
                 element={
-                  <RoleRoute allowedPermissions={['normative_files.manage']}>
+                  <RoleRoute allowedPermissions={['normative_files.manage', 'normative_files.read']}>
                     <NormativeFilesPage />
                   </RoleRoute>
                 }
@@ -120,7 +120,7 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
               <Route
                 path="/contractors"
                 element={
-                  <RoleRoute allowedPermissions={['contractors.read']}>
+                  <RoleRoute allowedPermissions={['contractors.read', 'company_contacts.manage_any']}>
                     <ContractorsPage />
                   </RoleRoute>
                 }

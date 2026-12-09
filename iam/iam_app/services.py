@@ -271,16 +271,20 @@ class IamService:
         *,
         account_id: uuid.UUID,
         permission_names: list[str],
+        managed_permission_names: list[str] | None = None,
     ) -> AccountPermissions:
         await self.get_account_permissions(account_id=account_id, for_update=True)
         requested_names = set(permission_names)
+        managed_names = set(managed_permission_names) if managed_permission_names is not None else None
+        if managed_names is not None and not requested_names.issubset(managed_names):
+            raise Conflict("requested permissions are outside managed subset")
         requested_permissions = await self._roles.list_active_permissions_by_names(
-            requested_names
+            requested_names if managed_names is None else managed_names
         )
         permissions_by_name = {
             permission.name: permission for permission in requested_permissions
         }
-        if set(permissions_by_name) != requested_names:
+        if set(permissions_by_name) != (requested_names if managed_names is None else managed_names):
             raise Conflict("unknown or inactive permission")
 
         stored_permissions = await self._permission_grants.list_permissions_for_account(
@@ -288,6 +292,12 @@ class IamService:
             active_only=False,
         )
         stored_names = {permission.name for permission in stored_permissions}
+        # Compute the final set under the account lock, rather than trusting a stale
+        # client read-modify-write snapshot from another grant-management family.
+        if managed_names is not None:
+            requested_permissions = [permissions_by_name[name] for name in requested_names]
+            requested_permissions.extend(permission for permission in stored_permissions if permission.name not in managed_names)
+            requested_names |= stored_names - managed_names
         added = sorted(requested_names - stored_names)
         removed = sorted(stored_names - requested_names)
         if added or removed:
@@ -422,6 +432,7 @@ class IamService:
         self, *, account_id: uuid.UUID, new_password: str,
         actor_account_id: uuid.UUID, actor_session_id: uuid.UUID,
         department_scope_verified: bool = False,
+        subordinate_scope_verified: bool = False,
     ) -> None:
         actor = await self._accounts.get(actor_account_id)
         actor_role = await self._roles.get_by_id(actor.role_id) if actor else None
@@ -429,7 +440,7 @@ class IamService:
         now = utc_now()
         if (
             actor is None or actor.auth_status != "active" or actor_role is None
-            or not actor_role.is_active or actor_role.name not in {"superadmin", "admin"}
+            or not actor_role.is_active or actor_role.name == "contractor"
             or actor_session is None or actor_session.account_id != actor_account_id
             or actor_session.revoked_at is not None or as_utc(actor_session.expires_at) <= now
         ):
@@ -438,14 +449,16 @@ class IamService:
         if "users.password.update" not in actor_permissions:
             raise Forbidden()
         # Org structure belongs to Acom. Only its authenticated internal adapter
-        # may attest that the target is in this administrator's department.
+        # may attest department membership or a subordinate relationship.
         if actor_role.name == "admin" and not department_scope_verified:
+            raise Forbidden()
+        if actor_role.name not in {"superadmin", "admin"} and not subordinate_scope_verified:
             raise Forbidden()
         account = await self._accounts.get(account_id, for_update=True)
         if account is None:
             raise NotFound()
         role = await self._roles.get_by_id(account.role_id)
-        if account_id == actor_account_id or role is None or role.name == "superadmin":
+        if account_id == actor_account_id or role is None or role.name in {"superadmin", "contractor"}:
             raise Forbidden()
         if not 12 <= len(new_password) <= 128:
             raise Conflict("password policy")
@@ -472,7 +485,10 @@ class IamService:
             actor_account_id=actor_account_id, actor_session_id=actor_session_id,
             event_type="password.administratively_reset", details={
                 "target_account_id": str(account_id),
-                "authorization_scope": "department" if actor_role.name == "admin" else "global",
+                "authorization_scope": (
+                    "global" if actor_role.name == "superadmin"
+                    else "department" if actor_role.name == "admin" else "subordinates"
+                ),
             },
         )
 

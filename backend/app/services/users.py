@@ -41,7 +41,6 @@ from app.services.user_registration import UserRegistrationService
 from app.services.user_queries import UserQueryService
 from app.services.manual_contractors import ManualContractorService
 from app.services.user_roles import UserRoleService
-from app.services.user_managers import UserManagerService
 from app.services.user_status import UserStatusService
 from app.services.user_self import UserSelfService
 
@@ -69,7 +68,6 @@ __all__ = [
     "SubordinateProfileResult",
     "UnavailabilityPeriodData",
     "UserListItem",
-    "UserManagerService",
     "UserManagerUpdateResult",
     "UserQueryService",
     "UserRegistrationService",

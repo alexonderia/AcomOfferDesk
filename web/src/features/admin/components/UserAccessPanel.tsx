@@ -40,7 +40,7 @@ export const UserAccessPanel = ({ access }: { access: UserAccessModel }) => {
       {groups.length === 0 ? <Typography>Доступы не найдены</Typography> : null}
       {groups.map(([group, items]) => <DisclosureSection key={group} title={group} summary={`Прав: ${items.length}`} expanded={query.trim() ? true : undefined}>
         <Stack spacing={1}>
-          <Stack direction="row" flexWrap="wrap" gap={1}>
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}  >
             <Button size="small" disabled={disabled} onClick={() => access.toggle(items.map((item) => item.code), true)}>Назначить показанные</Button>
             <Button size="small" disabled={disabled} onClick={() => access.toggle(items.map((item) => item.code), false)}>Снять показанные</Button>
           </Stack>

@@ -118,8 +118,8 @@ export const SuperadminSidebarHeader = ({
   return (
     <Stack
       component="aside"
-      justifyContent="space-between"
       sx={{
+        justifyContent: "space-between",
         width: '100%',
         position: 'sticky',
         top: 0,
@@ -132,10 +132,16 @@ export const SuperadminSidebarHeader = ({
         py: 1.5,
         overflow: 'hidden',
         transition: 'padding 0.24s ease'
-      }}
-    >
+      }}>
       <Stack sx={{ height: '100%' }}>
-        <Stack direction="row" alignItems="center" justifyContent={collapsed ? 'center' : 'space-between'} sx={{ minHeight: 44, mb: 1.8 }}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "center",
+            justifyContent: collapsed ? 'center' : 'space-between',
+            minHeight: 44,
+            mb: 1.8
+          }}>
           <Typography
             variant="h5"
             title={collapsed ? undefined : brandText}
@@ -153,7 +159,14 @@ export const SuperadminSidebarHeader = ({
 
         <Stack spacing={1.25} sx={{ overflowY: { lg: 'auto' }, pr: { lg: 0.5 } }}>
           {config.title && !collapsed ? (
-            <Typography variant="body2" color="text.secondary" sx={{ px: 0.4, pb: 0.25, fontWeight: 600 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                px: 0.4,
+                pb: 0.25,
+                fontWeight: 600
+              }}>
               {config.title}
             </Typography>
           ) : null}
@@ -322,16 +335,18 @@ export const SuperadminSidebarHeader = ({
             }
             setDashboardMenuAnchorEl(null);
           }}
-          TransitionProps={{
-            onExited: () => {
-              if (pendingCollapsedDashboardTab !== null) {
-                config.onTabChange?.(pendingCollapsedDashboardTab);
-                setPendingCollapsedDashboardTab(null);
-              }
-            },
-          }}
           anchorOrigin={{ vertical: 'center', horizontal: 'right' }}
           transformOrigin={{ vertical: 'center', horizontal: 'left' }}
+          slotProps={{
+            transition: {
+              onExited: () => {
+                if (pendingCollapsedDashboardTab !== null) {
+                  config.onTabChange?.(pendingCollapsedDashboardTab);
+                  setPendingCollapsedDashboardTab(null);
+                }
+              },
+            }
+          }}
         >
           {hasDashboardProcessTab ? (
             <MenuItem

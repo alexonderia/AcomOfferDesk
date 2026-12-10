@@ -47,7 +47,13 @@ export const HierarchyViewPersonRow = ({
       <HierarchyPersonAvatar highlight={highlight} person={person} tone={tone} />
 
       <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Stack direction="row" spacing={0.6} alignItems="center" sx={{ minWidth: 0 }}>
+        <Stack
+          direction="row"
+          spacing={0.6}
+          sx={{
+            alignItems: "center",
+            minWidth: 0
+          }}>
           {meta}
           <Typography
             component="span"
@@ -81,20 +87,26 @@ export const HierarchyViewPersonRow = ({
             ) : displayName}
           </Typography>
         </Stack>
-        <Stack direction="row" spacing={0.55} alignItems="center" sx={{ mt: 0.2, minWidth: 0 }}>
+        <Stack
+          direction="row"
+          spacing={0.55}
+          sx={{
+            alignItems: "center",
+            mt: 0.2,
+            minWidth: 0
+          }}>
           <Tooltip title={hierarchyStatusLabelByCode[status] ?? status}>
             <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: statusColor, flexShrink: 0 }} />
           </Tooltip>
           <Typography
             variant="caption"
-            color="text.secondary"
             sx={{
+              color: "text.secondary",
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-              lineHeight: 1.2,
-            }}
-          >
+              lineHeight: 1.2
+            }}>
             {roleLine}
           </Typography>
         </Stack>

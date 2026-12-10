@@ -30,10 +30,14 @@ export const AppDialog = ({ title, children, actions, isPending = false, onClose
       } } },
     },
   }), [theme]);
-  return <ThemeProvider theme={dialogTheme}><Dialog {...props} fullWidth maxWidth={props.maxWidth ?? 'sm'} onClose={isPending ? undefined : onClose}
-    aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} PaperProps={{ sx: compactDialogPaperSx }} sx={compactDialogControlsSx}>
-    <DialogTitle id={`${id}-title`} sx={compactDialogTitleSx}>{title}</DialogTitle>
-    <DialogContent id={`${id}-body`} dividers aria-busy={isPending} sx={compactDialogContentSx}>{children}</DialogContent>
-    <DialogActions sx={compactDialogActionsSx}>{actions}</DialogActions>
-  </Dialog></ThemeProvider>;
+  return (
+    <ThemeProvider theme={dialogTheme}><Dialog {...props} fullWidth maxWidth={props.maxWidth ?? 'sm'} onClose={isPending ? undefined : onClose}
+      aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} sx={compactDialogControlsSx} slotProps={{
+      paper: { sx: compactDialogPaperSx }
+    }}>
+      <DialogTitle id={`${id}-title`} sx={compactDialogTitleSx}>{title}</DialogTitle>
+      <DialogContent id={`${id}-body`} dividers aria-busy={isPending} sx={compactDialogContentSx}>{children}</DialogContent>
+      <DialogActions sx={compactDialogActionsSx}>{actions}</DialogActions>
+    </Dialog></ThemeProvider>
+  );
 };

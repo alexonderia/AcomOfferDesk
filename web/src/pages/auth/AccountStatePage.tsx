@@ -202,50 +202,62 @@ export const AccountStatePage = () => {
     if (!session) {
         return null;
     }
-    return (<AuthPageShell maxWidth={720}>
-        {isLoading ? (<Stack alignItems="center" spacing={2}>
-            <CircularProgress size={28}/>
-            <Typography variant="body2" color="text.secondary">
-              {'Загружаем данные.'}
-            </Typography>
-          </Stack>) : (<Stack spacing={2.5}>
-            <Stack spacing={0.5}>
-              <Typography variant="h5" fontWeight={700}>
-                {statusContent.title}
-              </Typography>
-              {statusContent.description ? (<Typography variant="body2" color="text.secondary">
-                  {statusContent.description}
-                </Typography>) : null}
-            </Stack>
-            {!isBlocked && !isSubmitted ? (<>
-                <Stack spacing={1.5}>
-                  <Typography variant="subtitle1" fontWeight={600}>{'Личные данные'}</Typography>
-                  <TextField label={<RequiredFieldLabel label="ФИО" isValid={isFullNameFieldValid}/>} value={draft.fullName} {...textFieldAutocompleteProps('fullName')} onBlur={() => markFieldTouched('fullName')} onChange={(event) => {
-                    setDraft((prev) => ({ ...prev, fullName: event.target.value }));
-                    markFieldTouched('fullName');
-                }} error={shouldShowFieldError('fullName')} helperText={getFieldHelperText('fullName')}/>
-                  <TextField label={<RequiredFieldLabel label="Телефон" isValid={isPhoneFieldValid}/>} value={draft.phone} {...textFieldAutocompleteProps('phone')} onBlur={() => markFieldTouched('phone')} onChange={(event) => {
-                    setDraft((prev) => ({ ...prev, phone: formatRuPhone(event.target.value) }));
-                    markFieldTouched('phone');
-                }} error={shouldShowFieldError('phone')} helperText={getFieldHelperText('phone')}/>
-                  <TextField label="E-mail" value={draft.mail} {...textFieldAutocompleteProps('mail')} onBlur={() => markFieldTouched('mail')} onChange={(event) => {
-                    setDraft((prev) => ({ ...prev, mail: event.target.value }));
-                    markFieldTouched('mail');
-                }} error={shouldShowFieldError('mail')} helperText={getFieldHelperText('mail')}/>
+    return (
+        <AuthPageShell maxWidth={720}>
+            {isLoading ? (<Stack spacing={2} sx={{
+                alignItems: "center"
+            }}>
+                <CircularProgress size={28}/>
+                <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                }}>
+                  {'Загружаем данные.'}
+                </Typography>
+              </Stack>) : (<Stack spacing={2.5}>
+                <Stack spacing={0.5}>
+                  <Typography variant="h5" sx={{
+                      fontWeight: 700
+                  }}>
+                    {statusContent.title}
+                  </Typography>
+                  {statusContent.description ? (<Typography variant="body2" sx={{
+                      color: "text.secondary"
+                  }}>
+                      {statusContent.description}
+                    </Typography>) : null}
                 </Stack>
+                {!isBlocked && !isSubmitted ? (<>
+                    <Stack spacing={1.5}>
+                      <Typography variant="subtitle1" sx={{
+                          fontWeight: 600
+                      }}>{'Личные данные'}</Typography>
+                      <TextField label={<RequiredFieldLabel label="ФИО" isValid={isFullNameFieldValid}/>} value={draft.fullName} {...textFieldAutocompleteProps('fullName')} onBlur={() => markFieldTouched('fullName')} onChange={(event) => {
+                        setDraft((prev) => ({ ...prev, fullName: event.target.value }));
+                        markFieldTouched('fullName');
+                    }} error={shouldShowFieldError('fullName')} helperText={getFieldHelperText('fullName')}/>
+                      <TextField label={<RequiredFieldLabel label="Телефон" isValid={isPhoneFieldValid}/>} value={draft.phone} {...textFieldAutocompleteProps('phone')} onBlur={() => markFieldTouched('phone')} onChange={(event) => {
+                        setDraft((prev) => ({ ...prev, phone: formatRuPhone(event.target.value) }));
+                        markFieldTouched('phone');
+                    }} error={shouldShowFieldError('phone')} helperText={getFieldHelperText('phone')}/>
+                      <TextField label="E-mail" value={draft.mail} {...textFieldAutocompleteProps('mail')} onBlur={() => markFieldTouched('mail')} onChange={(event) => {
+                        setDraft((prev) => ({ ...prev, mail: event.target.value }));
+                        markFieldTouched('mail');
+                    }} error={shouldShowFieldError('mail')} helperText={getFieldHelperText('mail')}/>
+                    </Stack>
 
-                {null}
+                    {null}
 
-                <Button variant="contained" onClick={() => void saveProfile()} disabled={isSaving} sx={{ alignSelf: 'flex-start', textTransform: 'none', boxShadow: 'none' }}>
-                  {isSaving ? 'Сохраняем...' : 'Отправить данные'}
-                </Button>
-              </>) : null}
+                    <Button variant="contained" onClick={() => void saveProfile()} disabled={isSaving} sx={{ alignSelf: 'flex-start', textTransform: 'none', boxShadow: 'none' }}>
+                      {isSaving ? 'Сохраняем...' : 'Отправить данные'}
+                    </Button>
+                  </>) : null}
 
-            <Stack direction="row" spacing={1.5}>
-              <Button variant="outlined" onClick={logout} sx={{ textTransform: 'none' }}>
-                {'Выйти'}
-              </Button>
-            </Stack>
-          </Stack>)}
-    </AuthPageShell>);
+                <Stack direction="row" spacing={1.5}>
+                  <Button variant="outlined" onClick={logout} sx={{ textTransform: 'none' }}>
+                    {'Выйти'}
+                  </Button>
+                </Stack>
+              </Stack>)}
+        </AuthPageShell>
+    );
 };

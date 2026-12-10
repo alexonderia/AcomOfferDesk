@@ -250,9 +250,6 @@ export const appTheme = createTheme({
         label: {
           fontSize: tokens.typography.captionFontSize
         },
-        labelSmall: {
-          fontSize: tokens.typography.captionFontSize
-        }
       }
     },
     MuiTableCell: {

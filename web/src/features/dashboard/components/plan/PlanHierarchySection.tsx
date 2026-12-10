@@ -102,16 +102,22 @@ export const PlanNodeMetricChips = ({ node }: PlanNodeMetricGridProps) => {
         >
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ fontSize: 12, lineHeight: 1.1, whiteSpace: "nowrap" }}
-          >
+            sx={{
+              color: "text.secondary",
+              fontSize: 12,
+              lineHeight: 1.1,
+              whiteSpace: "nowrap"
+            }}>
             {metric.label}
           </Typography>
           <Typography
             variant="caption"
-            fontWeight={800}
-            sx={{ fontSize: 12, lineHeight: 1.1, whiteSpace: "nowrap" }}
-          >
+            sx={{
+              fontWeight: 800,
+              fontSize: 12,
+              lineHeight: 1.1,
+              whiteSpace: "nowrap"
+            }}>
             {metric.value}
           </Typography>
         </Box>
@@ -235,9 +241,11 @@ export const PlanTreeNodeCard = ({
       <Stack
         direction="row"
         spacing={0.65}
-        alignItems="flex-start"
-        sx={{ position: "relative", zIndex: 1 }}
-      >
+        sx={{
+          alignItems: "flex-start",
+          position: "relative",
+          zIndex: 1
+        }}>
         <IconButton
           size="small"
           onClick={() => (hasChildren ? onToggle(node.plan_id) : undefined)}
@@ -298,9 +306,10 @@ export const PlanTreeNodeCard = ({
                 <Stack
                   direction="row"
                   spacing={0.9}
-                  minWidth={0}
-                  alignItems="center"
-                >
+                  sx={{
+                    minWidth: 0,
+                    alignItems: "center"
+                  }}>
                   {isRootNode ? (
                     <Box
                         sx={{
@@ -345,23 +354,25 @@ export const PlanTreeNodeCard = ({
                       {getInitials(node.user_name)}
                     </Avatar>
                   )}
-                  <Stack spacing={0.45} minWidth={0}>
+                  <Stack spacing={0.45} sx={{
+                    minWidth: 0
+                  }}>
                     <Stack
                       direction="row"
                       spacing={0.6}
-                      alignItems="center"
-                      flexWrap="wrap"
                       useFlexGap
-                    >
+                      sx={{
+                        alignItems: "center",
+                        flexWrap: "wrap"
+                      }}>
                       <Typography
                         variant="body2"
-                        fontWeight={800}
                         sx={{
+                          fontWeight: 800,
                           overflowWrap: "anywhere",
                           lineHeight: 1.1,
-                          fontSize: 14,
-                        }}
-                      >
+                          fontSize: 14
+                        }}>
                         {planTitle}
                       </Typography>
                       <Chip
@@ -389,15 +400,23 @@ export const PlanTreeNodeCard = ({
                     {showExecutorName ? (
                       <Typography
                         variant="caption"
-                        color="text.secondary"
-                        sx={{ fontSize: 12, lineHeight: 1.1 }}
-                      >
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 12,
+                          lineHeight: 1.1
+                        }}>
                         {node.user_name}
                       </Typography>
                     ) : null}
                   </Stack>
                 </Stack>
-                <Stack direction="row" spacing={0.75} alignItems="center" minWidth={0}>
+                <Stack
+                  direction="row"
+                  spacing={0.75}
+                  sx={{
+                    alignItems: "center",
+                    minWidth: 0
+                  }}>
                   <Box sx={{ flex: 1, position: "relative" }}>
                     <LinearProgress
                       variant="determinate"
@@ -433,37 +452,41 @@ export const PlanTreeNodeCard = ({
                   </Box>
                   <Typography
                     variant="caption"
-                    fontWeight={800}
-                    sx={{ minWidth: 50, textAlign: "right", fontSize: 12 }}
-                  >
+                    sx={{
+                      fontWeight: 800,
+                      minWidth: 50,
+                      textAlign: "right",
+                      fontSize: 12
+                    }}>
                     {formatPercent(node.progress_percent)}
                   </Typography>
                 </Stack>
                 <Typography
                   variant="body2"
-                  fontWeight={800}
                   sx={{
+                    fontWeight: 800,
                     whiteSpace: "nowrap",
                     fontSize: 14,
-                    textAlign: { xs: "left", md: "right" },
-                  }}
-                >
+                    textAlign: { xs: "left", md: "right" }
+                  }}>
                   {formatAmount(node.fact_amount_subtree)} /
                   {formatAmount(node.plan_amount)}
                 </Typography>
                 <Stack
                   direction="row"
                   spacing={0.4}
-                  alignItems="center"
-                  justifyContent={{ xs: "flex-start", md: "flex-end" }}
-                >
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: { xs: "flex-start", md: "flex-end" }
+                  }}>
                   {actions.length > 0 ? (
                     <Stack
                       direction="row"
                       spacing={0.35}
-                      justifyContent="flex-end"
-                      flexWrap="nowrap"
-                    >
+                      sx={{
+                        justifyContent: "flex-end",
+                        flexWrap: "nowrap"
+                      }}>
                       {visibleInlineActions.map((action) => (
                         <Tooltip key={action.key} title={action.title}>
                           <IconButton
@@ -571,15 +594,20 @@ export const PlanSideSummary = ({
           <Stack spacing={1.1}>
             <Stack
               direction="row"
-              justifyContent="space-between"
               spacing={1}
-              alignItems="center"
-            >
-              <Stack direction="row" spacing={0.9} alignItems="center">
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}>
+              <Stack direction="row" spacing={0.9} sx={{
+                alignItems: "center"
+              }}>
                 <PeopleAltOutlinedIcon
                   sx={{ color: "primary.main", fontSize: 20 }}
                 />
-                <Typography variant="subtitle1" fontWeight={800}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 800
+                }}>
                   Подчиненные без плана
                 </Typography>
               </Stack>
@@ -592,7 +620,9 @@ export const PlanSideSummary = ({
               ) : null}
             </Stack>
             {unplannedSubordinates.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Нет подчиненных без плана.
               </Typography>
             ) : (
@@ -602,7 +632,9 @@ export const PlanSideSummary = ({
                     key={employee.id}
                     direction="row"
                     spacing={0.9}
-                    alignItems="center"
+                    sx={{
+                      alignItems: "center"
+                    }}
                   >
                     <Avatar
                       sx={{
@@ -616,15 +648,20 @@ export const PlanSideSummary = ({
                     >
                       {getInitials(employee.name)}
                     </Avatar>
-                    <Box minWidth={0}>
+                    <Box sx={{
+                      minWidth: 0
+                    }}>
                       <Typography
                         variant="body2"
-                        fontWeight={700}
-                        sx={{ overflowWrap: "anywhere" }}
-                      >
+                        sx={{
+                          fontWeight: 700,
+                          overflowWrap: "anywhere"
+                        }}>
                         {employee.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" sx={{
+                        color: "text.secondary"
+                      }}>
                         {employee.role}
                       </Typography>
                     </Box>
@@ -645,39 +682,57 @@ export const PlanSideSummary = ({
       <Card sx={planSectionCardSx}>
         <CardContent sx={{ p: 1.15, "&:last-child": { pb: 1.15 } }}>
           <Stack spacing={1.1}>
-            <Stack direction="row" spacing={0.9} alignItems="center">
+            <Stack direction="row" spacing={0.9} sx={{
+              alignItems: "center"
+            }}>
               <TrendingUpRoundedIcon
                 sx={{ color: "primary.main", fontSize: 20 }}
               />
-              <Typography variant="subtitle1" fontWeight={800}>
+              <Typography variant="subtitle1" sx={{
+                fontWeight: 800
+              }}>
                 Загрузка (личная)
               </Typography>
             </Stack>
             <Stack spacing={1.15}>
               <Box>
-                <Typography variant="body2" fontWeight={700}>
+                <Typography variant="body2" sx={{
+                  fontWeight: 700
+                }}>
                   Ваша личная загрузка
                 </Typography>
                 <Stack
                   direction="row"
-                  justifyContent="space-between"
                   spacing={1}
-                  sx={{ mt: 0.45, mb: 0.35 }}
-                >
-                  <Typography variant="caption" color="text.secondary">
+                  sx={{
+                    justifyContent: "space-between",
+                    mt: 0.45,
+                    mb: 0.35
+                  }}>
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {data.personalFactAmount !== null &&
                     data.personalFactAmount !== undefined
                       ? `${formatAmount(data.personalFactAmount)} / ${formatAmount(data.personalPlanAmount ?? 0)}`
                       : "—"}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {data.personalProgressPercent !== null &&
                     data.personalProgressPercent !== undefined
                       ? formatPercent(data.personalProgressPercent)
                       : "—"}
                   </Typography>
                 </Stack>
-                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.55 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: "block",
+                    mb: 0.55
+                  }}>
                   Заявок в работе: {data.personalInProgressRequestsCount ?? 0}
                 </Typography>
                 <LinearProgress
@@ -695,15 +750,19 @@ export const PlanSideSummary = ({
               </Box>
               <Divider />
               <Box>
-                <Typography variant="body2" fontWeight={700}>
+                <Typography variant="body2" sx={{
+                  fontWeight: 700
+                }}>
                   Загрузка прямых подчиненных
                 </Typography>
                 {!data.directSubordinates || data.directSubordinates.length === 0 ? (
                   <Typography
                     variant="caption"
-                    color="text.secondary"
-                    sx={{ display: "block", mt: 0.45 }}
-                  >
+                    sx={{
+                      color: "text.secondary",
+                      display: "block",
+                      mt: 0.45
+                    }}>
                     Прямых подчиненных нет
                   </Typography>
                 ) : (
@@ -712,29 +771,38 @@ export const PlanSideSummary = ({
                       <Box key={employee.userId}>
                         <Typography
                           variant="caption"
-                          fontWeight={700}
-                          sx={{ display: "block", lineHeight: 1.1 }}
-                        >
+                          sx={{
+                            fontWeight: 700,
+                            display: "block",
+                            lineHeight: 1.1
+                          }}>
                           {employee.userName}
                         </Typography>
                         <Stack
                           direction="row"
-                          justifyContent="space-between"
                           spacing={1}
-                          sx={{ mb: 0.25 }}
-                        >
-                          <Typography variant="caption" color="text.secondary">
+                          sx={{
+                            justifyContent: "space-between",
+                            mb: 0.25
+                          }}>
+                          <Typography variant="caption" sx={{
+                            color: "text.secondary"
+                          }}>
                             {`${formatAmount(employee.factAmount)} / ${formatAmount(employee.planAmount)}`}
                           </Typography>
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography variant="caption" sx={{
+                            color: "text.secondary"
+                          }}>
                             {formatPercent(employee.progressPercent)}
                           </Typography>
                         </Stack>
                         <Typography
                           variant="caption"
-                          color="text.secondary"
-                          sx={{ display: "block", mb: 0.4 }}
-                        >
+                          sx={{
+                            color: "text.secondary",
+                            display: "block",
+                            mb: 0.4
+                          }}>
                           Заявок в работе: {employee.inProgressRequestsCount}
                         </Typography>
                         <LinearProgress
@@ -826,25 +894,28 @@ export const PlanHierarchySection = ({
           <Stack spacing={0.9}>
             <Stack
               direction={{ xs: "column", lg: "row" }}
-              justifyContent="space-between"
               spacing={1}
-              alignItems={{ xs: "stretch", lg: "center" }}
               sx={{
+                justifyContent: "space-between",
+                alignItems: { xs: "stretch", lg: "center" },
                 minHeight: 31,
-                px: { xs: 0.15, md: 0.3 },
-              }}
-            >
+                px: { xs: 0.15, md: 0.3 }
+              }}>
               <Typography
                 variant="subtitle1"
-                fontWeight={800}
-                sx={{ fontSize: 24, lineHeight: 1.1 }}
-              >
+                sx={{
+                  fontWeight: 800,
+                  fontSize: 24,
+                  lineHeight: 1.1
+                }}>
                 Иерархия плана
               </Typography>
               <Stack
                 direction={{ xs: "column", md: "row" }}
                 spacing={0.75}
-                alignItems={{ xs: "stretch", md: "center" }}
+                sx={{
+                  alignItems: { xs: "stretch", md: "center" }
+                }}
               >
                 <Button
                   variant="outlined"
@@ -897,12 +968,14 @@ export const PlanHierarchySection = ({
                       fontSize: 14,
                     },
                   }}
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <SearchRoundedIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <SearchRoundedIcon fontSize="small" />
+                        </InputAdornment>
+                      ),
+                    }
                   }}
                 />
               </Stack>
@@ -917,7 +990,9 @@ export const PlanHierarchySection = ({
                   sx={{ borderRadius: `${theme.acomShape.controlRadius}px`, borderColor: theme.palette.divider }}
                 >
                   <CardContent>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       По текущему фильтру не найдено ни одного узла плана.
                     </Typography>
                   </CardContent>

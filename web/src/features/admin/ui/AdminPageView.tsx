@@ -135,28 +135,32 @@ export const AdminPageView = () => {
   const breadcrumbActions = useMemo(() => (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
-      gap={1.5}
-      alignItems={{ sm: 'center' }}
-      sx={{ width: { xs: '100%', sm: 'auto' }, maxWidth: '100%' }}
-    >
+      sx={{
+        gap: 1.5,
+        alignItems: { sm: 'center' },
+        width: { xs: '100%', sm: 'auto' },
+        maxWidth: '100%'
+      }}>
       <TextField
         size="small"
-        inputProps={{ 'aria-label': 'Поиск пользователей' }}
         placeholder="Логин, ФИО, контакты, компания или ИНН"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
         sx={{ width: { xs: '100%', sm: 320 }, maxWidth: '100%' }}
-        InputProps={{
-          startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment>,
-          endAdornment: searchQuery ? (
-            <InputAdornment position="end">
-              <IconButton size="small" aria-label="Очистить поиск" onClick={() => setSearchQuery('')}>
-                <CloseRounded fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ) : undefined,
-        }}
-      />
+        slotProps={{
+          input: {
+            startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment>,
+            endAdornment: searchQuery ? (
+              <InputAdornment position="end">
+                <IconButton size="small" aria-label="Очистить поиск" onClick={() => setSearchQuery('')}>
+                  <CloseRounded fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ) : undefined,
+          },
+
+          htmlInput: { 'aria-label': 'Поиск пользователей' }
+        }} />
       {categorySelect}
     </Stack>
   ), [categorySelect, searchQuery, setSearchQuery]);
@@ -199,7 +203,9 @@ export const AdminPageView = () => {
     <Stack spacing={2}>
       {isGlobalSearch ? (
         isLoadingUsers ? (
-          <Stack direction="row" spacing={1} alignItems="center" role="status">
+          <Stack direction="row" spacing={1} role="status" sx={{
+            alignItems: "center"
+          }}>
             <CircularProgress size={20} />
             <Typography>Поиск пользователей…</Typography>
           </Stack>
@@ -207,7 +213,9 @@ export const AdminPageView = () => {
           <Stack spacing={2}>
             {users.length > 0 ? <Stack spacing={1}><Typography variant="h6">Сотрудники</Typography>{employeeList}</Stack> : null}
             {contractors.length > 0 ? <Stack spacing={1}><Typography variant="h6">Контрагенты</Typography>{contractorList}</Stack> : null}
-            {users.length === 0 && contractors.length === 0 ? <Typography color="text.secondary" role="status">Пользователи не найдены.</Typography> : null}
+            {users.length === 0 && contractors.length === 0 ? <Typography role="status" sx={{
+              color: "text.secondary"
+            }}>Пользователи не найдены.</Typography> : null}
           </Stack>
         )
       ) : activeTab === 'contractors' ? contractorList : employeeList}
@@ -244,13 +252,14 @@ export const AdminPageView = () => {
                 />
               }
               select
-              inputProps={{ 'aria-required': true }}
               error={Boolean(getFieldError('role_id'))}
               helperText={getFieldError('role_id')}
               value={selectedRoleId}
               {...register('role_id', { valueAsNumber: true })}
               sx={{ ...inputFieldSx, ...dialogFormFullWidthSx }}
-            >
+              slotProps={{
+                htmlInput: { 'aria-required': true }
+              }}>
               {roleOptions.map((option) => (
                 <MenuItem key={option.id} value={option.id}>
                   {option.label}
@@ -269,8 +278,8 @@ export const AdminPageView = () => {
                   sx={{ ...inputFieldSx, ...dialogFormFullWidthSx }}
                 />
                 {!emailEnabled ? <>
-                  <ValidatedTextField label={<RequiredFieldLabel label="Пароль" isValid={isPasswordFieldValid} />} fieldName="password" type="password" autoComplete="new-password" registration={register('password')} error={Boolean(getFieldError('password'))} helperText={getFieldError('password') ?? 'От 12 до 128 символов'} inputProps={{ maxLength: 128 }} />
-                  <ValidatedTextField label={<RequiredFieldLabel label="Повтор пароля" isValid={isPasswordConfirmationFieldValid} />} fieldName="password_confirmation" type="password" autoComplete="new-password" registration={register('password_confirmation')} error={Boolean(getFieldError('password_confirmation'))} helperText={getFieldError('password_confirmation')} inputProps={{ maxLength: 128 }} />
+                  <ValidatedTextField label={<RequiredFieldLabel label="Пароль" isValid={isPasswordFieldValid} />} fieldName="password" type="password" autoComplete="new-password" registration={register('password')} error={Boolean(getFieldError('password'))} helperText={getFieldError('password') ?? 'От 12 до 128 символов'} slotProps={{ htmlInput: { maxLength: 128 } }} />
+                  <ValidatedTextField label={<RequiredFieldLabel label="Повтор пароля" isValid={isPasswordConfirmationFieldValid} />} fieldName="password_confirmation" type="password" autoComplete="new-password" registration={register('password_confirmation')} error={Boolean(getFieldError('password_confirmation'))} helperText={getFieldError('password_confirmation')} slotProps={{ htmlInput: { maxLength: 128 } }} />
                 </> : null}
               </Box>
             </AccountAccessSection>

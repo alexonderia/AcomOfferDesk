@@ -502,221 +502,247 @@ export const ContractorsListView = ({ contractors, showSearch = true, toolbarBet
             showErrorToast(error instanceof Error ? error.message : 'Не удалось обновить статус');
         }
     };
-    return (<>
-      <TableTemplate keepToolbarInline columns={contractorColumnsTemplate} rows={contractors} getRowId={(row) => row.userId} isLoading={isLoading || isSaving} noRowsLabel={emptyMessage} searchPlaceholder="Найти контрагента" showSearch={showSearch} toolbarBetweenSearchAndActions={toolbarBetweenSearchAndActions} addButtonLabel="Добавить контрагента" onAddClick={onAddClick} showAddAction={Boolean(onAddClick)} showViewToggle={!isEditMode} lockViewMode={isEditMode ? 'table' : undefined} minTableWidth={980} reorderableColumns defaultColumnOrder={[...ALL_COLUMN_IDS]} initialVisibleColumnIds={[...VIEW_COLUMN_IDS]} visibleColumnIds={visibleColumnIds} onVisibleColumnIdsChange={setVisibleColumnIds} toolbarBeforeAddActions={canEditContractorData || onManageBindingsClick ? (
-          <Stack direction="row" spacing={1} alignItems="center">
-            {onManageBindingsClick ? (
-              <Tooltip title="Привязать контрагентов к подразделению">
-                <span>
-                  <Button data-toolbar-button variant="outlined" onClick={onManageBindingsClick} disabled={isEditMode || isSaving}
-                    aria-label="Привязать контрагентов к подразделению" startIcon={<AccountTreeOutlined fontSize="small" />} sx={toolbarButtonSx}>
-                    {isMobileViewport ? null : <span data-toolbar-label>Подразделения</span>}
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : null}
-            {canEditContractorData ? (isEditMode ? (<>
-              <Button data-toolbar-button variant="outlined" onClick={handleCancelEdits} disabled={isSaving} aria-label="Отменить"
-                startIcon={<CloseOutlined fontSize="small" />} sx={toolbarButtonSx}>
-                {isMobileViewport ? null : <span data-toolbar-label>Отменить</span>}
-              </Button>
-              <Button data-toolbar-button variant="contained" onClick={() => void handleSaveEdits()} disabled={dirtyRowCount === 0 || isSaving}
-                aria-label={isSaving ? 'Сохранение...' : 'Сохранить'} startIcon={<SaveOutlined fontSize="small" />} sx={toolbarButtonSx}>
-                {isMobileViewport ? null : <span data-toolbar-label>{isSaving ? 'Сохранение...' : 'Сохранить'}</span>}
-              </Button>
-            </>) : (
-              <Tooltip title="Редактировать">
-                <Button data-toolbar-button variant="outlined" onClick={handleEnterEditMode} aria-label="Редактировать"
-                  startIcon={<EditOutlined fontSize="small" />} sx={toolbarButtonSx}>
-                  {isMobileViewport ? null : <span data-toolbar-label>Редактировать</span>}
-                </Button>
-              </Tooltip>
-            )) : null}
-          </Stack>
-        ) : undefined} cardExpansionControl={{
-            checked: contractors.length > 0
-                && contractors.every((row) => Boolean(expandedContractorCardsById[row.userId]?.contact)
-                    && Boolean(expandedContractorCardsById[row.userId]?.company)),
-            onChange: (checked) => {
-                setExpandedContractorCardsById(Object.fromEntries(contractors.map((row) => [
-                    row.userId,
-                    {
-                        contact: checked,
-                        company: checked,
-                    },
-                ])));
-            },
-            openLabel: 'Развернуть все',
-            closeLabel: 'Свернуть все',
-        }} getCardPrimaryText={(row) => row.companyName ?? row.fullName ?? row.userId} getCardSecondaryText={(row) => row.userId} cardExcludedColumnIds={['login']} renderCard={(row) => {
-            const userRow = toUserListItem(row);
-            return (<ContractorMobileCard row={userRow} canViewEmailVerification={canViewEmailVerification} isContactExpanded={Boolean(expandedContractorCardsById[row.userId]?.contact)} isCompanyExpanded={Boolean(expandedContractorCardsById[row.userId]?.company)} onToggleContact={() => setExpandedContractorCardsById((prev) => ({
-                    ...prev,
-                    [row.userId]: {
-                        contact: !prev[row.userId]?.contact,
-                        company: Boolean(prev[row.userId]?.company),
-                    },
-                }))} onToggleCompany={() => setExpandedContractorCardsById((prev) => ({
-                    ...prev,
-                    [row.userId]: {
-                        contact: Boolean(prev[row.userId]?.contact),
-                        company: !prev[row.userId]?.company,
-                    },
-                }))} onOpenDetails={() => openContractorDetails(row)}/>);
-        }} onRowClick={isEditMode ? undefined : openContractorDetails}/>
+    return (
+        <>
+            <TableTemplate keepToolbarInline columns={contractorColumnsTemplate} rows={contractors} getRowId={(row) => row.userId} isLoading={isLoading || isSaving} noRowsLabel={emptyMessage} searchPlaceholder="Найти контрагента" showSearch={showSearch} toolbarBetweenSearchAndActions={toolbarBetweenSearchAndActions} addButtonLabel="Добавить контрагента" onAddClick={onAddClick} showAddAction={Boolean(onAddClick)} showViewToggle={!isEditMode} lockViewMode={isEditMode ? 'table' : undefined} minTableWidth={980} reorderableColumns defaultColumnOrder={[...ALL_COLUMN_IDS]} initialVisibleColumnIds={[...VIEW_COLUMN_IDS]} visibleColumnIds={visibleColumnIds} onVisibleColumnIdsChange={setVisibleColumnIds} toolbarBeforeAddActions={canEditContractorData || onManageBindingsClick ? (
+                <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                }}>
+                  {onManageBindingsClick ? (
+                    <Tooltip title="Привязать контрагентов к подразделению">
+                      <span>
+                        <Button data-toolbar-button variant="outlined" onClick={onManageBindingsClick} disabled={isEditMode || isSaving}
+                          aria-label="Привязать контрагентов к подразделению" startIcon={<AccountTreeOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                          {isMobileViewport ? null : <span data-toolbar-label>Подразделения</span>}
+                        </Button>
+                      </span>
+                    </Tooltip>
+                  ) : null}
+                  {canEditContractorData ? (isEditMode ? (<>
+                    <Button data-toolbar-button variant="outlined" onClick={handleCancelEdits} disabled={isSaving} aria-label="Отменить"
+                      startIcon={<CloseOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                      {isMobileViewport ? null : <span data-toolbar-label>Отменить</span>}
+                    </Button>
+                    <Button data-toolbar-button variant="contained" onClick={() => void handleSaveEdits()} disabled={dirtyRowCount === 0 || isSaving}
+                      aria-label={isSaving ? 'Сохранение...' : 'Сохранить'} startIcon={<SaveOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                      {isMobileViewport ? null : <span data-toolbar-label>{isSaving ? 'Сохранение...' : 'Сохранить'}</span>}
+                    </Button>
+                  </>) : (
+                    <Tooltip title="Редактировать">
+                      <Button data-toolbar-button variant="outlined" onClick={handleEnterEditMode} aria-label="Редактировать"
+                        startIcon={<EditOutlined fontSize="small" />} sx={toolbarButtonSx}>
+                        {isMobileViewport ? null : <span data-toolbar-label>Редактировать</span>}
+                      </Button>
+                    </Tooltip>
+                  )) : null}
+                </Stack>
+              ) : undefined} cardExpansionControl={{
+                  checked: contractors.length > 0
+                      && contractors.every((row) => Boolean(expandedContractorCardsById[row.userId]?.contact)
+                          && Boolean(expandedContractorCardsById[row.userId]?.company)),
+                  onChange: (checked) => {
+                      setExpandedContractorCardsById(Object.fromEntries(contractors.map((row) => [
+                          row.userId,
+                          {
+                              contact: checked,
+                              company: checked,
+                          },
+                      ])));
+                  },
+                  openLabel: 'Развернуть все',
+                  closeLabel: 'Свернуть все',
+              }} getCardPrimaryText={(row) => row.companyName ?? row.fullName ?? row.userId} getCardSecondaryText={(row) => row.userId} cardExcludedColumnIds={['login']} renderCard={(row) => {
+                  const userRow = toUserListItem(row);
+                  return (<ContractorMobileCard row={userRow} canViewEmailVerification={canViewEmailVerification} isContactExpanded={Boolean(expandedContractorCardsById[row.userId]?.contact)} isCompanyExpanded={Boolean(expandedContractorCardsById[row.userId]?.company)} onToggleContact={() => setExpandedContractorCardsById((prev) => ({
+                          ...prev,
+                          [row.userId]: {
+                              contact: !prev[row.userId]?.contact,
+                              company: Boolean(prev[row.userId]?.company),
+                          },
+                      }))} onToggleCompany={() => setExpandedContractorCardsById((prev) => ({
+                          ...prev,
+                          [row.userId]: {
+                              contact: Boolean(prev[row.userId]?.contact),
+                              company: !prev[row.userId]?.company,
+                          },
+                      }))} onOpenDetails={() => openContractorDetails(row)}/>);
+              }} onRowClick={isEditMode ? undefined : openContractorDetails}/>
 
-      <Dialog open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} maxWidth="md" fullWidth aria-labelledby="contractor-card-dialog-title" PaperProps={{
-            sx: dialogPaperSx,
-        }}>
-        <DialogContent sx={dialogContentSx}>
-          {selectedUser ? (<Stack spacing={2}>
-              <Typography id="contractor-card-dialog-title" variant="h5" fontWeight={600} lineHeight={1}>
-                Карточка контрагента
-              </Typography>
-
-
-              <Box sx={{
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                p: { xs: 1.4, sm: 1.6 },
-                backgroundColor: 'background.paper',
+            <Dialog open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} maxWidth="md" fullWidth aria-labelledby="contractor-card-dialog-title" slotProps={{
+                paper: {
+                      sx: dialogPaperSx,
+                  }
             }}>
-                <Stack spacing={1.2}>
-                  <SourceSection title="Пользователь">
+              <DialogContent sx={dialogContentSx}>
+                {selectedUser ? (<Stack spacing={2}>
+                    <Typography
+                        id="contractor-card-dialog-title"
+                        variant="h5"
+                        sx={{
+                            fontWeight: 600,
+                            lineHeight: 1
+                        }}>
+                      Карточка контрагента
+                    </Typography>
+
+
                     <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-                gap: 1.5,
-            }}>
-                      <InfoRow label="Код контрагента" value={selectedUser.user_id}/>
-                      <Stack spacing={0.2} sx={{ alignItems: 'flex-start' }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          Статус
-                        </Typography>
-                        <UserStatusPill value={selectedUser.status}/>
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 1,
+                      p: { xs: 1.4, sm: 1.6 },
+                      backgroundColor: 'background.paper',
+                  }}>
+                      <Stack spacing={1.2}>
+                        <SourceSection title="Пользователь">
+                          <Box sx={{
+                      display: 'grid',
+                      gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                      gap: 1.5,
+                  }}>
+                            <InfoRow label="Код контрагента" value={selectedUser.user_id}/>
+                            <Stack spacing={0.2} sx={{ alignItems: 'flex-start' }}>
+                              <Typography
+                                  variant="caption"
+                                  sx={{
+                                      color: "text.secondary",
+                                      textTransform: 'uppercase',
+                                      letterSpacing: '0.04em'
+                                  }}>
+                                Статус
+                              </Typography>
+                              <UserStatusPill value={selectedUser.status}/>
+                            </Stack>
+                          </Box>
+                        </SourceSection>
+
+                        <SourceSection title="Профиль пользователя">
+                          <Stack spacing={1.2}>
+                            <InfoRow label="ФИО" value={selectedUser.full_name}/>
+                            <Box sx={{
+                      display: 'grid',
+                      gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                      gap: 1.2,
+                  }}>
+                              <InfoRow label="Телефон" value={formatPhoneForView(selectedUser.phone)}/>
+                              <InfoRow label="E-mail" value={<EmailWithVerifiedMark mail={selectedUser.mail} verified={Boolean(selectedUser.email_verified)} showMark={canViewEmailVerification}/>}/>
+                            </Box>
+                          </Stack>
+                        </SourceSection>
+
+                        <SourceSection title="Контакты компании">
+                          <Stack spacing={1.2}>
+                            <Box sx={{
+                      display: 'grid',
+                      gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                      gap: 1.2,
+                  }}>
+                              <InfoRow label="ИНН" value={selectedUser.inn}/>
+                              <InfoRow label="Компания" value={selectedUser.company_name}/>
+                            </Box>
+
+                            <Box sx={{
+                      display: 'grid',
+                      gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                      gap: 1.2,
+                  }}>
+                              <InfoRow label="Телефон компании" value={formatPhoneForView(selectedUser.company_phone)}/>
+                              <InfoRow label="E-mail компании" value={selectedUser.company_mail}/>
+                              <InfoRow label="Адрес" value={selectedUser.address}/>
+                            </Box>
+                            <InfoRow label="Примечание" value={selectedUser.note}/>
+                          </Stack>
+                        </SourceSection>
+
+                        <SourceSection title="Подразделения">
+                          <Stack spacing={1.2}>
+                            {isLoadingRootUnits ? (<Typography sx={{
+                                color: "text.secondary"
+                            }}>Загрузка привязок...</Typography>) : null}
+                            {!isLoadingRootUnits && selectedUserRootUnits ? (<FormGroup>
+                                {selectedUserRootUnits.items.map((item) => (<FormControlLabel key={`${selectedUser.user_id}-${item.unitId}`} control={(<Checkbox checked={Boolean(rootUnitDraftById[item.unitId])} disabled={!item.canManage || isSavingRootUnits} onChange={(event) => handleRootUnitToggle(item.unitId, event.target.checked)}/>)} label={item.unitName}/>))}
+                              </FormGroup>) : null}
+                            {rootUnitsError ? <Alert severity="error">{rootUnitsError}</Alert> : null}
+                            {selectedUser.actions.manage_contractor_unit_bindings && selectedUserRootUnits?.canManage ? (<Stack direction="row" sx={{
+                                justifyContent: "flex-end"
+                            }}>
+                                <Button variant="outlined" onClick={() => void handleSaveRootUnits()} disabled={isSavingRootUnits || !hasRootUnitChanges} sx={{ borderRadius: 1, textTransform: 'none' }}>
+                                  {isSavingRootUnits ? 'Сохранение...' : 'Сохранить привязки'}
+                                </Button>
+                              </Stack>) : null}
+                          </Stack>
+                        </SourceSection>
                       </Stack>
                     </Box>
-                  </SourceSection>
 
-                  <SourceSection title="Профиль пользователя">
-                    <Stack spacing={1.2}>
-                      <InfoRow label="ФИО" value={selectedUser.full_name}/>
-                      <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                gap: 1.2,
-            }}>
-                        <InfoRow label="Телефон" value={formatPhoneForView(selectedUser.phone)}/>
-                        <InfoRow label="E-mail" value={<EmailWithVerifiedMark mail={selectedUser.mail} verified={Boolean(selectedUser.email_verified)} showMark={canViewEmailVerification}/>}/>
-                      </Box>
-                    </Stack>
-                  </SourceSection>
+                    {selectedUser.actions.update_status ? (<Stack spacing={1.2} sx={{
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          borderRadius: 1,
+                          p: { xs: 1.4, sm: 1.8 },
+                          backgroundColor: 'background.paper',
+                      }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                          Изменение статуса
+                        </Typography>
+                        <Stack direction="row" spacing={1} sx={{
+                            alignItems: "center"
+                        }}>
+                          <TextField label="Изменить статус" select fullWidth defaultValue={normalizeUserStatus(selectedUser.status)} {...register('user_status')} sx={{
+                          '& .MuiOutlinedInput-root': {
+                              borderRadius: 1,
+                              backgroundColor: 'background.paper',
+                          },
+                      }}>
+                            <MenuItem value="review">На проверке</MenuItem>
+                            <MenuItem value="active">Активен</MenuItem>
+                            <MenuItem value="inactive">Неактивен</MenuItem>
+                            <MenuItem value="blacklist">В черном списке</MenuItem>
+                          </TextField>
+                          <Tooltip arrow placement="top-start" title={<Typography variant="body2" sx={{ m: 0, whiteSpace: 'pre-line', lineHeight: 1.45 }}>
+                                {statusMemoText}
+                              </Typography>} slotProps={{
+                          tooltip: {
+                              sx: {
+                                  maxWidth: 380,
+                                  p: 1.4,
+                                  borderRadius: 2,
+                              },
+                          },
+                      }}>
+                            <Box component="span" sx={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: '50%',
+                          border: '1px solid',
+                          borderColor: 'primary.main',
+                          color: 'primary.main',
+                          fontSize: 14,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                      }}>
+                              ?
+                            </Box>
+                          </Tooltip>
+                        </Stack>
 
-                  <SourceSection title="Контакты компании">
-                    <Stack spacing={1.2}>
-                      <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                gap: 1.2,
-            }}>
-                        <InfoRow label="ИНН" value={selectedUser.inn}/>
-                        <InfoRow label="Компания" value={selectedUser.company_name}/>
-                      </Box>
-
-                      <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                gap: 1.2,
-            }}>
-                        <InfoRow label="Телефон компании" value={formatPhoneForView(selectedUser.company_phone)}/>
-                        <InfoRow label="E-mail компании" value={selectedUser.company_mail}/>
-                        <InfoRow label="Адрес" value={selectedUser.address}/>
-                      </Box>
-                      <InfoRow label="Примечание" value={selectedUser.note}/>
-                    </Stack>
-                  </SourceSection>
-
-                  <SourceSection title="Подразделения">
-                    <Stack spacing={1.2}>
-                      {isLoadingRootUnits ? (<Typography color="text.secondary">Загрузка привязок...</Typography>) : null}
-                      {!isLoadingRootUnits && selectedUserRootUnits ? (<FormGroup>
-                          {selectedUserRootUnits.items.map((item) => (<FormControlLabel key={`${selectedUser.user_id}-${item.unitId}`} control={(<Checkbox checked={Boolean(rootUnitDraftById[item.unitId])} disabled={!item.canManage || isSavingRootUnits} onChange={(event) => handleRootUnitToggle(item.unitId, event.target.checked)}/>)} label={item.unitName}/>))}
-                        </FormGroup>) : null}
-                      {rootUnitsError ? <Alert severity="error">{rootUnitsError}</Alert> : null}
-                      {selectedUser.actions.manage_contractor_unit_bindings && selectedUserRootUnits?.canManage ? (<Stack direction="row" justifyContent="flex-end">
-                          <Button variant="outlined" onClick={() => void handleSaveRootUnits()} disabled={isSavingRootUnits || !hasRootUnitChanges} sx={{ borderRadius: 1, textTransform: 'none' }}>
-                            {isSavingRootUnits ? 'Сохранение...' : 'Сохранить привязки'}
+                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} sx={{
+                            justifyContent: "flex-end"
+                        }}>
+                          <Button variant="outlined" onClick={() => setSelectedUser(null)} sx={{ borderRadius: 1, textTransform: 'none' }}>
+                            Закрыть
                           </Button>
-                        </Stack>) : null}
-                    </Stack>
-                  </SourceSection>
-                </Stack>
-              </Box>
-
-              {selectedUser.actions.update_status ? (<Stack spacing={1.2} sx={{
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: 1,
-                    p: { xs: 1.4, sm: 1.8 },
-                    backgroundColor: 'background.paper',
-                }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
-                    Изменение статуса
-                  </Typography>
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    <TextField label="Изменить статус" select fullWidth defaultValue={normalizeUserStatus(selectedUser.status)} {...register('user_status')} sx={{
-                    '& .MuiOutlinedInput-root': {
-                        borderRadius: 1,
-                        backgroundColor: 'background.paper',
-                    },
-                }}>
-                      <MenuItem value="review">На проверке</MenuItem>
-                      <MenuItem value="active">Активен</MenuItem>
-                      <MenuItem value="inactive">Неактивен</MenuItem>
-                      <MenuItem value="blacklist">В черном списке</MenuItem>
-                    </TextField>
-                    <Tooltip arrow placement="top-start" title={<Typography variant="body2" sx={{ m: 0, whiteSpace: 'pre-line', lineHeight: 1.45 }}>
-                          {statusMemoText}
-                        </Typography>} slotProps={{
-                    tooltip: {
-                        sx: {
-                            maxWidth: 380,
-                            p: 1.4,
-                            borderRadius: 2,
-                        },
-                    },
-                }}>
-                      <Box component="span" sx={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
-                    border: '1px solid',
-                    borderColor: 'primary.main',
-                    color: 'primary.main',
-                    fontSize: 14,
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                }}>
-                        ?
-                      </Box>
-                    </Tooltip>
-                  </Stack>
-
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} justifyContent="flex-end">
-                    <Button variant="outlined" onClick={() => setSelectedUser(null)} sx={{ borderRadius: 1, textTransform: 'none' }}>
-                      Закрыть
-                    </Button>
-                    <Button variant="contained" onClick={handleSubmit(handleStatusSubmit)} disabled={isSubmitting} sx={{ borderRadius: 1, textTransform: 'none', minWidth: 180, boxShadow: 'none' }}>
-                      {isSubmitting ? 'Сохранение...' : 'Сохранить статус'}
-                    </Button>
-                  </Stack>
-                </Stack>) : null}
-            </Stack>) : null}
-        </DialogContent>
-      </Dialog>
-    </>);
+                          <Button variant="contained" onClick={handleSubmit(handleStatusSubmit)} disabled={isSubmitting} sx={{ borderRadius: 1, textTransform: 'none', minWidth: 180, boxShadow: 'none' }}>
+                            {isSubmitting ? 'Сохранение...' : 'Сохранить статус'}
+                          </Button>
+                        </Stack>
+                      </Stack>) : null}
+                  </Stack>) : null}
+              </DialogContent>
+            </Dialog>
+        </>
+    );
 };

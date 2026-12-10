@@ -786,7 +786,12 @@ export function TableTemplate<T>({
                   transition: 'background-color 0.2s ease, color 0.2s ease'
                 }}
               >
-                <Stack direction="row" alignItems="center" gap={0.75}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    gap: 0.75
+                  }}>
                   <TableRowsRounded sx={{ fontSize: 18 }} />
                   <Typography
                     sx={{ display: shouldUseIconOnlyViewToggle ? 'none' : 'block', fontSize: fontSize - 1, fontWeight: 600 }}
@@ -812,7 +817,12 @@ export function TableTemplate<T>({
                   transition: 'background-color 0.2s ease, color 0.2s ease'
                 }}
               >
-                <Stack direction="row" alignItems="center" gap={0.75}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    gap: 0.75
+                  }}>
                   <WindowRounded sx={{ fontSize: 18 }} />
                   <Typography
                     sx={{ display: shouldUseIconOnlyViewToggle ? 'none' : 'block', fontSize: fontSize - 1, fontWeight: 600 }}
@@ -827,20 +837,21 @@ export function TableTemplate<T>({
           {showCardExpansionToggle && cardExpansionControl ? (
             <Stack
               direction="row"
-              alignItems="center"
               sx={{
+                alignItems: "center",
                 ml: canToggleViewMode ? 0.5 : 0,
                 pl: canToggleViewMode ? 1 : 0,
                 pr: 1,
                 borderLeft: canToggleViewMode ? '1px solid' : 'none',
                 borderColor: 'divider'
-              }}
-            >
+              }}>
               <Switch
                 size="small"
                 checked={cardExpansionControl.checked}
                 onChange={(event) => cardExpansionControl.onChange(event.target.checked)}
-                inputProps={{ 'aria-label': 'Раскрыть или свернуть все карточки' }}
+                slotProps={{
+                  input: { 'aria-label': 'Раскрыть или свернуть все карточки' }
+                }}
               />
               <Typography
                 sx={{
@@ -887,18 +898,31 @@ export function TableTemplate<T>({
   const toolbarActions = shouldGroupTrailingToolbarActionsOnMobile ? (
     <Stack
       direction="row"
-      alignItems="center"
-      flexWrap="wrap"
       sx={{
+        alignItems: "center",
+        flexWrap: "wrap",
         width: '100%',
         justifyContent: 'space-between',
-        gap: 1,
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flexShrink: 0 }}>
+        gap: 1
+      }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          minWidth: 0,
+          flexShrink: 0
+        }}>
         {toolbarBeforeAddActions}
       </Stack>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, ml: 'auto' }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          flexShrink: 0,
+          ml: 'auto'
+        }}>
         {trailingToolbarActions}
       </Stack>
     </Stack>
@@ -906,14 +930,13 @@ export function TableTemplate<T>({
     <Stack
       direction="row"
       spacing={1}
-      alignItems="center"
-      flexWrap="nowrap"
       sx={{
+        alignItems: "center",
+        flexWrap: "nowrap",
         width: keepToolbarInline ? 'auto' : { xs: '100%', md: 'auto' },
         flexShrink: keepToolbarInline ? 0 : undefined,
-        justifyContent: isMobileViewport ? 'space-between' : 'flex-end',
-      }}
-    >
+        justifyContent: isMobileViewport ? 'space-between' : 'flex-end'
+      }}>
       {toolbarBeforeAddActions}
       {trailingToolbarActions}
     </Stack>
@@ -939,15 +962,15 @@ export function TableTemplate<T>({
         ) : (
           <Stack
             direction="row"
-            gap={`${toolbarGap}px`}
-            justifyContent="space-between"
-            alignItems="center"
-            flexWrap={keepToolbarInline ? 'nowrap' : 'wrap'}
-            sx={compactToolbar ? {
+            sx={[{
+              gap: `${toolbarGap}px`,
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: keepToolbarInline ? 'nowrap' : 'wrap'
+            }, compactToolbar ? {
               '& [data-toolbar-label]': { display: 'none' },
               '& .MuiButton-root[data-toolbar-button]': { width: searchHeight, minWidth: searchHeight, px: 0 },
-            } : undefined}
-          >
+            } : false]}>
             {toolbarSearch}
             {toolbarBetweenSearchAndActions}
             {toolbarActions}
@@ -955,7 +978,13 @@ export function TableTemplate<T>({
         )}
 
         {isCardsView && visibleColumns.some((column) => column.filterKind === 'select') ? (
-          <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
+          <Stack
+            direction="row"
+            sx={{
+              gap: 1,
+              flexWrap: "wrap",
+              mb: 1.5
+            }}>
             {visibleColumns.filter((column) => column.filterKind === 'select').map((column) => (
               <Button key={column.id} size="small" variant="outlined" startIcon={<FilterAltRounded />}
                 aria-label={`Фильтр: ${column.header}`} aria-expanded={selectFilterAnchor?.columnId === column.id}
@@ -1014,7 +1043,12 @@ export function TableTemplate<T>({
               })}
             </FormGroup>
             <Divider />
-            <Stack direction="column" alignItems="stretch" gap={0.25}>
+            <Stack
+              direction="column"
+              sx={{
+                alignItems: "stretch",
+                gap: 0.25
+              }}>
               <Button variant="text" size="small" onClick={handleShowAllColumns} sx={{ justifyContent: 'flex-start' }}>
                 Показать все
               </Button>
@@ -1048,7 +1082,9 @@ export function TableTemplate<T>({
             >
               {activeSelectFilterColumn?.header}
             </Typography>
-            <Stack direction="column" gap={0.25}>
+            <Stack direction="column" sx={{
+              gap: 0.25
+            }}>
               {(activeSelectFilterColumn?.filterOptions ?? []).map((option) => {
                 const isSelected = (columnFilters[activeSelectFilterColumn?.id ?? ''] ?? []).includes(
                   option.value
@@ -1075,7 +1111,12 @@ export function TableTemplate<T>({
               })}
             </Stack>
             <Divider />
-            <Stack direction="column" alignItems="stretch" gap={0.25}>
+            <Stack
+              direction="column"
+              sx={{
+                alignItems: "stretch",
+                gap: 0.25
+              }}>
               <Button
                 variant="text"
                 size="small"
@@ -1167,7 +1208,14 @@ export function TableTemplate<T>({
                         : 'transparent',
                     }}
                   >
-                    <Stack direction="row" alignItems="center" gap={0.5} sx={{ width: '100%', minWidth: 0 }}>
+                    <Stack
+                      direction="row"
+                      sx={{
+                        alignItems: "center",
+                        gap: 0.5,
+                        width: '100%',
+                        minWidth: 0
+                      }}>
                       {reorderableColumns ? (
                         <Box
                           draggable
@@ -1200,7 +1248,12 @@ export function TableTemplate<T>({
                       >
                         {column.header}
                       </Typography>
-                      <Stack direction="row" alignItems="center" sx={{ flexShrink: 0 }}>
+                      <Stack
+                        direction="row"
+                        sx={{
+                          alignItems: "center",
+                          flexShrink: 0
+                        }}>
                         {column.filterKind !== 'select' && column.sortable !== false ? (
                           <ButtonBase
                             onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -1322,15 +1375,14 @@ export function TableTemplate<T>({
                           <Stack
                             key={`${rowKey}-${column.id}`}
                             direction="row"
-                            alignItems="center"
-                            justifyContent={alignToFlex(column.align)}
                             sx={{
+                              alignItems: "center",
+                              justifyContent: alignToFlex(column.align),
                               minWidth: 0,
                               px: cellPaddingX,
                               py: 0.8,
                               overflow: 'hidden'
-                            }}
-                          >
+                            }}>
                             <Stack
                               sx={{
                                 minWidth: 0,
@@ -1458,7 +1510,14 @@ export function TableTemplate<T>({
                       }}
                     >
                       {(nameColumn || statusColumn) && (
-                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1.25} mb={1.25}>
+                        <Stack
+                          direction="row"
+                          sx={{
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: 1.25,
+                            mb: 1.25
+                          }}>
                           {nameColumn && (
                             <Stack sx={{ minWidth: 0, gap: 0.25 }}>
                               <Typography
@@ -1526,7 +1585,13 @@ export function TableTemplate<T>({
                                   py: 0.9
                                 }}
                               >
-                                <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                <Stack
+                                  direction="row"
+                                  sx={{
+                                    alignItems: "flex-start",
+                                    gap: 1.1,
+                                    minWidth: 0
+                                  }}>
                                   <Typography
                                     sx={{
                                       minWidth: 0,
@@ -1584,7 +1649,13 @@ export function TableTemplate<T>({
                             <Stack divider={<Divider flexItem />}>
                               {personalContactColumns.map((column) => (
                                 <Stack key={`${rowKey}-personal-${column.id}`} sx={{ minWidth: 0, py: 0.85 }}>
-                                  <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                  <Stack
+                                    direction="row"
+                                    sx={{
+                                      alignItems: "flex-start",
+                                      gap: 1.1,
+                                      minWidth: 0
+                                    }}>
                                     <Typography
                                       sx={{
                                         minWidth: 0,
@@ -1635,7 +1706,13 @@ export function TableTemplate<T>({
                             <Stack divider={<Divider flexItem />}>
                               {companyContactColumns.map((column) => (
                                 <Stack key={`${rowKey}-company-${column.id}`} sx={{ minWidth: 0, py: 0.85 }}>
-                                  <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                  <Stack
+                                    direction="row"
+                                    sx={{
+                                      alignItems: "flex-start",
+                                      gap: 1.1,
+                                      minWidth: 0
+                                    }}>
                                     <Typography
                                       sx={{
                                         minWidth: 0,
@@ -1718,7 +1795,13 @@ export function TableTemplate<T>({
             {`Показаны строки ${firstVisibleRow}-${lastVisibleRow} из ${sortedRows.length}`}
           </Typography>
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ justifySelf: { md: 'center' } }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: "center",
+              justifySelf: { md: 'center' }
+            }}>
             <ActionButton
               kind="outlined"
               showNavigationIcons={false}
@@ -1785,13 +1868,12 @@ export function TableTemplate<T>({
           <Stack
             direction="row"
             spacing={0.75}
-            alignItems="center"
             sx={{
+              alignItems: "center",
               color: 'text.secondary',
               flexShrink: 0,
               minHeight: pagerButtonSize
-            }}
-          >
+            }}>
             <Select
               value={rowsPerPageSelectValue}
               onChange={(event) => handleRowsPerPageSelectChange(event as { target: { value: unknown } })}

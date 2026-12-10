@@ -10,8 +10,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY notifications_worker/requirements.txt ./requirements.txt
-RUN python -m pip install --no-cache-dir --timeout 120 --retries 10 --upgrade pip==26.3 \
-    && python -m pip install --no-cache-dir -r requirements.txt
+RUN for attempt in 1 2 3 4 5; do \
+        python -m pip install --no-cache-dir --timeout 120 --retries 10 --upgrade pip==26.3 \
+        && python -m pip install --no-cache-dir --timeout 120 --retries 10 --resume-retries 10 -r requirements.txt && break; \
+        [ "$attempt" -lt 5 ] || exit 1; \
+    done
 
 COPY notifications_worker/app ./app
 COPY shared ./shared

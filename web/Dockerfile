@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 COPY web/scripts/copy-pdf-assets.mjs ./scripts/copy-pdf-assets.mjs

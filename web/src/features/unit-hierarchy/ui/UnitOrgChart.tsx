@@ -120,8 +120,8 @@ export const UnitOrgChart = memo(({
         <Stack
           direction="row"
           spacing={0.25}
-          alignItems="center"
           sx={{
+            alignItems: "center",
             position: 'absolute',
             top: 8,
             right: 8,
@@ -132,9 +132,8 @@ export const UnitOrgChart = memo(({
             backdropFilter: 'blur(4px)',
             boxShadow: hierarchyPageColors.shadow,
             px: 0.4,
-            py: 0.2,
-          }}
-        >
+            py: 0.2
+          }}>
           <Tooltip title="Отдалить">
             <span>
               <IconButton

@@ -27,7 +27,7 @@ describe('password visibility', () => {
         expect(submit).not.toHaveBeenCalled();
     });
     it('preserves existing adornments and disables the toggle with its input', () => {
-        render(<ThemeProvider theme={appTheme}><PasswordTextField label="Пароль" disabled InputProps={{ endAdornment: <span>Suffix</span> }}/></ThemeProvider>);
+        render(<ThemeProvider theme={appTheme}><PasswordTextField label="Пароль" disabled slotProps={{ input: { endAdornment: <span>Suffix</span> } }}/></ThemeProvider>);
         expect(screen.getByText('Suffix')).toBeVisible();
         expect(screen.getByRole('button', { name: 'Показать пароль' })).toBeDisabled();
         expect(screen.getByLabelText('Пароль')).toBeDisabled();

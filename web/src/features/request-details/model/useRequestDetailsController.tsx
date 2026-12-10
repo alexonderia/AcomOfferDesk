@@ -631,7 +631,9 @@ export const useRequestDetailsController = () => {
             ?? requestDetails?.owner_full_name
             ?? String(selected ?? '')} onChange={(event) => setOwnerUserId(event.target.value)}>
             {ownerOptions.map((option) => (<UnavailableAwareMenuItem key={option.id} value={option.id} label={option.label} unavailablePeriod={option.unavailablePeriod}/>))}
-        </Select>) : (<TextField size="small" value={requestDetails?.owner_full_name ?? requestDetails?.id_user ?? '-'} fullWidth InputProps={{ readOnly: true }}/>);
+        </Select>) : (<TextField size="small" value={requestDetails?.owner_full_name ?? requestDetails?.id_user ?? '-'} fullWidth slotProps={{
+        input: { readOnly: true }
+    }}/>);
     const selectedPlanOption = planOptions.find((option) => String(option.plan_id) === planId);
     const planDisplayLabel = selectedPlanOption
         ? `${selectedPlanOption.plan_name} (${selectedPlanOption.user_name})`

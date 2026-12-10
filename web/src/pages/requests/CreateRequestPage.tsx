@@ -478,396 +478,431 @@ export const CreateRequestPage = () => {
 
   return (
     <>
-    <AppDialog open title="Новая заявка" isPending={isSubmittingRequest || isLoadingReview}
-      onClose={() => navigate('/requests')} actions={<>
-        <Button onClick={() => navigate('/requests')} disabled={isSubmittingRequest || isLoadingReview}>Отмена</Button>
-        <Button variant="contained" type="submit" form="create-request-form" disabled={isSubmittingRequest || isLoadingReview || isSubmitBlocked}>
-          {isLoadingReview ? 'Подготовка проверки...' : 'Проверить и создать заявку'}
-        </Button>
-      </>}>
-        <Box component="form" id="create-request-form" onSubmit={handleSubmit(handleSubmitForm)}>
-          <Stack spacing={2}>
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" fontWeight={600}>
-                <RequiredFieldLabel label="Номер заявки" isValid={isRequestNumberAvailable && !errors.requestNumber} />
-              </Typography>
-              <TextField
-                placeholder="Например: 2026-001"
-                fullWidth
-                error={Boolean(errors.requestNumber)}
-                helperText={
-                  errors.requestNumber?.message
-                  ?? (isCheckingRequestId ? 'Проверяем номер заявки...' : undefined)
-                }
-                {...textFieldAutocompleteProps('requestNumber')}
-                inputProps={{ ...textFieldAutocompleteProps('requestNumber').inputProps, 'aria-label': 'Номер заявки', 'aria-required': true }}
-                {...register('requestNumber', {
-                  onChange: () => {
-                    clearErrors('requestNumber');
-                    setRequestIdStatus(null);
-                  },
-                })}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 1,
-                    backgroundColor: 'background.paper',
-                  },
-                }}
-              />
-            </Stack>
-
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" fontWeight={600}>
-                Описание
-              </Typography>
-              <TextField
-                placeholder="Кратко опишите содержание заявки"
-                multiline
-                minRows={3}
-                fullWidth
-                error={Boolean(errors.description)}
-                helperText={errors.description?.message}
-                {...textFieldAutocompleteProps('description')}
-                {...register('description')}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 1,
-                    backgroundColor: 'background.paper',
-                    alignItems: 'flex-start',
-                  },
-                  '& .MuiOutlinedInput-input::placeholder': {
-                    opacity: 1,
-                  },
-                }}
-              />
-            </Stack>
-
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={{ xs: 1, sm: 1 }}
-              justifyContent="space-between"
-              alignItems={{ xs: 'stretch', sm: 'center' }}
-            >
-              <Box>
-                <Typography variant="subtitle1" fontWeight={600}>
-                  <RequiredFieldLabel label="Дата завершения сбора откликов" isValid={Boolean(watch('deadlineAt')) && !errors.deadlineAt} />
+      <AppDialog open title="Новая заявка" isPending={isSubmittingRequest || isLoadingReview}
+        onClose={() => navigate('/requests')} actions={<>
+          <Button onClick={() => navigate('/requests')} disabled={isSubmittingRequest || isLoadingReview}>Отмена</Button>
+          <Button variant="contained" type="submit" form="create-request-form" disabled={isSubmittingRequest || isLoadingReview || isSubmitBlocked}>
+            {isLoadingReview ? 'Подготовка проверки...' : 'Проверить и создать заявку'}
+          </Button>
+        </>}>
+          <Box component="form" id="create-request-form" onSubmit={handleSubmit(handleSubmitForm)}>
+            <Stack spacing={2}>
+              <Stack spacing={1}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 600
+                }}>
+                  <RequiredFieldLabel label="Номер заявки" isValid={isRequestNumberAvailable && !errors.requestNumber} />
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  (до 23:59)
-                </Typography>
-              </Box>
-              <DatePickerField
-                inputProps={{ 'aria-label': 'Дата завершения сбора откликов', 'aria-required': true }}
-                value={watch('deadlineAt')}
-                onChange={(value) => {
-                  setValue('deadlineAt', value, {
-                    shouldDirty: true,
-                    shouldTouch: true,
-                    shouldValidate: true,
-                  });
-                }}
-                error={Boolean(errors.deadlineAt)}
-                helperText={errors.deadlineAt?.message}
-                showDropdownIcon={false}
-                allowClear={false}
-                minWidth={{ xs: '100%', sm: 206 }}
-                sx={{
-                  '& .MuiOutlinedInput-root': { borderRadius: 1 },
-                  '& .MuiFormHelperText-root': { maxWidth: 206 },
-                }}
-              />
-            </Stack>
-
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" fontWeight={600}>
-                <RequiredFieldLabel label="Сумма по ТЗ" isValid={schema.shape.initialAmount.safeParse(watch('initialAmount')).success} />
-              </Typography>
-              <TextField
-                placeholder="Укажите сумму в рублях"
-                fullWidth
-                error={Boolean(errors.initialAmount)}
-                helperText={errors.initialAmount?.message ?? 'Значение «Сумма по ТЗ» используется для расчета экономии по заявке.'}
-                {...textFieldAutocompleteProps('initialAmount')}
-                {...register('initialAmount')}
-                inputProps={{ min: 0, step: '0.01', inputMode: 'decimal', autoComplete: 'off', 'aria-label': 'Сумма по ТЗ', 'aria-required': true }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 1,
-                    backgroundColor: 'background.paper',
-                  },
-                }}
-              />
-            </Stack>
-
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" fontWeight={600}>
-                Нормативный документ
-              </Typography>
-              <FormControl fullWidth error={Boolean(errors.normativeFileId)}>
-                <InputLabel id="normative-file-label"><RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedNormativeFile)} /></InputLabel>
-                <Controller
-                  control={control}
-                  name="normativeFileId"
-                  render={({ field }) => (
-                    <Select
-                      labelId="normative-file-label"
-                      label={<RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedNormativeFile)} />}
-                      inputProps={{ 'aria-required': true }}
-                      value={field.value ?? ''}
-                      disabled={isLoadingNormativeFiles || !hasActualNormativeFiles}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-                        field.onChange(Number.isFinite(value) ? value : undefined);
-                      }}
-                      sx={{
-                        borderRadius: 1,
-                        backgroundColor: 'background.paper',
-                      }}
-                    >
-                      {actualNormativeFiles.map((item) => (
-                        <MenuItem key={item.id} value={item.id}>
-                          {item.unit_name ? `${item.unit_name} — ${item.original_name}` : item.original_name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  )}
-                />
-                <FormHelperText>
-                  {errors.normativeFileId?.message
-                    ?? (isLoadingNormativeFiles
-                      ? 'Загружаем список нормативных документов...'
-                      : !hasActualNormativeFiles
-                        ? 'Нет актуальных нормативных документов. Создание заявки недоступно.'
-                        : 'Выберите актуальный нормативный документ')}
-                </FormHelperText>
-              </FormControl>
-              {selectedNormativeFile ? <FilePreviewTrigger source={{ name: selectedNormativeFile.original_name, downloadUrl: selectedNormativeFile.download_url }}>
-                  {(openPreview) => <Button variant="outlined" size="small" onClick={openPreview} sx={{ alignSelf: 'flex-start' }}>Предпросмотр нормативного документа</Button>}
-                </FilePreviewTrigger> : null}
-            </Stack>
-
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" fontWeight={600}>
-                <RequiredFieldLabel label="Исходный договор и приложения" isValid={files.length > 0} />
-              </Typography>
-
-                <Stack direction="row" spacing={1} alignItems="center">
-                <Box sx={{ color: 'primary.main', display: 'inline-flex', alignItems: 'center' }}>
-                  <InfoOutlinedIcon fontSize="small" />
-                </Box>
-                <Typography variant="body1" lineHeight={1.3}>
-                  Для каждого файла выберите видимость и необходимость выделения спецификации. Файлы с отметкой «Скрыть от контрагентов» доступны только сотрудникам с доступом к заявке.
-                </Typography>
+                <TextField
+                  placeholder="Например: 2026-001"
+                  fullWidth
+                  error={Boolean(errors.requestNumber)}
+                  helperText={
+                    errors.requestNumber?.message
+                    ?? (isCheckingRequestId ? 'Проверяем номер заявки...' : undefined)
+                  }
+                  {...textFieldAutocompleteProps('requestNumber')}
+                  {...register('requestNumber', {
+                    onChange: () => {
+                      clearErrors('requestNumber');
+                      setRequestIdStatus(null);
+                    },
+                  })}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 1,
+                      backgroundColor: 'background.paper',
+                    },
+                  }}
+                  slotProps={{
+                    htmlInput: { ...textFieldAutocompleteProps('requestNumber').inputProps, 'aria-label': 'Номер заявки', 'aria-required': true }
+                  }} />
               </Stack>
 
-              <Box
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setIsDraggingFiles(true);
-                }}
-                onDragLeave={(event) => {
-                  event.preventDefault();
-                  const nextTarget = event.relatedTarget;
-                  if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
-                    return;
-                  }
-                  setIsDraggingFiles(false);
-                }}
-                onDrop={handleDrop}
-                sx={(theme: Theme) => ({
-                  border: '1px dashed',
-                  borderColor: isDraggingFiles ? 'primary.main' : alpha(theme.palette.text.primary, 0.14),
-                  borderRadius: 1,
-                  backgroundColor: isDraggingFiles ? alpha(theme.palette.primary.main, 0.05) : theme.palette.background.paper,
-                  px: { xs: 2, sm: 3 },
-                  py: { xs: 2.5, sm: 3 },
-                  textAlign: 'center',
-                  transition: theme.transitions.create(['border-color', 'background-color']),
-                })}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  hidden
-                  multiple
-                  accept={ALLOWED_UPLOAD_FILE_INPUT_ACCEPT}
-                  onChange={(event) => {
-                    handleFilesAdded(Array.from(event.target.files ?? []));
-                    event.target.value = '';
+              <Stack spacing={1}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 600
+                }}>
+                  Описание
+                </Typography>
+                <TextField
+                  placeholder="Кратко опишите содержание заявки"
+                  multiline
+                  minRows={3}
+                  fullWidth
+                  error={Boolean(errors.description)}
+                  helperText={errors.description?.message}
+                  {...textFieldAutocompleteProps('description')}
+                  {...register('description')}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 1,
+                      backgroundColor: 'background.paper',
+                      alignItems: 'flex-start',
+                    },
+                    '& .MuiOutlinedInput-input::placeholder': {
+                      opacity: 1,
+                    },
                   }}
                 />
+              </Stack>
 
-                <Stack spacing={0.75} alignItems="center">
-                  <Box sx={{ color: 'text.disabled' }}>
-                    <CloudUploadOutlinedIcon sx={{ fontSize: 36 }} />
-                  </Box>
-
-                  <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2}>
-                    Выберите файлы или перетащите сюда
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={{ xs: 1, sm: 1 }}
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: { xs: 'stretch', sm: 'center' }
+                }}>
+                <Box>
+                  <Typography variant="subtitle1" sx={{
+                    fontWeight: 600
+                  }}>
+                    <RequiredFieldLabel label="Дата завершения сбора откликов" isValid={Boolean(watch('deadlineAt')) && !errors.deadlineAt} />
                   </Typography>
-
-                  <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 410, lineHeight: 1.35 }}>
-                    Поддерживаются {ALLOWED_UPLOAD_FILE_TYPES_LABEL}, включая сканы. До 5 файлов, каждый до {MAX_UPLOAD_FILE_SIZE_MB} МБ, вместе до 15 МБ.
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
+                    (до 23:59)
                   </Typography>
+                </Box>
+                <DatePickerField
+                  inputProps={{ 'aria-label': 'Дата завершения сбора откликов', 'aria-required': true }}
+                  value={watch('deadlineAt')}
+                  onChange={(value) => {
+                    setValue('deadlineAt', value, {
+                      shouldDirty: true,
+                      shouldTouch: true,
+                      shouldValidate: true,
+                    });
+                  }}
+                  error={Boolean(errors.deadlineAt)}
+                  helperText={errors.deadlineAt?.message}
+                  showDropdownIcon={false}
+                  allowClear={false}
+                  minWidth={{ xs: '100%', sm: 206 }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': { borderRadius: 1 },
+                    '& .MuiFormHelperText-root': { maxWidth: 206 },
+                  }}
+                />
+              </Stack>
 
-                  <Button
-                    variant="outlined"
-                    onClick={() => fileInputRef.current?.click()}
-                    sx={{ minWidth: 148, borderRadius: 1, textTransform: 'none', px: 2.25, py: 0.65, fontWeight: 600 }}
-                  >
-                    Загрузить файл
-                  </Button>
-                </Stack>
-              </Box>
-
-              {files.length > 0 ? (
-                <RequestUploadList files={files} hiddenKeys={hiddenFileKeys} extractionKeys={extractionKeys}
-                  disabled={isLoadingReview || isSubmittingRequest}
-                  onHiddenChange={(file, checked) => setValue('hiddenFileKeys', checked
-                    ? [...hiddenFileKeys, getFileKey(file)] : hiddenFileKeys.filter((key) => key !== getFileKey(file)), { shouldDirty: true, shouldValidate: true })}
-                  onExtractionChange={(file, checked) => setValue('extractionKeys', checked
-                    ? [...extractionKeys, getFileKey(file)] : extractionKeys.filter((key) => key !== getFileKey(file)), { shouldDirty: true, shouldValidate: true })}
-                  onRemove={(file) => updateFiles(files.filter((item) => getFileKey(item) !== getFileKey(file)))} />
-              ) : null}
-
-              {errors.files ? (
-                <Typography variant="caption" color="error">
-                  {errors.files.message}
+              <Stack spacing={1}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 600
+                }}>
+                  <RequiredFieldLabel label="Сумма по ТЗ" isValid={schema.shape.initialAmount.safeParse(watch('initialAmount')).success} />
                 </Typography>
-              ) : null}
-              {errors.extractionKeys ? <Typography role="alert" variant="caption" color="error">{errors.extractionKeys.message}</Typography> : null}
-            </Stack>
+                <TextField
+                  placeholder="Укажите сумму в рублях"
+                  fullWidth
+                  error={Boolean(errors.initialAmount)}
+                  helperText={errors.initialAmount?.message ?? 'Значение «Сумма по ТЗ» используется для расчета экономии по заявке.'}
+                  {...textFieldAutocompleteProps('initialAmount')}
+                  {...register('initialAmount')}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 1,
+                      backgroundColor: 'background.paper',
+                    },
+                  }}
+                  slotProps={{
+                    htmlInput: { min: 0, step: '0.01', inputMode: 'decimal', autoComplete: 'off', 'aria-label': 'Сумма по ТЗ', 'aria-required': true }
+                  }}
+                />
+              </Stack>
 
-            <ToggleSection
-              title="Скрыть от контрагентов"
-              checked={hideFromContractorsEnabled}
-              onChange={(_event, checked) => {
-                setHideFromContractorsEnabled(checked);
-                if (!checked) {
-                  setValue('hiddenContractorIds', [], {
-                    shouldDirty: true,
-                    shouldTouch: true,
-                    shouldValidate: true,
-                  });
-                }
-              }}
-              description="Выбранные контрагенты не смогут узнать о создании заявки или получить к ней доступ."
-            >
-              <Controller
-                control={control}
-                name="hiddenContractorIds"
-                render={({ field }) => (
-                  <Autocomplete
-                    multiple
-                    options={contractorOptions}
-                    loading={isLoadingContractors}
-                    value={hiddenContractors}
-                    onChange={(_, value) => field.onChange(value.map((item) => item.user_id))}
-                    isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
-                    getOptionLabel={getContractorOptionLabel}
-                    popupIcon={<ExpandMoreIcon fontSize="small" />}
-                    renderInput={(params) => <TextField {...params} placeholder="Начните вводить компанию, ФИО, email или логин" />}
-                    renderTags={(value, getTagProps) =>
-                      value.map((option, index) => {
-                        const { key, ...tagProps } = getTagProps({ index });
-                        return (
-                          <Chip
-                            key={key}
-                            label={option.company_name || option.full_name || option.user_id}
-                            {...tagProps}
-                            variant="outlined"
-                            sx={{
-                              maxWidth: '100%',
-                              borderRadius: 2,
-                              backgroundColor: 'background.paper',
-                              '& .MuiChip-label': {
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              },
-                            }}
-                          />
-                        );
-                      })
+              <Stack spacing={1}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 600
+                }}>
+                  Нормативный документ
+                </Typography>
+                <FormControl fullWidth error={Boolean(errors.normativeFileId)}>
+                  <InputLabel id="normative-file-label"><RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedNormativeFile)} /></InputLabel>
+                  <Controller
+                    control={control}
+                    name="normativeFileId"
+                    render={({ field }) => (
+                      <Select
+                        labelId="normative-file-label"
+                        label={<RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedNormativeFile)} />}
+                        inputProps={{ 'aria-required': true }}
+                        value={field.value ?? ''}
+                        disabled={isLoadingNormativeFiles || !hasActualNormativeFiles}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          field.onChange(Number.isFinite(value) ? value : undefined);
+                        }}
+                        sx={{
+                          borderRadius: 1,
+                          backgroundColor: 'background.paper',
+                        }}
+                      >
+                        {actualNormativeFiles.map((item) => (
+                          <MenuItem key={item.id} value={item.id}>
+                            {item.unit_name ? `${item.unit_name} — ${item.original_name}` : item.original_name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    )}
+                  />
+                  <FormHelperText>
+                    {errors.normativeFileId?.message
+                      ?? (isLoadingNormativeFiles
+                        ? 'Загружаем список нормативных документов...'
+                        : !hasActualNormativeFiles
+                          ? 'Нет актуальных нормативных документов. Создание заявки недоступно.'
+                          : 'Выберите актуальный нормативный документ')}
+                  </FormHelperText>
+                </FormControl>
+                {selectedNormativeFile ? <FilePreviewTrigger source={{ name: selectedNormativeFile.original_name, downloadUrl: selectedNormativeFile.download_url }}>
+                    {(openPreview) => <Button variant="outlined" size="small" onClick={openPreview} sx={{ alignSelf: 'flex-start' }}>Предпросмотр нормативного документа</Button>}
+                  </FilePreviewTrigger> : null}
+              </Stack>
+
+              <Stack spacing={1}>
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: 600
+                }}>
+                  <RequiredFieldLabel label="Исходный договор и приложения" isValid={files.length > 0} />
+                </Typography>
+
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
+                  <Box sx={{ color: 'primary.main', display: 'inline-flex', alignItems: 'center' }}>
+                    <InfoOutlinedIcon fontSize="small" />
+                  </Box>
+                  <Typography variant="body1" sx={{
+                    lineHeight: 1.3
+                  }}>
+                    Для каждого файла выберите видимость и необходимость выделения спецификации. Файлы с отметкой «Скрыть от контрагентов» доступны только сотрудникам с доступом к заявке.
+                  </Typography>
+                </Stack>
+
+                <Box
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setIsDraggingFiles(true);
+                  }}
+                  onDragLeave={(event) => {
+                    event.preventDefault();
+                    const nextTarget = event.relatedTarget;
+                    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+                      return;
                     }
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: 2,
-                        backgroundColor: 'background.paper',
-                        minHeight: 48,
-                      },
+                    setIsDraggingFiles(false);
+                  }}
+                  onDrop={handleDrop}
+                  sx={(theme: Theme) => ({
+                    border: '1px dashed',
+                    borderColor: isDraggingFiles ? 'primary.main' : alpha(theme.palette.text.primary, 0.14),
+                    borderRadius: 1,
+                    backgroundColor: isDraggingFiles ? alpha(theme.palette.primary.main, 0.05) : theme.palette.background.paper,
+                    px: { xs: 2, sm: 3 },
+                    py: { xs: 2.5, sm: 3 },
+                    textAlign: 'center',
+                    transition: theme.transitions.create(['border-color', 'background-color']),
+                  })}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    hidden
+                    multiple
+                    accept={ALLOWED_UPLOAD_FILE_INPUT_ACCEPT}
+                    onChange={(event) => {
+                      handleFilesAdded(Array.from(event.target.files ?? []));
+                      event.target.value = '';
                     }}
                   />
-                )}
-              />
-            </ToggleSection>
 
-            <ToggleSection
-              title="Дополнительная рассылка на электронную почту"
-              checked={additionalEmailsEnabled}
-              onChange={(_event, checked) => {
-                setAdditionalEmailsEnabled(checked);
-                if (!checked) {
-                  setValue('additionalEmails', [], {
-                    shouldDirty: true,
-                    shouldTouch: true,
-                    shouldValidate: true,
-                  });
-                }
-              }}
-              description="Введите адреса электронной почты по одному или сразу несколько адресов через запятую."
-            >
-              <AdditionalEmailsField
-                ref={additionalEmailsFieldRef}
-                emails={additionalEmails}
-                hideHeader
-                addButtonVariant="icon"
-                placeholder="name@example.com"
-                helperText={errors.additionalEmails?.message ?? 'Можно добавить несколько адресов через запятую.'}
-                onChange={(nextEmails) => {
-                  setValue('additionalEmails', nextEmails, {
-                    shouldDirty: true,
-                    shouldTouch: true,
-                    shouldValidate: true,
-                  });
+                  <Stack spacing={0.75} sx={{
+                    alignItems: "center"
+                  }}>
+                    <Box sx={{ color: 'text.disabled' }}>
+                      <CloudUploadOutlinedIcon sx={{ fontSize: 36 }} />
+                    </Box>
+
+                    <Typography
+                      variant="subtitle1"
+                      sx={{
+                        fontWeight: 700,
+                        lineHeight: 1.2
+                      }}>
+                      Выберите файлы или перетащите сюда
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        maxWidth: 410,
+                        lineHeight: 1.35
+                      }}>
+                      Поддерживаются {ALLOWED_UPLOAD_FILE_TYPES_LABEL}, включая сканы. До 5 файлов, каждый до {MAX_UPLOAD_FILE_SIZE_MB} МБ, вместе до 15 МБ.
+                    </Typography>
+
+                    <Button
+                      variant="outlined"
+                      onClick={() => fileInputRef.current?.click()}
+                      sx={{ minWidth: 148, borderRadius: 1, textTransform: 'none', px: 2.25, py: 0.65, fontWeight: 600 }}
+                    >
+                      Загрузить файл
+                    </Button>
+                  </Stack>
+                </Box>
+
+                {files.length > 0 ? (
+                  <RequestUploadList files={files} hiddenKeys={hiddenFileKeys} extractionKeys={extractionKeys}
+                    disabled={isLoadingReview || isSubmittingRequest}
+                    onHiddenChange={(file, checked) => setValue('hiddenFileKeys', checked
+                      ? [...hiddenFileKeys, getFileKey(file)] : hiddenFileKeys.filter((key) => key !== getFileKey(file)), { shouldDirty: true, shouldValidate: true })}
+                    onExtractionChange={(file, checked) => setValue('extractionKeys', checked
+                      ? [...extractionKeys, getFileKey(file)] : extractionKeys.filter((key) => key !== getFileKey(file)), { shouldDirty: true, shouldValidate: true })}
+                    onRemove={(file) => updateFiles(files.filter((item) => getFileKey(item) !== getFileKey(file)))} />
+                ) : null}
+
+                {errors.files ? (
+                  <Typography variant="caption" color="error">
+                    {errors.files.message}
+                  </Typography>
+                ) : null}
+                {errors.extractionKeys ? <Typography role="alert" variant="caption" color="error">{errors.extractionKeys.message}</Typography> : null}
+              </Stack>
+
+              <ToggleSection
+                title="Скрыть от контрагентов"
+                checked={hideFromContractorsEnabled}
+                onChange={(_event, checked) => {
+                  setHideFromContractorsEnabled(checked);
+                  if (!checked) {
+                    setValue('hiddenContractorIds', [], {
+                      shouldDirty: true,
+                      shouldTouch: true,
+                      shouldValidate: true,
+                    });
+                  }
                 }}
-                textFieldSx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 2,
-                    backgroundColor: 'background.paper',
-                  },
+                description="Выбранные контрагенты не смогут узнать о создании заявки или получить к ней доступ."
+              >
+                <Controller
+                  control={control}
+                  name="hiddenContractorIds"
+                  render={({ field }) => (
+                    <Autocomplete
+                      multiple
+                      options={contractorOptions}
+                      loading={isLoadingContractors}
+                      value={hiddenContractors}
+                      onChange={(_, value) => field.onChange(value.map((item) => item.user_id))}
+                      isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
+                      getOptionLabel={getContractorOptionLabel}
+                      popupIcon={<ExpandMoreIcon fontSize="small" />}
+                      renderInput={(params) => <TextField {...params} placeholder="Начните вводить компанию, ФИО, email или логин" />}
+                      renderValue={(value, getItemProps) =>
+                        value.map((option, index) => {
+                          const { key, ...tagProps } = getItemProps({ index });
+                          return (
+                            <Chip
+                              key={key}
+                              label={option.company_name || option.full_name || option.user_id}
+                              {...tagProps}
+                              variant="outlined"
+                              sx={{
+                                maxWidth: '100%',
+                                borderRadius: 2,
+                                backgroundColor: 'background.paper',
+                                '& .MuiChip-label': {
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                },
+                              }}
+                            />
+                          );
+                        })
+                      }
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'background.paper',
+                          minHeight: 48,
+                        },
+                      }}
+                    />
+                  )}
+                />
+              </ToggleSection>
+
+              <ToggleSection
+                title="Дополнительная рассылка на электронную почту"
+                checked={additionalEmailsEnabled}
+                onChange={(_event, checked) => {
+                  setAdditionalEmailsEnabled(checked);
+                  if (!checked) {
+                    setValue('additionalEmails', [], {
+                      shouldDirty: true,
+                      shouldTouch: true,
+                      shouldValidate: true,
+                    });
+                  }
                 }}
-                containerSx={{ mt: 0 }}
-              />
-            </ToggleSection>
+                description="Введите адреса электронной почты по одному или сразу несколько адресов через запятую."
+              >
+                <AdditionalEmailsField
+                  ref={additionalEmailsFieldRef}
+                  emails={additionalEmails}
+                  hideHeader
+                  addButtonVariant="icon"
+                  placeholder="name@example.com"
+                  helperText={errors.additionalEmails?.message ?? 'Можно добавить несколько адресов через запятую.'}
+                  onChange={(nextEmails) => {
+                    setValue('additionalEmails', nextEmails, {
+                      shouldDirty: true,
+                      shouldTouch: true,
+                      shouldValidate: true,
+                    });
+                  }}
+                  textFieldSx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 2,
+                      backgroundColor: 'background.paper',
+                    },
+                  }}
+                  containerSx={{ mt: 0 }}
+                />
+              </ToggleSection>
 
 
 
-          </Stack>
-        </Box>
-    </AppDialog>
-    {review ? <RequestEmailReviewDialog
-      key={review.persistence?.id} editorKey={review.persistence?.editorKey} restored={review.restored}
-      persistenceWarning={persistenceWarning} restoreError={restoreError} onRetryRestore={retryRestore}
-      additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={session?.emailEnabled !== false}
-      creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest || isLoadingReview} onCancel={closeReview} onConfirm={handleConfirmCreation}
-      pendingHint={showSlowFileCheckHint ? 'Проверка тяжёлых файлов может занять пару минут. Пожалуйста, не закрывайте страницу.' : undefined}
-      localFiles={[...getPublicSourceFiles(review.snapshot), ...(review.snapshot.specification ? [review.snapshot.specification.file] : [])]}
-      summary={{
-        id: review.snapshot.requestNumber.trim(), description: review.snapshot.description?.trim() || null,
-        deadline: `${review.snapshot.deadlineAt}T23:59:59`, amount: normalizeAmountValue(review.snapshot.initialAmount),
-        files: [
-          ...actualNormativeFiles.filter((item) => item.id === review.snapshot.normativeFileId)
-            .map((item) => ({ name: item.original_name, downloadUrl: item.download_url })),
-          ...getPublicSourceFiles(review.snapshot).map((file) => ({ name: file.name, file })),
-          ...(review.snapshot.specification ? [{ name: review.snapshot.specification.file.name, file: review.snapshot.specification.file }] : []),
-        ],
-        sourceFiles: review.snapshot.files.filter((file) => review.snapshot.hiddenFileKeys.includes(getFileKey(file))).map((file) => ({ name: file.name, file })),
-        extractionFiles: review.snapshot.files.filter((file) => review.snapshot.extractionKeys.includes(getFileKey(file))).map((file) => file.name),
-        specification: review.snapshot.specification,
-        hiddenContractors: contractorOptions.filter((item) => review.snapshot.hiddenContractorIds.includes(item.user_id))
-          .map((item) => item.company_name || item.full_name || item.user_id),
-      }}
-    /> : null}
+            </Stack>
+          </Box>
+      </AppDialog>
+      {review ? <RequestEmailReviewDialog
+        key={review.persistence?.id} editorKey={review.persistence?.editorKey} restored={review.restored}
+        persistenceWarning={persistenceWarning} restoreError={restoreError} onRetryRestore={retryRestore}
+        additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={session?.emailEnabled !== false}
+        creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest || isLoadingReview} onCancel={closeReview} onConfirm={handleConfirmCreation}
+        pendingHint={showSlowFileCheckHint ? 'Проверка тяжёлых файлов может занять пару минут. Пожалуйста, не закрывайте страницу.' : undefined}
+        localFiles={[...getPublicSourceFiles(review.snapshot), ...(review.snapshot.specification ? [review.snapshot.specification.file] : [])]}
+        summary={{
+          id: review.snapshot.requestNumber.trim(), description: review.snapshot.description?.trim() || null,
+          deadline: `${review.snapshot.deadlineAt}T23:59:59`, amount: normalizeAmountValue(review.snapshot.initialAmount),
+          files: [
+            ...actualNormativeFiles.filter((item) => item.id === review.snapshot.normativeFileId)
+              .map((item) => ({ name: item.original_name, downloadUrl: item.download_url })),
+            ...getPublicSourceFiles(review.snapshot).map((file) => ({ name: file.name, file })),
+            ...(review.snapshot.specification ? [{ name: review.snapshot.specification.file.name, file: review.snapshot.specification.file }] : []),
+          ],
+          sourceFiles: review.snapshot.files.filter((file) => review.snapshot.hiddenFileKeys.includes(getFileKey(file))).map((file) => ({ name: file.name, file })),
+          extractionFiles: review.snapshot.files.filter((file) => review.snapshot.extractionKeys.includes(getFileKey(file))).map((file) => file.name),
+          specification: review.snapshot.specification,
+          hiddenContractors: contractorOptions.filter((item) => review.snapshot.hiddenContractorIds.includes(item.user_id))
+            .map((item) => item.company_name || item.full_name || item.user_id),
+        }}
+      /> : null}
     </>
   );
 };

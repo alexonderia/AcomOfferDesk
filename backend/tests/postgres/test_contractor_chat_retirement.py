@@ -41,7 +41,8 @@ async def test_retirement_preserves_email_sources_and_all_message_attachments(po
             INSERT INTO files(id,id_storage_object,original_name) VALUES (21,20,'КП.pdf'),(22,20,'Уточнение.pdf');
             INSERT INTO message_files(id,id_message) VALUES (21,11),(22,13);
         """)
-        await connection.execute(paths[-1].read_text(encoding="utf-8-sig"))
+        retirement = next(path for path in paths if path.name.startswith("V1.0.11__"))
+        await connection.execute(retirement.read_text(encoding="utf-8-sig"))
         assert await connection.fetchval("SELECT count(*) FROM inbound_offer_emails") == 1
         assert await connection.fetchval("SELECT body FROM inbound_offer_emails") == "Первый ответ"
         assert await connection.fetchval("SELECT count(*) FROM offer_files WHERE id_offer=10") == 2
@@ -67,7 +68,10 @@ async def test_iam_retirement_revokes_sessions_codes_tokens_and_grants(postgres_
         connection = await asyncpg.connect(postgres_url.rsplit("/", 1)[0] + "/" + name)
         root = Path(__file__).resolve().parents[3]
         migrations = sorted((root / "iam/migrations/sql").glob("V*.sql"))
-        for path in migrations[:-1]:
+        retirement = next(path for path in migrations if path.name.startswith("V1.0.4__"))
+        for path in migrations:
+            if path == retirement:
+                break
             await connection.execute(path.read_text(encoding="utf-8-sig"))
         await connection.execute("""
             INSERT INTO roles(id,name) VALUES (3,'contractor'),(6,'economist');
@@ -86,7 +90,7 @@ async def test_iam_retirement_revokes_sessions_codes_tokens_and_grants(postgres_
             INSERT INTO auth_action_tokens(id,account_id,purpose,token_hash,expires_at)
               VALUES ('00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000001','password_setup','action-hash',now()+interval '1 day');
         """)
-        await connection.execute(migrations[-1].read_text(encoding="utf-8-sig"))
+        await connection.execute(retirement.read_text(encoding="utf-8-sig"))
         assert not await connection.fetchval("SELECT is_active FROM roles WHERE name='contractor'")
         assert await connection.fetchval("SELECT auth_status FROM accounts WHERE login='company'") == "disabled"
         assert await connection.fetchval("SELECT auth_status FROM accounts WHERE login='employee'") == "active"

@@ -11,7 +11,11 @@ vi.mock('@shared/api/users/getContractorDelegations', () => ({ getContractorDele
 const toasts = vi.hoisted(() => ({ showSystemToast: vi.fn(), showErrorToast: vi.fn() }));
 vi.mock('@shared/ui/toasts', () => ({ useSystemToasts: () => toasts }));
 
-const user = (id: string) => ({ user_id: id, role_id: ROLE.ECONOMIST, actions: normalizeUserActions() }) as UserListItem;
+const user = (id: string) => (({
+  user_id: id,
+  role_id: ROLE.ECONOMIST,
+  actions: normalizeUserActions()
+}) as UserListItem);
 const state = (id: string) => ({ userId: id, roleId: ROLE.ECONOMIST, fullName: id, canManage: true, accesses: [], tokenRefreshRequired: false, warning: null }) satisfies UserDepartmentDelegations;
 
 describe('useUserDelegations', () => {

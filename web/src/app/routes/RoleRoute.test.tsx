@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,7 +28,7 @@ const baseSession = {
   delegationRoles: [] as string[],
 };
 
-const renderRoleRoute = (path: string, element: JSX.Element) =>
+const renderRoleRoute = (path: string, element: ReactElement) =>
   render(
     <MemoryRouter
       initialEntries={[path]}

@@ -72,25 +72,25 @@ export const RequestEmailReviewDialog = ({ preview: initialPreview, additionalEm
       </RequestEmailReviewSection>
 
       <Stack spacing={1}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <Typography component="h2" variant="subtitle1" fontWeight={700}>Вложения</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}  >
+          <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700 }} >Вложения</Typography>
           <Typography variant="caption" color="text.secondary">Для контрагентов · {summary.files.length}</Typography>
         </Stack>
-        <Stack direction="row" gap={0.75} flexWrap="wrap">
+        <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }}  >
           {summary.files.length ? summary.files.map((source, index) => <RequestEmailFilePill key={index} source={source} gallery={createFilePreviewGallery(summary.files.map((attachment) => ({ source: attachment })), source)} disabled={disabled} />) : <Typography variant="body2" color="text.secondary">Файлов нет</Typography>}
         </Stack>
         {summary.sourceFiles?.length ? <RequestEmailReviewSection title="Закрытые исходники" summary={`Только для сотрудников · ${summary.sourceFiles.length}`}>
           <Stack spacing={1}>
             <Typography variant="caption" color="text.secondary">В письма не войдут. Сверьте спецификацию: позиции, количество, отсутствие цен и реквизитов.</Typography>
-            <Stack direction="row" gap={0.75} flexWrap="wrap">{summary.sourceFiles.map((source, index) => <RequestEmailFilePill key={index} source={source} gallery={createFilePreviewGallery(summary.sourceFiles!.map((attachment) => ({ source: attachment })), source)} disabled={disabled} />)}</Stack>
+            <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }}  >{summary.sourceFiles.map((source, index) => <RequestEmailFilePill key={index} source={source} gallery={createFilePreviewGallery(summary.sourceFiles!.map((attachment) => ({ source: attachment })), source)} disabled={disabled} />)}</Stack>
           </Stack>
         </RequestEmailReviewSection> : null}
       </Stack>
 
       {emailEnabled ? <Stack spacing={1.25}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography component="h2" variant="subtitle1" fontWeight={700}>Получатели</Typography>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}   >
+          <Stack direction="row" sx={{ alignItems: "center" }}  spacing={1}>
+            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700 }} >Получатели</Typography>
             <Chip size="small" label={selectedCount} sx={{ height: 24 }} />
           </Stack>
           <Typography variant="caption" color="text.secondary">{variantCount > 1 ? `Вариантов писем: ${variantCount}` : preview.messages.length > 1 ? 'Один шаблон для всех' : 'Личное письмо'}</Typography>

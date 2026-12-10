@@ -12,7 +12,7 @@ import { FilePreviewTrigger } from './FilePreviewTrigger';
 vi.mock('@shared/api/client', () => ({ apiFetch: vi.fn() }));
 vi.mock('@shared/api/fileDownload', () => ({ downloadFile: vi.fn() }));
 vi.mock('@shared/lib/files/preview', async (original) => ({
-  ...await original<typeof import('@shared/lib/files/preview')>(),
+  ...(await original<typeof import('@shared/lib/files/preview')>()),
   buildDocumentPreview: vi.fn().mockResolvedValue('<html><body>Document</body></html>'),
   buildSpreadsheetPreview: vi.fn().mockResolvedValue([
     { name: 'First', rows: [['First value']], truncated: false },

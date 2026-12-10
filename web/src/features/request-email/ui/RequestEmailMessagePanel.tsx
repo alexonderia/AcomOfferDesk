@@ -13,23 +13,40 @@ export const RequestEmailMessagePanel = ({ message, edit, disabled, fontStyles, 
   <RequestEmailReviewSection title="Редактировать письмо" summary={edit ? 'Есть персональные правки' : 'Тема и текст только для этого адресата'}>
     <Stack spacing={1.5} sx={{ pt: 1 }}>
       <TextField fullWidth size="small" label="Тема письма" disabled={disabled} value={edit?.subject ?? message.subject}
-        inputProps={{ maxLength: 255 }} error={!(edit?.subject ?? message.subject).trim()}
-        onChange={event => onChange({ subject: event.target.value })} />
+        error={!(edit?.subject ?? message.subject).trim()} onChange={event => onChange({ subject: event.target.value })}
+        slotProps={{
+          htmlInput: { maxLength: 255 }
+        }} />
       <TextField fullWidth size="small" multiline minRows={4} maxRows={10} label="Текст письма" disabled={disabled}
-        value={edit?.body_text ?? message.body_text} inputProps={{ maxLength: 20000 }}
-        error={!(edit?.body_text ?? message.body_text).trim()} onChange={event => onChange({ body_text: event.target.value })}
-        helperText="Правки действуют только для этого адресата. После изменений обновите письма." />
+        value={edit?.body_text ?? message.body_text} error={!(edit?.body_text ?? message.body_text).trim()}
+        onChange={event => onChange({ body_text: event.target.value })} helperText="Правки действуют только для этого адресата. После изменений обновите письма."
+        slotProps={{
+          htmlInput: { maxLength: 20000 }
+        }} />
     </Stack>
   </RequestEmailReviewSection>
   <RequestEmailReviewSection title="Вид письма" summary={message.subject} defaultExpanded>
-    {edit ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>После правок обновите письма, чтобы увидеть итоговый вид.</Typography> : null}
+    {edit ? <Typography
+      variant="caption"
+      sx={{
+        color: "text.secondary",
+        display: 'block',
+        mb: 1
+      }}>После правок обновите письма, чтобы увидеть итоговый вид.</Typography> : null}
     <Box component="iframe" title={`Письмо для ${message.to_email}`} sandbox="" referrerPolicy="no-referrer"
       srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">${message.html_content}<style>${fontStyles}body,table,td,a,p,span{font-family:'Alabuga Sans',sans-serif}</style>`}
       sx={{ display: 'block', width: '100%', minWidth: 0, height: { xs: 340, sm: 380 }, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'white' }} />
   </RequestEmailReviewSection>
   <Stack spacing={0.75}>
-    <Typography variant="caption" color="text.secondary">Вложения письма · {message.attachments.length}</Typography>
-    <Stack direction="row" gap={0.75} flexWrap="wrap">
+    <Typography variant="caption" sx={{
+      color: "text.secondary"
+    }}>Вложения письма · {message.attachments.length}</Typography>
+    <Stack
+      direction="row"
+      sx={{
+        gap: 0.75,
+        flexWrap: "wrap"
+      }}>
       {message.attachments.length ? message.attachments.map((item, index) => {
         const source = fileSource(item);
         return source ? <RequestEmailFilePill key={index} source={source} disabled={disabled}
@@ -37,8 +54,12 @@ export const RequestEmailMessagePanel = ({ message, edit, disabled, fontStyles, 
             const attachmentSource = fileSource(attachment);
             return attachmentSource ? [{ source: attachmentSource }] : [];
           }), source)} /> : <Typography variant="body2" key={index}>{item.name}</Typography>;
-      }) : <Typography variant="body2" color="text.secondary">Без вложений</Typography>}
+      }) : <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>Без вложений</Typography>}
     </Stack>
   </Stack>
-  <Typography variant="caption" color="text.secondary">Персональный код ответа активного контрагента добавится при отправке. Получатели и вложения повторно проверяются сервером.</Typography>
+  <Typography variant="caption" sx={{
+    color: "text.secondary"
+  }}>Персональный код ответа активного контрагента добавится при отправке. Получатели и вложения повторно проверяются сервером.</Typography>
 </Stack>;

@@ -153,15 +153,15 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated }: ContractorC
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack
-          mt={0.5}
-          sx={dialogFormGridSx}
           component="form"
           id="contractor-create-form"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSubmit(handleCreate)();
           }}
-        >
+          sx={[{
+            mt: 0.5
+          }, ...(Array.isArray(dialogFormGridSx) ? dialogFormGridSx : [dialogFormGridSx])]}>
           <ValidatedTextField
             label={<RequiredFieldLabel label="Наименование компании" isValid={isCompanyNameValid} />}
             fieldName="companyName"
@@ -177,7 +177,7 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated }: ContractorC
             fieldName="inn"
             registration={register('inn')}
             value={innValue ?? ''}
-            inputProps={{ inputMode: 'numeric', maxLength: 12 }}
+            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 12 } }}
             error={Boolean(getFieldError('inn'))}
             helperText={getFieldError('inn')}
             fullWidth

@@ -15,9 +15,9 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     name = f"acom-refactor-test-{uuid.uuid4().hex[:12]}"
     password = secrets.token_hex(24)
-    image = os.environ.get("ACOM_TEST_POSTGRES_IMAGE", "postgres:16.13-alpine3.23")
+    image = os.environ.get("ACOM_TEST_POSTGRES_IMAGE", "postgres:16.16")
     broker_image = os.environ.get("ACOM_TEST_RABBITMQ_IMAGE",
-        "rabbitmq@sha256:e582c0bc7766f3342496d8485efb5a1df782b5ce3886ad017e2eaae442311f69")
+        "rabbitmq:4.4.1-management-alpine")
     created = False
     broker_created = False
     broker_name = f"{name}-mq"

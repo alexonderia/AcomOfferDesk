@@ -126,11 +126,11 @@ class Settings(BaseSettings):
     imap_port: int = Field(default=993, validation_alias="IMAP_PORT")
     imap_username: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("IMAP_USERNAME", "EMAIL_ADDRESS"),
+        validation_alias="IMAP_USERNAME",
     )
     imap_password: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("IMAP_PASSWORD", "EMAIL_APP_PASSWORD"),
+        validation_alias="IMAP_PASSWORD",
     )
     imap_mailbox: str = Field(default="INBOX", validation_alias="IMAP_MAILBOX")
     request_mailbox_poll_limit: int = Field(default=20, validation_alias="REQUEST_MAILBOX_POLL_LIMIT")

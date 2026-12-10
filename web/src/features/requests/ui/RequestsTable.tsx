@@ -71,12 +71,19 @@ const NotificationContent = ({ countSubmitted, countDeleted }: {
     if (countSubmitted <= 0 && countDeleted <= 0) {
         return null;
     }
-    return (<Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+    return (
+        <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+            }}>
             {countSubmitted > 0 ? (<StatusPill label={countSubmitted === 1 ? 'Новое КП' : `${countSubmitted} новых КП`} tone="success"/>) : null}
             {countDeleted > 0 ? (<StatusPill label={countDeleted === 1 ? 'Отмена сделки' : `${countDeleted} отмены сделки`} tone="error"/>) : null}
 
-
-        </Stack>);
+        </Stack>
+    );
 };
 type RequestMobileCardProps = {
     row: RequestTableRow;
@@ -103,22 +110,29 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
         event.stopPropagation();
         onToggleExpand();
     };
-    return (<Paper onClick={onOpenDetails ? () => onOpenDetails(row) : undefined} sx={{
-            p: { xs: 1.25, sm: 1.5 },
-            borderRadius: `${theme.acomShape.controlRadius}px`,
-            bgcolor: 'background.paper',
-            border: '1px solid',
-            borderColor: 'divider',
-            cursor: onOpenDetails ? 'pointer' : 'default',
-            transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-            boxShadow: `0 2px 8px ${alpha(theme.palette.common.black, 0.04)}`,
-            '&:hover': {
-                borderColor: 'primary.main',
-                boxShadow: `0 6px 14px ${alpha(theme.palette.common.black, 0.08)}`
-            }
-        }}>
+    return (
+        <Paper onClick={onOpenDetails ? () => onOpenDetails(row) : undefined} sx={{
+                p: { xs: 1.25, sm: 1.5 },
+                borderRadius: `${theme.acomShape.controlRadius}px`,
+                bgcolor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                cursor: onOpenDetails ? 'pointer' : 'default',
+                transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
+                boxShadow: `0 2px 8px ${alpha(theme.palette.common.black, 0.04)}`,
+                '&:hover': {
+                    borderColor: 'primary.main',
+                    boxShadow: `0 6px 14px ${alpha(theme.palette.common.black, 0.08)}`
+                }
+            }}>
             <Stack spacing={1.25}>
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1.25}>
+                <Stack
+                    direction="row"
+                    sx={{
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 1.25
+                    }}>
                     <Typography sx={{
             minWidth: 0,
             fontSize: 16,
@@ -151,7 +165,9 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
                     </Typography>
                 </Tooltip>
 
-                <Stack direction="row" justifyContent="flex-end">
+                <Stack direction="row" sx={{
+                    justifyContent: "flex-end"
+                }}>
                     <ButtonBase onClick={handleToggleExpand} sx={{
             px: 0.5,
             py: 0.25,
@@ -163,7 +179,12 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
                 bgcolor: alpha(theme.palette.primary.main, 0.06)
             }
         }}>
-                        <Stack direction="row" alignItems="center" gap={0.25}>
+                        <Stack
+                            direction="row"
+                            sx={{
+                                alignItems: "center",
+                                gap: 0.25
+                            }}>
                             <Typography sx={{ fontSize: 16, fontWeight: 500 }}>
                                 {isExpanded ? 'Свернуть' : 'Подробнее'}
                             </Typography>
@@ -182,45 +203,59 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
                     <Stack divider={<Divider flexItem/>} spacing={0}>
                         {detailRows.map((detail) => {
             const isOwnerDetail = detail.key === 'owner';
-            return (<Stack key={`${row.id}-${detail.key}`} sx={{ py: 0.85 }}>
-                                    <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
-                                        <Typography sx={{
-                    minWidth: 0,
-                    flex: '0 0 44%',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'text.secondary',
-                    textTransform: 'uppercase',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                }}>
-                                            {detail.label}
-                                        </Typography>
-                                        {isOwnerDetail && canEditOwner && row.actions.change_owner ? (<Stack onClick={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} sx={{ minWidth: 0, flex: 1 }}>
-                                                <Select size="small" value={row.id_user} renderValue={(selected) => ownerOptions.find((option) => option.id === selected)?.label
-                        ?? row.owner_full_name
-                        ?? String(selected ?? '')} onChange={(event) => onOwnerChange?.(row, event.target.value)} sx={{ minWidth: 120 }}>
-                                                    {ownerOptions.map((option) => (<UnavailableAwareMenuItem key={`card-owner-${option.id}`} value={option.id} label={option.label} unavailablePeriod={option.unavailablePeriod}/>))}
-                                                </Select>
-                                            </Stack>) : (<Typography sx={{
-                        minWidth: 0,
-                        flex: 1,
-                        fontSize: 14,
-                        color: detail.value === '-' ? 'text.secondary' : 'text.primary',
-                        whiteSpace: 'normal',
-                        wordBreak: 'break-word'
-                    }}>
-                                                {detail.value}
-                                            </Typography>)}
-                                        {isOwnerDetail ? <WarningTooltip message={row.owner_warning}/> : null}
-                                    </Stack>
-                                </Stack>);
+            return (
+                <Stack key={`${row.id}-${detail.key}`} sx={{ py: 0.85 }}>
+                    <Stack
+                        direction="row"
+                        sx={{
+                            alignItems: "flex-start",
+                            gap: 1.1,
+                            minWidth: 0
+                        }}>
+                        <Typography sx={{
+    minWidth: 0,
+    flex: '0 0 44%',
+    fontSize: 12,
+    fontWeight: 600,
+    color: 'text.secondary',
+    textTransform: 'uppercase',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+}}>
+                            {detail.label}
+                        </Typography>
+                        {isOwnerDetail && canEditOwner && row.actions.change_owner ? (<Stack onClick={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} sx={{ minWidth: 0, flex: 1 }}>
+                                <Select size="small" value={row.id_user} renderValue={(selected) => ownerOptions.find((option) => option.id === selected)?.label
+        ?? row.owner_full_name
+        ?? String(selected ?? '')} onChange={(event) => onOwnerChange?.(row, event.target.value)} sx={{ minWidth: 120 }}>
+                                    {ownerOptions.map((option) => (<UnavailableAwareMenuItem key={`card-owner-${option.id}`} value={option.id} label={option.label} unavailablePeriod={option.unavailablePeriod}/>))}
+                                </Select>
+                            </Stack>) : (<Typography sx={{
+        minWidth: 0,
+        flex: 1,
+        fontSize: 14,
+        color: detail.value === '-' ? 'text.secondary' : 'text.primary',
+        whiteSpace: 'normal',
+        wordBreak: 'break-word'
+    }}>
+                                {detail.value}
+                            </Typography>)}
+                        {isOwnerDetail ? <WarningTooltip message={row.owner_warning}/> : null}
+                    </Stack>
+                </Stack>
+            );
         })}
                     </Stack>
                 </Collapse>
 
-                <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1.25}>
+                <Stack
+                    direction="row"
+                    sx={{
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 1.25
+                    }}>
                     <Box sx={{ minHeight: 28, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                         {hasNotificationBadge ? (<StatusPill label="" tone="info" icon={<MarkEmailUnreadRounded sx={{ fontSize: 15 }}/>} iconOnly/>) : null}
                     </Box>
@@ -237,7 +272,8 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
                     </Typography>
                 </Stack>
             </Stack>
-        </Paper>);
+        </Paper>
+    );
 };
 export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, ownerOptionsByRequestId = {}, canEditOwner = false, onOwnerChange }: RequestsTableProps) => {
     const [expandedCardsById, setExpandedCardsById] = useState<Record<string, boolean>>({});
@@ -334,7 +370,13 @@ export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, own
             filterOptions: ownerFilterOptions,
             getFilterValue: (row) => row.owner_full_name ?? row.id_user,
             getSearchValue: (row) => row.owner_full_name ?? row.id_user,
-            renderCell: (row) => (<Stack direction="row" spacing={0.6} alignItems="center" sx={{ minWidth: 0 }}>
+            renderCell: (row) => (<Stack
+                direction="row"
+                spacing={0.6}
+                sx={{
+                    alignItems: "center",
+                    minWidth: 0
+                }}>
                 {canEditOwner && row.actions.change_owner ? (<Select size="small" value={row.id_user} renderValue={(selected) => (ownerOptionsByRequestId[row.id] ?? []).find((option) => option.id === selected)?.label ?? row.owner_full_name ?? String(selected ?? '')} onClick={(event) => event.stopPropagation()} onChange={(event) => onOwnerChange?.(row, event.target.value)} sx={{ minWidth: 150 }}>
                         {(ownerOptionsByRequestId[row.id] ?? []).map((option) => (<UnavailableAwareMenuItem key={option.id} value={option.id} label={option.label} unavailablePeriod={option.unavailablePeriod}/>))}
                     </Select>) : (<Typography variant="body2">{row.owner_full_name ?? row.id_user}</Typography>)}

@@ -42,13 +42,19 @@ export const PasswordChangeForm = ({ showHeading = true }: { showHeading?: boole
   };
   return (
     <Stack component="form" aria-label="Изменение пароля" spacing={1.5} sx={{ pt: showHeading ? 0 : 1 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      {showHeading ? <Typography component="h3" variant="subtitle1" fontWeight={600}>Изменение пароля</Typography> : null}
-      <Typography variant="body2" color="text.secondary">Подтвердите текущий пароль. После сохранения потребуется повторный вход.</Typography>
+      {showHeading ? <Typography component="h3" variant="subtitle1" sx={{
+        fontWeight: 600
+      }}>Изменение пароля</Typography> : null}
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>Подтвердите текущий пароль. После сохранения потребуется повторный вход.</Typography>
       {error ? <Alert severity="error">{error}</Alert> : null}
-      <PasswordTextField label="Текущий пароль" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} inputProps={{ maxLength: 128 }} disabled={busy} required />
-      <PasswordTextField label="Новый пароль" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} inputProps={{ minLength: 12, maxLength: 128 }} helperText="От 12 до 128 символов" disabled={busy} required />
-      <PasswordTextField label="Повтор нового пароля" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} inputProps={{ maxLength: 128 }} disabled={busy} required />
-      <Stack direction="row" spacing={1} justifyContent="flex-end">
+      <PasswordTextField label="Текущий пароль" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} slotProps={{ htmlInput: { maxLength: 128 } }} disabled={busy} required />
+      <PasswordTextField label="Новый пароль" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} slotProps={{ htmlInput: { minLength: 12, maxLength: 128 } }} helperText="От 12 до 128 символов" disabled={busy} required />
+      <PasswordTextField label="Повтор нового пароля" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} slotProps={{ htmlInput: { maxLength: 128 } }} disabled={busy} required />
+      <Stack direction="row" spacing={1} sx={{
+        justifyContent: "flex-end"
+      }}>
         <Button onClick={clear} disabled={busy}>Очистить</Button>
         <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить пароль'}</Button>
       </Stack>

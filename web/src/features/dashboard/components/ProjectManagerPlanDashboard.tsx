@@ -660,7 +660,7 @@ export const ProjectManagerPlanDashboard = () => {
         p: { xs: 0.5, md: 0.75 },
       }}
     >
-      
+
       <PlanPageHeader
         dateFrom={dateFrom}
         dateTo={dateTo}
@@ -684,11 +684,11 @@ export const ProjectManagerPlanDashboard = () => {
       />
       {isLoading ? (
         <Card sx={emptyCardSx}>
-          
+
           <CardContent sx={{ p: { xs: 1.35, md: 1.6 } }}>
-            
+
             <Stack spacing={1}>
-              
+
               <Skeleton variant="rounded" width="100%" height={96} />
               <Box
                 sx={{
@@ -701,7 +701,7 @@ export const ProjectManagerPlanDashboard = () => {
                   gap: 1,
                 }}
               >
-                
+
                 <Skeleton variant="rounded" width="100%" height={228} />
                 <Skeleton variant="rounded" width="100%" height={228} />
                 <Skeleton variant="rounded" width="100%" height={228} />
@@ -713,11 +713,16 @@ export const ProjectManagerPlanDashboard = () => {
       ) : null}
       {!isLoading && !rootPlanExists ? (
         <Card sx={emptyCardSx}>
-          
+
           <CardContent sx={{ py: 5.5 }}>
-            
-            <Stack spacing={1.25} alignItems="center" textAlign="center">
-              
+
+            <Stack
+              spacing={1.25}
+              sx={{
+                alignItems: "center",
+                textAlign: "center"
+              }}>
+
               <Box
                 sx={{
                   width: 82,
@@ -732,19 +737,22 @@ export const ProjectManagerPlanDashboard = () => {
                   fontWeight: 800,
                 }}
               >
-                
+
                 ₽
               </Box>
-              <Typography variant="h5" fontWeight={800}>
-                
+              <Typography variant="h5" sx={{
+                fontWeight: 800
+              }}>
+
                 План на выбранный период еще не создан
               </Typography>
               <Typography
                 variant="body1"
-                color="text.secondary"
-                sx={{ maxWidth: 560 }}
-              >
-                
+                sx={{
+                  color: "text.secondary",
+                  maxWidth: 560
+                }}>
+
                 Создайте общий план и распределите его между подчиненными, чтобы
                 страница заполнилась метриками и иерархией.
               </Typography>
@@ -755,7 +763,7 @@ export const ProjectManagerPlanDashboard = () => {
                   disabled={isMutating}
                   sx={{ minWidth: 180 }}
                 >
-                  
+
                   Добавить план
                 </Button>
               ) : null}
@@ -765,7 +773,7 @@ export const ProjectManagerPlanDashboard = () => {
       ) : null}
       {!isLoading && rootPlanExists ? (
         <>
-          
+
           <PlanAnalyticsCards
             totalPlanAmount={scopedSummary.total_plan_amount}
             totalFactAmount={scopedSummary.total_fact_amount}
@@ -903,14 +911,14 @@ export const ProjectManagerPlanDashboard = () => {
           if (!deleteNode) {
             return;
           }
-          if (await removeChildPlan(deleteNode.plan_id) === false) return;
+          if ((await removeChildPlan(deleteNode.plan_id)) === false) return;
           setDeleteNode(null);
         }}
         onConfirmClose={async () => {
           if (!closeNode) {
             return;
           }
-          if (await closePlanNode(closeNode.plan_id) === false) return;
+          if ((await closePlanNode(closeNode.plan_id)) === false) return;
           setCloseNode(null);
         }}
       />

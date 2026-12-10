@@ -220,15 +220,14 @@ export function DataTable<T>({
                   {columns.map((column, index) => (
                     <Stack
                       key={`${rowKey(row)}-${column.key}`}
-                      alignItems={alignToFlex(column.align)}
                       sx={{
+                        alignItems: alignToFlex(column.align),
                         minWidth: 0,
                         px: 1.5,
                         py: 1.2,
                         borderRight: index === columns.length - 1 ? "none" : "1px solid",
                         borderColor: "divider"
-                      }}
-                    >
+                      }}>
                       {cells[index]}
                     </Stack>
                   ))}

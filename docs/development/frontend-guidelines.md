@@ -4,7 +4,7 @@ React + TypeScript + Vite + MUI; рабочий пакет — `web/`. Кома�
 
 Установка зависимостей выполняется через `npm ci` по `package-lock.json`.
 ESLint 10 использует единственный flat config `web/eslint.config.js`; поддерживается
-Node.js 20.19+, 22.13+ или 24+. Генерируемые PDF.js assets, build и browser artifacts
+Node.js 26 LTS используется в CI и Docker-сборке. Генерируемые PDF.js assets, build и browser artifacts
 исключены из lint. Предупреждения hooks требуют проверки владельца состояния;
 автоматическая перестройка зависимостей эффектов без проверки поведения запрещена.
 

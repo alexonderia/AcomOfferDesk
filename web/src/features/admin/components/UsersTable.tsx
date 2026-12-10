@@ -198,7 +198,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
       }}
     >
       <Stack spacing={1.05}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 1
+          }}>
           <Stack sx={{ minWidth: 0, gap: 0.35 }}>
             <Typography
               sx={{
@@ -251,7 +257,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -279,7 +291,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
             <Stack divider={<Divider flexItem />} spacing={0}>
               {detailRows.map((detail) => (
                 <Stack key={`${row.id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -382,7 +400,13 @@ const ContractorMobileCard = ({
       }}
     >
       <Stack spacing={1.05}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 1
+          }}>
           <Typography
             sx={{
               minWidth: 0,
@@ -417,7 +441,13 @@ const ContractorMobileCard = ({
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -445,7 +475,13 @@ const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {contactRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -500,7 +536,13 @@ const ContractorMobileCard = ({
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -528,7 +570,13 @@ const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {companyRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -1041,7 +1089,6 @@ export const UsersTable = ({
               select
               size="small"
               value={row.id_role}
-              SelectProps={{ inputProps: { 'aria-label': `Роль пользователя ${row.id}` } }}
               disabled={updatingUserId === row.id}
               onClick={(event) => event.stopPropagation()}
               onChange={(event) => {
@@ -1053,6 +1100,9 @@ export const UsersTable = ({
                 void handleInlineRoleChange(row.id, nextRoleId);
               }}
               sx={{ minWidth: 140 }}
+              slotProps={{
+                select: { inputProps: { 'aria-label': `Роль пользователя ${row.id}` } }
+              }}
             >
               {!editableRoleOptions.includes(row.id_role) && (
                 <MenuItem value={row.id_role} disabled>{row.role}</MenuItem>
@@ -1315,7 +1365,9 @@ export const UsersTable = ({
                                 label={(
                                   <Stack spacing={0.1}>
                                     <Typography variant="body2">{item.label}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Typography variant="caption" sx={{
+                                      color: "text.secondary"
+                                    }}>
                                       {permissionSourceLabel(
                                         item.grantedViaRole,
                                         item.grantedIndividually
@@ -1330,7 +1382,9 @@ export const UsersTable = ({
                       ))}
                     </Stack>
                     {departmentDelegations.canManage ? (
-                      <Stack direction="row" justifyContent="flex-end">
+                      <Stack direction="row" sx={{
+                        justifyContent: "flex-end"
+                      }}>
                         <Button
                           variant="outlined"
                           onClick={() => void handleSaveDepartmentDelegations()}
@@ -1375,7 +1429,9 @@ export const UsersTable = ({
                           label={(
                             <Stack spacing={0.1}>
                               <Typography variant="body2">{item.label}</Typography>
-                              <Typography variant="caption" color="text.secondary">
+                              <Typography variant="caption" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {permissionSourceLabel(
                                   item.grantedViaRole,
                                   item.grantedIndividually
@@ -1387,7 +1443,9 @@ export const UsersTable = ({
                       ))}
                     </FormGroup>
                     {contractorDelegationsError ? <Alert severity="error">{contractorDelegationsError}</Alert> : null}
-                    <Stack direction="row" justifyContent="flex-end">
+                    <Stack direction="row" sx={{
+                      justifyContent: "flex-end"
+                    }}>
                       <Button
                         variant="outlined"
                         onClick={() => void handleSaveContractorDelegations()}
@@ -1485,14 +1543,22 @@ export const UsersTable = ({
         maxWidth="md"
         fullWidth
         aria-labelledby="contractor-card-dialog-title"
-        PaperProps={{
-          sx: dialogPaperSx
+        slotProps={{
+          paper: {
+            sx: dialogPaperSx
+          }
         }}
       >
         <DialogContent sx={dialogContentSx}>
           {selectedUser ? (
             <Stack spacing={2}>
-              <Typography id="contractor-card-dialog-title" variant="h5" fontWeight={600} lineHeight={1}>
+              <Typography
+                id="contractor-card-dialog-title"
+                variant="h5"
+                sx={{
+                  fontWeight: 600,
+                  lineHeight: 1
+                }}>
                 Карточка контрагента
               </Typography>
 
@@ -1518,7 +1584,13 @@ export const UsersTable = ({
                     >
                       <InfoRow label={selectedUser.role_id === ROLE.CONTRACTOR ? "Код контрагента" : "Логин"} value={selectedUser.user_id} />
                       <Stack spacing={0.2} sx={{ alignItems: 'flex-start' }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "text.secondary",
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em'
+                          }}>
                           Статус
                         </Typography>
                         <UserStatusPill value={selectedUser.status} />
@@ -1606,8 +1678,10 @@ export const UsersTable = ({
                     <TextField
                       label="Код контрагента"
                       value={selectedUser.user_id}
-                      InputProps={{ readOnly: true }}
                       sx={{ '& .MuiInputBase-input': { cursor: 'default' } }}
+                      slotProps={{
+                        input: { readOnly: true }
+                      }}
                     />
                     <TextField
                       label="ФИО"
@@ -1688,7 +1762,9 @@ export const UsersTable = ({
                   />
                   {manualContractorError ? <Alert severity="error">{manualContractorError}</Alert> : null}
                   {manualContractorSuccess ? <Alert severity="success">{manualContractorSuccess}</Alert> : null}
-                  <Stack direction="row" justifyContent="flex-end">
+                  <Stack direction="row" sx={{
+                    justifyContent: "flex-end"
+                  }}>
                     <Button
                       variant="outlined"
                       onClick={() => void handleManualContractorSave()}
@@ -1720,7 +1796,9 @@ export const UsersTable = ({
                   <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
                     Изменение статуса
                   </Typography>
-                  <Stack direction="row" alignItems="center" spacing={1}>
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <TextField
                       label="Изменить статус"
                       select
@@ -1787,7 +1865,9 @@ export const UsersTable = ({
                   </Stack>
 
                   {submitError ? <Alert severity="error">{submitError}</Alert> : null}
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} justifyContent="flex-end">
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} sx={{
+                    justifyContent: "flex-end"
+                  }}>
                     <Button variant="outlined" onClick={() => setSelectedUser(null)} sx={{ borderRadius: 1, textTransform: 'none' }}>
                       Закрыть
                     </Button>

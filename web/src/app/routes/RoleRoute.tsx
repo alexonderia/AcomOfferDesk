@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@app/providers/AuthProvider';
 import { hasAnyPermission } from '@shared/auth/permissions';
@@ -6,7 +7,7 @@ import { getDefaultPathByRole } from '@shared/lib/routing/getDefaultPathByRole';
 type RoleRouteProps = {
   allowedRoles?: number[];
   allowedPermissions?: string[];
-  children: JSX.Element;
+  children: ReactElement;
 };
 
 export const RoleRoute = ({ allowedRoles = [], allowedPermissions = [], children }: RoleRouteProps) => {

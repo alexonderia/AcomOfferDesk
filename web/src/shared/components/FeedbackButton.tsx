@@ -106,7 +106,9 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
       </>}>
           <Box component="form" id="feedback-form" onSubmit={onSubmit}>
             <Stack spacing={2}>
-              <Typography variant="body2" color="text.secondary">Опишите проблему или предложение. Ваше имя и время отправки сохранятся автоматически.</Typography>
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>Опишите проблему или предложение. Ваше имя и время отправки сохранятся автоматически.</Typography>
               <ValidatedTextField
                 label={<RequiredFieldLabel label="Подробное описание ситуации" isValid={isTextValid} />}
                 fieldName="text"
@@ -115,7 +117,7 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
                 maxRows={12}
                 placeholder="Что произошло? Какие действия к этому привели? Что вы ожидали увидеть и что получилось? Укажите страницу или номер заявки."
                 disabled={isSubmitting}
-                inputProps={{ maxLength: 20000, 'aria-required': true }}
+                slotProps={{ htmlInput: { maxLength: 20000, 'aria-required': true } }}
                 error={Boolean(errors.text)}
                 helperText={errors.text ? `${errors.text.message} · ${currentTextLength}/20000` : `${currentTextLength}/20000`}
                 registration={register('text')}
@@ -132,8 +134,12 @@ export const FeedbackButton = ({ iconOnly = false, sidebar = false }: FeedbackBu
               </Button>
               <input ref={fileInput} type="file" hidden multiple accept={ALLOWED_UPLOAD_FILE_INPUT_ACCEPT} disabled={isSubmitting}
                 onChange={(event) => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
-              <Typography variant="caption" color="text.secondary">До 10 файлов, каждый до 5 МБ, всего до 20 МБ: PDF, DOCX, XLSX, JPG, PNG. Выбрано: {files.length}/10.</Typography>
-              <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>До 10 файлов, каждый до 5 МБ, всего до 20 МБ: PDF, DOCX, XLSX, JPG, PNG. Выбрано: {files.length}/10.</Typography>
+              <Stack direction="row" useFlexGap spacing={1} sx={{
+                flexWrap: "wrap"
+              }}>
                 {files.map((file, index) => <Chip key={`${file.name}-${index}`} label={file.name} disabled={isSubmitting}
                   onDelete={() => removeFile(index)} sx={{ maxWidth: '100%' }} />)}
               </Stack>

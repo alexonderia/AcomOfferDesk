@@ -142,9 +142,12 @@ export const NormativeFilesPageView = () => {
                 key={`status-${row.id}`}
                 direction="row"
                 spacing={1}
-                alignItems="center"
-                sx={{ width: '100%', minWidth: 0, flexWrap: 'wrap' }}
-              >
+                sx={{
+                  alignItems: "center",
+                  width: '100%',
+                  minWidth: 0,
+                  flexWrap: 'wrap'
+                }}>
                 <FormControl size="small" sx={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: 180 }}>
                   <Select
                     value={row.status}
@@ -166,7 +169,9 @@ export const NormativeFilesPageView = () => {
             ) : (
               normativeFileStatusLabels[row.status]
             ),
-            <Stack key={`actions-${row.id}`} direction="row" spacing={1} useFlexGap alignItems="center">
+            <Stack key={`actions-${row.id}`} direction="row" spacing={1} useFlexGap sx={{
+              alignItems: "center"
+            }}>
               {row.actions?.can_download ? <><FilePreviewTrigger source={{ name: row.original_name, downloadUrl: row.download_url }}
                 gallery={createFilePreviewGallery(items.filter((item) => item.actions?.can_download).map((item) => ({ source: { name: item.original_name, downloadUrl: item.download_url } })), { name: row.original_name, downloadUrl: row.download_url })}>
                 {(openPreview) => <Tooltip title="Предпросмотр">

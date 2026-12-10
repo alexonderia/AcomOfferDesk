@@ -1,4 +1,4 @@
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import { Box, Button, Checkbox, FormControlLabel, IconButton, List, ListItem, Stack, Typography } from '@mui/material';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
@@ -16,7 +16,9 @@ export const RequestUploadList = ({ files, hiddenKeys, extractionKeys, onHiddenC
 }) => <List aria-label="Файлы заявки" disablePadding sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
   {files.map((file, index) => <ListItem key={getFileKey(file)} divider={index < files.length - 1}
     sx={{ display: 'block', px: 1.5, py: 1 }}>
-    <Stack direction="row" alignItems="center" spacing={1}>
+    <Stack direction="row" spacing={1} sx={{
+      alignItems: "center"
+    }}>
       <InsertDriveFileOutlinedIcon color="action" fontSize="small" />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <FilePreviewTrigger source={{ name: file.name, file }} gallery={createFilePreviewGallery(files.map((attachment) => ({ source: { name: attachment.name, file: attachment } })), { name: file.name, file })}>
@@ -24,7 +26,12 @@ export const RequestUploadList = ({ files, hiddenKeys, extractionKeys, onHiddenC
             {file.name}
           </Button>}
         </FilePreviewTrigger>
-        <Typography variant="caption" color="text.secondary" display="block">{file.size < 1024 * 1024
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block"
+          }}>{file.size < 1024 * 1024
           ? `${Math.ceil(file.size / 1024)} КБ`
           : `${(file.size / 1024 / 1024).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} МБ`}</Typography>
       </Box>
@@ -32,15 +39,25 @@ export const RequestUploadList = ({ files, hiddenKeys, extractionKeys, onHiddenC
         <DeleteOutlineIcon fontSize="small" />
       </IconButton>
     </Stack>
-    <Stack direction="row" useFlexGap flexWrap="wrap" columnGap={1.5}>
+    <Stack
+      direction="row"
+      useFlexGap
+      sx={{
+        flexWrap: "wrap",
+        columnGap: 1.5
+      }}>
       <FormControlLabel sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }} label="Скрыть от контрагентов"
         control={<Checkbox size="small" checked={hiddenKeys.includes(getFileKey(file))} disabled={disabled}
-          inputProps={{ 'aria-label': `Скрыть от контрагентов: ${file.name}` }}
-          onChange={(_event, checked) => onHiddenChange(file, checked)} />} />
+          onChange={(_event, checked) => onHiddenChange(file, checked)}
+          slotProps={{
+            input: { 'aria-label': `Скрыть от контрагентов: ${file.name}` }
+          }} />} />
       <FormControlLabel sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }} label="Выделить спецификацию"
         control={<Checkbox size="small" checked={extractionKeys.includes(getFileKey(file))} disabled={disabled}
-          inputProps={{ 'aria-label': `Выделить спецификацию: ${file.name}` }}
-          onChange={(_event, checked) => onExtractionChange(file, checked)} />} />
+          onChange={(_event, checked) => onExtractionChange(file, checked)}
+          slotProps={{
+            input: { 'aria-label': `Выделить спецификацию: ${file.name}` }
+          }} />} />
     </Stack>
   </ListItem>)}
 </List>;

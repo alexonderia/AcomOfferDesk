@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPreviewBlob } from '@shared/lib/files/preview';
 import { FilePreviewThumbnail } from './FilePreviewThumbnail';
 
-vi.mock('@shared/lib/files/preview', async (original) => ({ ...await original<typeof import('@shared/lib/files/preview')>(), loadPreviewBlob: vi.fn() }));
+vi.mock('@shared/lib/files/preview', async (original) => ({ ...(await original<typeof import('@shared/lib/files/preview')>()), loadPreviewBlob: vi.fn() }));
 const originalURL = URL;
 const create = vi.fn(() => 'blob:thumbnail');
 const revoke = vi.fn();

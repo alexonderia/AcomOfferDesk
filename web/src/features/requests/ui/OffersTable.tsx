@@ -2,7 +2,7 @@ import { MouseEvent as ReactMouseEvent, useState, type ReactNode } from 'react';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
 import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import HighlightOffOutlinedIcon from '@mui/icons-material/HighlightOffOutlined';
 import RemoveOutlinedIcon from '@mui/icons-material/RemoveOutlined';
@@ -168,7 +168,12 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
         },
         {
             label: 'КП',
-            content: offer.files.length > 0 ? (<Stack direction="row" flexWrap="wrap" gap={0.7}>
+            content: offer.files.length > 0 ? (<Stack
+                direction="row"
+                sx={{
+                    flexWrap: "wrap",
+                    gap: 0.7
+                }}>
             {offer.files.map((file) => (<FilePreviewTrigger key={`card-file-${file.id}`} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}
               gallery={createFilePreviewGallery(offer.files.map((attachment) => ({ source: { name: attachment.name, downloadUrl: attachment.download_url }, onDownload: () => onDownloadFile(attachment.download_url, attachment.name) })), { name: file.name, downloadUrl: file.download_url })}>
                 {(openPreview) => <Tooltip title={file.name} arrow>
@@ -185,7 +190,9 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
                         }} onClick={openPreview}/>
               </Tooltip>}
               </FilePreviewTrigger>))}
-          </Stack>) : (<Typography variant="body2" color="text.secondary">
+          </Stack>) : (<Typography variant="body2" sx={{
+                color: "text.secondary"
+            }}>
             -
           </Typography>)
         }
@@ -195,129 +202,163 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
         event.stopPropagation();
         onToggleExpand();
     };
-    return (<Paper onClick={workspaceClickable ? () => onOpenWorkspace(offer.offer_id) : undefined} sx={{
-            p: { xs: 1.25, sm: 1.5 },
-            borderRadius: `${theme.acomShape.controlRadius}px`,
-            bgcolor: 'background.paper',
-            border: '1px solid',
-            borderColor: 'divider',
-            cursor: workspaceClickable ? 'pointer' : 'default',
-            transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-            boxShadow: `0 2px 8px ${alpha(theme.palette.common.black, 0.04)}`,
-            ...(workspaceClickable
-                ? {
-                    '&:hover': {
-                        borderColor: 'primary.main',
-                        boxShadow: `0 6px 14px ${alpha(theme.palette.common.black, 0.08)}`
+    return (
+        <Paper onClick={workspaceClickable ? () => onOpenWorkspace(offer.offer_id) : undefined} sx={{
+                p: { xs: 1.25, sm: 1.5 },
+                borderRadius: `${theme.acomShape.controlRadius}px`,
+                bgcolor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                cursor: workspaceClickable ? 'pointer' : 'default',
+                transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
+                boxShadow: `0 2px 8px ${alpha(theme.palette.common.black, 0.04)}`,
+                ...(workspaceClickable
+                    ? {
+                        '&:hover': {
+                            borderColor: 'primary.main',
+                            boxShadow: `0 6px 14px ${alpha(theme.palette.common.black, 0.08)}`
+                        }
                     }
-                }
-                : {})
-        }}>
-      <Stack spacing={1.1}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1.25}>
-          <Stack sx={{ minWidth: 0, gap: 0.2 }}>
-            <Typography sx={{
-            minWidth: 0,
-            fontSize: 16,
-            fontWeight: 600,
-            color: 'text.primary',
-            whiteSpace: 'normal',
-            wordBreak: 'break-word'
-        }}>
-              {offer.contractor_company_name ?? offer.contractor_full_name ?? `КП №${offer.offer_id}`}
-            </Typography>
-            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{`КП №${offer.offer_id}`}</Typography>
-          </Stack>
-
-          <Stack onClick={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} sx={{ minWidth: 124, flexShrink: 0 }}>
-            <Select size="small" value={selectedStatus} displayEmpty onChange={(event) => onStatusChange(offer.offer_id, event.target.value as OfferDecisionStatus)} disabled={!canChangeStatus || offer.status === 'deleted' || (!offer.actions.accept && !offer.actions.reject)} sx={{ minWidth: 124 }}>
-              <MenuItem value="">
-                <Typography variant="body2" color="text.secondary">
-                  Выберите
-                </Typography>
-              </MenuItem>
-              {statusOptions.map((option) => {
-            const isAcceptedBlocked = option.value === 'accepted'
-                && (Boolean(acceptedOfferId) && acceptedOfferId !== offer.offer_id || !offer.actions.accept);
-            const isRejectedBlocked = option.value === 'rejected' && !offer.actions.reject;
-            return (<MenuItem key={`card-status-${offer.offer_id}-${option.value}`} value={option.value} disabled={isAcceptedBlocked || isRejectedBlocked}>
-                    {option.label}
-                  </MenuItem>);
-        })}
-            </Select>
-          </Stack>
-        </Stack>
-
-        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-          <Stack direction="row" alignItems="center" gap={0.75}>
-            <Tooltip title={statusLabel} enterTouchDelay={0}>
-              <Box sx={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-        }}>
-                {notificationStyle.icon}
-              </Box>
-            </Tooltip>
-            <Typography sx={{ fontSize: 18, fontWeight: 600, color: 'text.primary', lineHeight: 1.15 }}>
-              {formatAmount(offer.offer_amount)}
-            </Typography>
-          </Stack>
-
-        </Stack>
-
-        <Stack direction="row" justifyContent="flex-end">
-          <ButtonBase onClick={handleToggleExpand} sx={{
-            px: 0.5,
-            py: 0.25,
-            borderRadius: `${theme.acomShape.controlRadius}px`,
-            color: 'text.secondary',
-            transition: 'color 0.2s ease, background-color 0.2s ease',
-            '&:hover': {
-                color: 'primary.main',
-                bgcolor: alpha(theme.palette.primary.main, 0.06)
-            }
-        }}>
-            <Stack direction="row" alignItems="center" gap={0.25}>
-              <Typography sx={{ fontSize: 16, fontWeight: 500 }}>
-                {isExpanded ? 'Свернуть' : 'Подробнее'}
-              </Typography>
-              <ExpandMoreRounded sx={{
-            fontSize: 20,
-            transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.26s ease'
-        }}/>
-            </Stack>
-          </ButtonBase>
-        </Stack>
-
-        <Collapse in={isExpanded} timeout={{ enter: 300, exit: 220 }} unmountOnExit>
-          <Stack divider={<Divider flexItem/>}>
-            {detailRows.map((item) => (<Stack key={`card-detail-${offer.offer_id}-${item.label}`} sx={{ py: 0.75 }}>
-                <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
-                  <Typography sx={{
-                minWidth: 0,
-                flex: '0 0 44%',
-                fontSize: 12,
-                fontWeight: 600,
-                color: 'text.secondary',
-                textTransform: 'uppercase',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
+                    : {})
             }}>
-                    {item.label}
+            <Stack spacing={1.1}>
+              <Stack
+                  direction="row"
+                  sx={{
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      gap: 1.25
+                  }}>
+                <Stack sx={{ minWidth: 0, gap: 0.2 }}>
+                  <Typography sx={{
+                  minWidth: 0,
+                  fontSize: 16,
+                  fontWeight: 600,
+                  color: 'text.primary',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word'
+              }}>
+                    {offer.contractor_company_name ?? offer.contractor_full_name ?? `КП №${offer.offer_id}`}
                   </Typography>
-                  <Stack sx={{ minWidth: 0, flex: 1 }}>{item.content}</Stack>
+                  <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{`КП №${offer.offer_id}`}</Typography>
                 </Stack>
-              </Stack>))}
-          </Stack>
-        </Collapse>
-      </Stack>
-    </Paper>);
+
+                <Stack onClick={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.stopPropagation()} sx={{ minWidth: 124, flexShrink: 0 }}>
+                  <Select size="small" value={selectedStatus} displayEmpty onChange={(event) => onStatusChange(offer.offer_id, event.target.value as OfferDecisionStatus)} disabled={!canChangeStatus || offer.status === 'deleted' || (!offer.actions.accept && !offer.actions.reject)} sx={{ minWidth: 124 }}>
+                    <MenuItem value="">
+                      <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                      }}>
+                        Выберите
+                      </Typography>
+                    </MenuItem>
+                    {statusOptions.map((option) => {
+                  const isAcceptedBlocked = option.value === 'accepted'
+                      && (Boolean(acceptedOfferId) && acceptedOfferId !== offer.offer_id || !offer.actions.accept);
+                  const isRejectedBlocked = option.value === 'rejected' && !offer.actions.reject;
+                  return (<MenuItem key={`card-status-${offer.offer_id}-${option.value}`} value={option.value} disabled={isAcceptedBlocked || isRejectedBlocked}>
+                          {option.label}
+                        </MenuItem>);
+              })}
+                  </Select>
+                </Stack>
+              </Stack>
+
+              <Stack
+                  direction="row"
+                  sx={{
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 1
+                  }}>
+                <Stack
+                    direction="row"
+                    sx={{
+                        alignItems: "center",
+                        gap: 0.75
+                    }}>
+                  <Tooltip title={statusLabel} enterTouchDelay={0}>
+                    <Box sx={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+              }}>
+                      {notificationStyle.icon}
+                    </Box>
+                  </Tooltip>
+                  <Typography sx={{ fontSize: 18, fontWeight: 600, color: 'text.primary', lineHeight: 1.15 }}>
+                    {formatAmount(offer.offer_amount)}
+                  </Typography>
+                </Stack>
+
+              </Stack>
+
+              <Stack direction="row" sx={{
+                  justifyContent: "flex-end"
+              }}>
+                <ButtonBase onClick={handleToggleExpand} sx={{
+                  px: 0.5,
+                  py: 0.25,
+                  borderRadius: `${theme.acomShape.controlRadius}px`,
+                  color: 'text.secondary',
+                  transition: 'color 0.2s ease, background-color 0.2s ease',
+                  '&:hover': {
+                      color: 'primary.main',
+                      bgcolor: alpha(theme.palette.primary.main, 0.06)
+                  }
+              }}>
+                  <Stack
+                      direction="row"
+                      sx={{
+                          alignItems: "center",
+                          gap: 0.25
+                      }}>
+                    <Typography sx={{ fontSize: 16, fontWeight: 500 }}>
+                      {isExpanded ? 'Свернуть' : 'Подробнее'}
+                    </Typography>
+                    <ExpandMoreRounded sx={{
+                  fontSize: 20,
+                  transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.26s ease'
+              }}/>
+                  </Stack>
+                </ButtonBase>
+              </Stack>
+
+              <Collapse in={isExpanded} timeout={{ enter: 300, exit: 220 }} unmountOnExit>
+                <Stack divider={<Divider flexItem/>}>
+                  {detailRows.map((item) => (<Stack key={`card-detail-${offer.offer_id}-${item.label}`} sx={{ py: 0.75 }}>
+                      <Stack
+                          direction="row"
+                          sx={{
+                              alignItems: "flex-start",
+                              gap: 1.1,
+                              minWidth: 0
+                          }}>
+                        <Typography sx={{
+                      minWidth: 0,
+                      flex: '0 0 44%',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                  }}>
+                          {item.label}
+                        </Typography>
+                        <Stack sx={{ minWidth: 0, flex: 1 }}>{item.content}</Stack>
+                      </Stack>
+                    </Stack>))}
+                </Stack>
+              </Collapse>
+            </Stack>
+        </Paper>
+    );
 };
 export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, errorMessage, statusOptions, onStatusChange, onOpenWorkspace, onDownloadFile, canChangeStatus = true, onAddClick, }: OffersTableProps) => {
     const theme = useTheme();
@@ -380,7 +421,9 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             field: 'offer_id',
             minWidth: 82,
             width: '90px',
-            renderValue: (value) => <Typography variant="body2" fontWeight={600}>{String(value ?? '-')}</Typography>
+            renderValue: (value) => <Typography variant="body2" sx={{
+                fontWeight: 600
+            }}>{String(value ?? '-')}</Typography>
         },
         {
             id: 'counterparty',
@@ -437,7 +480,12 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             field: 'files',
             minWidth: 170,
             width: '1.05fr',
-            renderCell: (offer) => offer.files.length > 0 ? (<Stack direction="row" flexWrap="wrap" gap={0.7}>
+            renderCell: (offer) => offer.files.length > 0 ? (<Stack
+                direction="row"
+                sx={{
+                    flexWrap: "wrap",
+                    gap: 0.7
+                }}>
             {offer.files.map((file) => (<FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} onDownload={() => onDownloadFile(file.download_url, file.name)}
               gallery={createFilePreviewGallery(offer.files.map((attachment) => ({ source: { name: attachment.name, downloadUrl: attachment.download_url }, onDownload: () => onDownloadFile(attachment.download_url, attachment.name) })), { name: file.name, downloadUrl: file.download_url })}>
                 {(openPreview) => <Tooltip title={file.name} arrow>
@@ -473,21 +521,25 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             },
             renderCell: (offer) => {
                 const currentStatus = statusMap[offer.offer_id] ?? '';
-                return (<Select size="small" value={currentStatus} displayEmpty onChange={(event) => onStatusChange(offer.offer_id, event.target.value as OfferDecisionStatus)} onClick={(event) => event.stopPropagation()} disabled={!canChangeStatus || offer.status === 'deleted' || (!offer.actions.accept && !offer.actions.reject)} sx={{ width: '100%', minWidth: 198 }}>
-            <MenuItem value="">
-              <Typography variant="body2" color="text.secondary">
-                Выберите
-              </Typography>
-            </MenuItem>
-            {statusOptions.map((option) => {
-                        const isAcceptedBlocked = option.value === 'accepted'
-                            && (Boolean(acceptedOfferId) && acceptedOfferId !== offer.offer_id || !offer.actions.accept);
-                        const isRejectedBlocked = option.value === 'rejected' && !offer.actions.reject;
-                        return (<MenuItem key={option.value} value={option.value} disabled={isAcceptedBlocked || isRejectedBlocked}>
-                  {option.label}
-                </MenuItem>);
-                    })}
-          </Select>);
+                return (
+                    <Select size="small" value={currentStatus} displayEmpty onChange={(event) => onStatusChange(offer.offer_id, event.target.value as OfferDecisionStatus)} onClick={(event) => event.stopPropagation()} disabled={!canChangeStatus || offer.status === 'deleted' || (!offer.actions.accept && !offer.actions.reject)} sx={{ width: '100%', minWidth: 198 }}>
+                        <MenuItem value="">
+                          <Typography variant="body2" sx={{
+                              color: "text.secondary"
+                          }}>
+                            Выберите
+                          </Typography>
+                        </MenuItem>
+                        {statusOptions.map((option) => {
+                                    const isAcceptedBlocked = option.value === 'accepted'
+                                        && (Boolean(acceptedOfferId) && acceptedOfferId !== offer.offer_id || !offer.actions.accept);
+                                    const isRejectedBlocked = option.value === 'rejected' && !offer.actions.reject;
+                                    return (<MenuItem key={option.value} value={option.value} disabled={isAcceptedBlocked || isRejectedBlocked}>
+                              {option.label}
+                            </MenuItem>);
+                                })}
+                    </Select>
+                );
             }
         }
     ];

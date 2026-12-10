@@ -96,7 +96,9 @@ export const VerifyEmailPage = () => {
 
   return (
     <AuthPageShell title={pendingVerification ? 'Подтвердите email' : 'Подтверждение email'} maxWidth={560}>
-      <Stack spacing={2} alignItems="center">
+      <Stack spacing={2} sx={{
+        alignItems: "center"
+      }}>
         {loading ? <CircularProgress size={28} /> : null}
         {!loading && error ? <Alert severity="error" sx={{ width: '100%' }}>{error}</Alert> : null}
         {!loading && !error && pendingVerification ? (

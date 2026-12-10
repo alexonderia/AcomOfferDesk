@@ -105,7 +105,9 @@ export const HierarchyPeopleEmptyState = ({ label }: { label: string }) => {
 
   return (
     <Box sx={getHierarchyEmptyStateSx(theme)}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>
         {label}
       </Typography>
     </Box>

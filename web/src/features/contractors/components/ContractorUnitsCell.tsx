@@ -111,7 +111,11 @@ export const ContractorUnitsCell = ({ contractor, onSaved }: ContractorUnitsCell
   };
 
   if (!canOpen) {
-    return <Typography color="text.disabled">—</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.disabled"
+      }}>—</Typography>
+    );
   }
 
   const triggerLabel =
@@ -140,13 +144,19 @@ export const ContractorUnitsCell = ({ contractor, onSaved }: ContractorUnitsCell
         slotProps={{ paper: { sx: { p: 1.5, minWidth: 260, maxWidth: 360, borderRadius: 2 } } }}
       >
         <Stack spacing={1.2} onClick={(event) => event.stopPropagation()}>
-          <Typography variant="subtitle2" fontWeight={600}>
+          <Typography variant="subtitle2" sx={{
+            fontWeight: 600
+          }}>
             Подразделения
           </Typography>
           {isLoading ? (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
               <CircularProgress size={16} />
-              <Typography color="text.secondary" variant="body2">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Загрузка...
               </Typography>
             </Stack>
@@ -171,13 +181,17 @@ export const ContractorUnitsCell = ({ contractor, onSaved }: ContractorUnitsCell
                 ))}
               </FormGroup>
             ) : (
-              <Typography color="text.secondary" variant="body2">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Нет доступных подразделений.
               </Typography>
             )
           ) : null}
           {canManageBindings ? (
-            <Stack direction="row" justifyContent="flex-end" spacing={1}>
+            <Stack direction="row" spacing={1} sx={{
+              justifyContent: "flex-end"
+            }}>
               <Button size="small" onClick={handleClose} sx={{ textTransform: 'none' }}>
                 Закрыть
               </Button>

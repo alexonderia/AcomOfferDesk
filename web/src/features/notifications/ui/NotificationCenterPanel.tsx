@@ -71,14 +71,20 @@ export const NotificationCenterPanel = ({
     >
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ px: 0.5, pb: 1, pr: 3.5, flexShrink: 0 }}
-      >
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          px: 0.5,
+          pb: 1,
+          pr: 3.5,
+          flexShrink: 0
+        }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
           Уведомления
         </Typography>
-        <Stack direction="row" alignItems="center" spacing={0.8}>
+        <Stack direction="row" spacing={0.8} sx={{
+          alignItems: "center"
+        }}>
           <ActionButton
             kind="custom"
             showNavigationIcons={false}
@@ -98,7 +104,13 @@ export const NotificationCenterPanel = ({
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {isLoading ? (
-          <Stack alignItems="center" justifyContent="center" sx={{ flex: 1, minHeight: 180 }}>
+          <Stack
+            sx={{
+              alignItems: "center",
+              justifyContent: "center",
+              flex: 1,
+              minHeight: 180
+            }}>
             <CircularProgress size={24} />
           </Stack>
         ) : error ? (
@@ -128,7 +140,11 @@ export const NotificationCenterPanel = ({
               ))}
             </List>
             {canLoadMore ? (
-              <Stack alignItems="center" sx={{ pt: 1.1 }}>
+              <Stack
+                sx={{
+                  alignItems: "center",
+                  pt: 1.1
+                }}>
                 <ActionButton
                   kind="outlined"
                   showNavigationIcons={false}

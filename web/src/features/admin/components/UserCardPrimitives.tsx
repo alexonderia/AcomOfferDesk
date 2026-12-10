@@ -126,7 +126,13 @@ export const EmailWithVerifiedMark = ({
 
 export const InfoRow = ({ label, value }: { label: string; value: ReactNode }) => (
   <Stack spacing={0.2} sx={{ minWidth: 0 }}>
-    <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+    <Typography
+      variant="caption"
+      sx={{
+        color: "text.secondary",
+        textTransform: 'uppercase',
+        letterSpacing: '0.04em'
+      }}>
       {label}
     </Typography>
     <Typography variant="body1" component="div" sx={{ fontWeight: 500, color: 'text.primary', overflowWrap: 'anywhere' }}>

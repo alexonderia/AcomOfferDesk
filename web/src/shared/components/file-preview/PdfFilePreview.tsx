@@ -35,18 +35,29 @@ export const PdfFilePreview = ({ blob, zoom }: { blob: Blob; zoom: number }) => 
     return () => { active = false; if (task) void task.destroy().catch(() => {}); };
   }, [blob]);
 
-  return <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
-    {busy ? <Stack direction="row" spacing={1}><CircularProgress size={20} /><Typography role="status">Открываем PDF…</Typography></Stack> : null}
-    {error ? <Alert severity="error">{error}</Alert> : null}
-    {document ? <Stack direction="row" spacing={1} alignItems="center" justifyContent="center" flexWrap="wrap" useFlexGap sx={{ flexShrink: 0 }}>
-      <Button disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => value - 1)}>Предыдущая страница</Button>
-      <Typography>Страница {pageNumber} из {document.numPages}</Typography>
-      <Button disabled={pageNumber >= document.numPages} onClick={() => setPageNumber((value) => value + 1)}>Следующая страница</Button>
-    </Stack> : null}
-    <Box ref={container} role="region" aria-label="Область просмотра PDF" sx={{ flex: 1, width: '100%', minWidth: 0, minHeight: 0, overflow: 'auto', p: 1 }}>
-      {document ? <PdfPage key={`${pageNumber}-${width}-${height}-${zoom}`} document={document} pageNumber={pageNumber} width={width} height={height} zoom={zoom} /> : null}
-    </Box>
-  </Stack>;
+  return (
+    <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      {busy ? <Stack direction="row" spacing={1}><CircularProgress size={20} /><Typography role="status">Открываем PDF…</Typography></Stack> : null}
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      {document ? <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          flexWrap: "wrap",
+          flexShrink: 0
+        }}>
+        <Button disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => value - 1)}>Предыдущая страница</Button>
+        <Typography>Страница {pageNumber} из {document.numPages}</Typography>
+        <Button disabled={pageNumber >= document.numPages} onClick={() => setPageNumber((value) => value + 1)}>Следующая страница</Button>
+      </Stack> : null}
+      <Box ref={container} role="region" aria-label="Область просмотра PDF" sx={{ flex: 1, width: '100%', minWidth: 0, minHeight: 0, overflow: 'auto', p: 1 }}>
+        {document ? <PdfPage key={`${pageNumber}-${width}-${height}-${zoom}`} document={document} pageNumber={pageNumber} width={width} height={height} zoom={zoom} /> : null}
+      </Box>
+    </Stack>
+  );
 };
 
 // A fresh canvas per page/size avoids rendering two PDF operations into one canvas.
@@ -78,9 +89,20 @@ const PdfPage = ({ document, pageNumber, width, height, zoom }: { document: PDFD
     void render();
     return () => { active = false; cancel?.(); };
   }, [document, pageNumber, width, height, zoom]);
-  return <Stack spacing={1} alignItems="center" justifyContent="center" sx={{ minWidth: '100%', minHeight: '100%', width: 'max-content', height: 'max-content' }}>
-    {busy ? <Typography role="status">Отображаем страницу…</Typography> : null}
-    {error ? <Alert severity="error">Не удалось отобразить страницу PDF. Скачайте исходный файл.</Alert> : null}
-    <canvas ref={canvas} aria-label={`Страница PDF ${pageNumber}`} role="img" style={{ flexShrink: 0, display: error ? 'none' : 'block' }} />
-  </Stack>;
+  return (
+    <Stack
+      spacing={1}
+      sx={{
+        alignItems: "center",
+        justifyContent: "center",
+        minWidth: '100%',
+        minHeight: '100%',
+        width: 'max-content',
+        height: 'max-content'
+      }}>
+      {busy ? <Typography role="status">Отображаем страницу…</Typography> : null}
+      {error ? <Alert severity="error">Не удалось отобразить страницу PDF. Скачайте исходный файл.</Alert> : null}
+      <canvas ref={canvas} aria-label={`Страница PDF ${pageNumber}`} role="img" style={{ flexShrink: 0, display: error ? 'none' : 'block' }} />
+    </Stack>
+  );
 };

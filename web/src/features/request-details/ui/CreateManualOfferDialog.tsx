@@ -314,234 +314,253 @@ export const CreateManualOfferDialog = ({ open, requestId, onClose, onCreated }:
         <Button onClick={handleClose} disabled={isSubmitting}>Отмена</Button>
         <Button variant="contained" onClick={() => void handleSubmit()} disabled={!canSubmit}>{isSubmitting ? 'Создание...' : 'Создать КП'}</Button>
       </>}>
-        <Stack spacing={1.5}>
-          <Stack spacing={0.75}>
-            <Typography variant="subtitle1" fontWeight={600}>
-              Контрагент
-            </Typography>
-            <Select
-              size="small"
-              value={contractorMode}
-              onChange={(event) => {
-                setContractorMode(event.target.value as ContractorMode);
-                setErrorMessage(null);
-              }}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
-            >
-              <MenuItem value="existing">Выбрать из списка</MenuItem>
-              <MenuItem value="new">Создать нового</MenuItem>
-            </Select>
-          </Stack>
-
-          {contractorMode === 'existing' ? (
-            <Stack spacing={1}>
-              <Autocomplete
-                options={contractorOptions}
-                loading={isLoadingContractors}
-                loadingText="Загрузка контрагентов…"
-                noOptionsText={contractorsError ? 'Список недоступен' : 'Подходящие контрагенты не найдены'}
-                value={selectedContractor}
-                onChange={(_, value) => setSelectedContractor(value)}
-                isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
-                getOptionLabel={getContractorOptionLabel}
-                getOptionDisabled={(option) => option.can_select !== true}
-                disabledItemsFocusable
-                ListboxProps={{
-                  sx: { '& .MuiAutocomplete-option[aria-disabled="true"]': { pointerEvents: 'auto' } }
-                }}
-                renderOption={(props, option) => (
-                  <Tooltip key={option.user_id} title={option.disabled_reason ?? ''} describeChild disableInteractive placement="top">
-                    <Box component="li" {...props} onClick={option.can_select === true ? props.onClick : undefined}>
-                      <Stack spacing={0.25} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                        <Typography variant="body2">{getContractorOptionLabel(option)}</Typography>
-                        {option.disabled_reason ? (
-                          <Typography variant="caption">{option.disabled_reason}</Typography>
-                        ) : null}
-                      </Stack>
-                    </Box>
-                  </Tooltip>
-                )}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label={<RequiredFieldLabel label="Выберите контрагента" isValid={selectedContractor?.can_select === true} />}
-                    inputProps={{ ...params.inputProps, 'aria-required': true }}
-                    placeholder="Компания, ФИО, email или логин"
-                  />
-                )}
-              />
-              {contractorsError ? (
-                <Alert severity="error" action={<Button onClick={() => setContractorsReloadKey((value) => value + 1)}>Повторить</Button>}>
-                  {contractorsError}
-                </Alert>
-              ) : !isLoadingContractors && contractorOptions.length === 0 ? (
-                <Alert severity="info">
-                  Нет доступных контрагентов. Здесь отображаются активные контрагенты в области заявки. Проверьте их статус и подразделение или выберите «Создать нового».
-                </Alert>
-              ) : null}
-            </Stack>
-          ) : (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 300px' }, gap: 2, alignItems: 'start' }}>
-            <Stack spacing={0.75}>
-              <TextField
-                label={<RequiredFieldLabel label="Наименование компании" isValid={!companyNameError} />}
-                value={companyName}
-                onChange={(event) => {
-                  setCompanyName(event.target.value);
-                  markTouched('companyName');
-                }}
-                {...textFieldAutocompleteProps('companyName')}
-                inputProps={{ ...textFieldAutocompleteProps('companyName').inputProps, 'aria-required': true }}
-                error={Boolean(resolveVisibleError('companyName', companyNameError))}
-                helperText={resolveVisibleError('companyName', companyNameError) ?? undefined}
-              />
-              <TextField
-                label={<RequiredFieldLabel label="ИНН" isValid={!innError} />}
-                value={inn}
-                onChange={(event) => {
-                  setInn(event.target.value);
-                  markTouched('inn');
-                }}
-                {...textFieldAutocompleteProps('inn')}
-                inputProps={{ ...textFieldAutocompleteProps('inn').inputProps, inputMode: 'numeric', maxLength: 12, 'aria-required': true }}
-                error={Boolean(resolveVisibleError('inn', innError))}
-                helperText={resolveVisibleError('inn', innError) ?? undefined}
-              />
-              <TextField
-                label={<RequiredFieldLabel label="Телефон компании" isValid={!companyPhoneError} />}
-                value={companyPhone}
-                onChange={(event) => {
-                  setCompanyPhone(formatRuPhone(event.target.value));
-                  markTouched('companyPhone');
-                }}
-                placeholder="+7 (900) 999-88-77"
-                {...textFieldAutocompleteProps('companyPhone')}
-                inputProps={{ ...textFieldAutocompleteProps('companyPhone').inputProps, 'aria-required': true }}
-                error={Boolean(resolveVisibleError('companyPhone', companyPhoneError))}
-                helperText={resolveVisibleError('companyPhone', companyPhoneError) ?? undefined}
-              />
-              <TextField
-                label="E-mail компании"
-                value={companyMail}
-                onChange={(event) => {
-                  setCompanyMail(event.target.value);
-                  markTouched('companyMail');
-                }}
-                {...textFieldAutocompleteProps('companyMail')}
-                error={Boolean(resolveVisibleError('companyMail', companyMailError))}
-                helperText={resolveVisibleError('companyMail', companyMailError) ?? undefined}
-              />
-              <TextField
-                label="Адрес"
-                value={address}
-                onChange={(event) => {
-                  setAddress(event.target.value);
-                  markTouched('address');
-                }}
-                {...textFieldAutocompleteProps('address')}
-                error={Boolean(resolveVisibleError('address', addressError))}
-                helperText={resolveVisibleError('address', addressError) ?? undefined}
-              />
-              <TextField
-                label="Дополнительная информация"
-                value={note}
-                onChange={(event) => {
-                  setNote(event.target.value);
-                  markTouched('note');
-                }}
-                multiline
-                minRows={2}
-                {...textFieldAutocompleteProps('note')}
-                error={Boolean(resolveVisibleError('note', noteError))}
-                helperText={resolveVisibleError('note', noteError) ?? undefined}
-              />
-            </Stack>
-            <ManualContractorDuplicatePanel
-              open={open} requestId={requestId}
-              companyName={companyName} inn={inn} companyMail={companyMail}
-              onSelect={handleSelectDuplicate} disabled={isSubmitting}
-            />
-            </Box>
-          )}
-
-          <TextField
-            label="Сумма КП, руб. (необязательно)"
-            value={offerAmount}
+      <Stack spacing={1.5}>
+        <Stack spacing={0.75}>
+          <Typography variant="subtitle1" sx={{
+            fontWeight: 600
+          }}>
+            Контрагент
+          </Typography>
+          <Select
+            size="small"
+            value={contractorMode}
             onChange={(event) => {
-              setOfferAmount(event.target.value);
-              markTouched('offerAmount');
+              setContractorMode(event.target.value as ContractorMode);
+              setErrorMessage(null);
             }}
-            inputProps={{ min: 0, step: '0.01', inputMode: 'decimal', autoComplete: 'off' }}
-            error={Boolean(resolveVisibleError('offerAmount', amountError))}
-            helperText={resolveVisibleError('offerAmount', amountError) ?? undefined}
-          />
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
+          >
+            <MenuItem value="existing">Выбрать из списка</MenuItem>
+            <MenuItem value="new">Создать нового</MenuItem>
+          </Select>
+        </Stack>
 
-          <Stack spacing={0.75}>
-            <Typography variant="subtitle1" fontWeight={600}>
-              Документы КП
-            </Typography>
-            <Box
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsDraggingFiles(true);
-              }}
-              onDragLeave={(event) => {
-                event.preventDefault();
-                const nextTarget = event.relatedTarget;
-                if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
-                  return;
+        {contractorMode === 'existing' ? (
+          <Stack spacing={1}>
+            <Autocomplete
+              options={contractorOptions}
+              loading={isLoadingContractors}
+              loadingText="Загрузка контрагентов…"
+              noOptionsText={contractorsError ? 'Список недоступен' : 'Подходящие контрагенты не найдены'}
+              value={selectedContractor}
+              onChange={(_, value) => setSelectedContractor(value)}
+              isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
+              getOptionLabel={getContractorOptionLabel}
+              getOptionDisabled={(option) => option.can_select !== true}
+              disabledItemsFocusable
+              renderOption={(props, option) => (
+                <Tooltip key={option.user_id} title={option.disabled_reason ?? ''} describeChild disableInteractive placement="top">
+                  <Box component="li" {...props} onClick={option.can_select === true ? props.onClick : undefined}>
+                    <Stack spacing={0.25} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <Typography variant="body2">{getContractorOptionLabel(option)}</Typography>
+                      {option.disabled_reason ? (
+                        <Typography variant="caption">{option.disabled_reason}</Typography>
+                      ) : null}
+                    </Stack>
+                  </Box>
+                </Tooltip>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label={<RequiredFieldLabel label="Выберите контрагента" isValid={selectedContractor?.can_select === true} />}
+                  placeholder="Компания, ФИО, email или логин"
+                  slotProps={{
+                    ...params.slotProps,
+                    htmlInput: { ...params.slotProps.htmlInput, 'aria-required': true }
+                  }}
+                />
+              )}
+              slotProps={{
+                listbox: {
+                  sx: { '& .MuiAutocomplete-option[aria-disabled="true"]': { pointerEvents: 'auto' } }
                 }
-                setIsDraggingFiles(false);
               }}
-              onDrop={handleDrop}
-              sx={(theme: Theme) => ({
-                border: '1px dashed',
-                borderColor: isDraggingFiles ? 'primary.main' : alpha(theme.palette.text.primary, 0.14),
-                borderRadius: 1,
-                backgroundColor: isDraggingFiles ? alpha(theme.palette.primary.main, 0.05) : theme.palette.background.paper,
-                px: 3,
-                py: 2.5,
-                textAlign: 'center',
-                transition: theme.transitions.create(['border-color', 'background-color'])
-              })}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                hidden
-                multiple
-                onChange={(event) => {
-                  handleFilesAdded(Array.from(event.target.files ?? []));
-                  event.target.value = '';
-                }}
-              />
-              <Stack spacing={0.75} alignItems="center">
-                <CloudUploadOutlinedIcon sx={{ fontSize: 34, color: 'text.disabled' }} />
-                <Typography variant="body2">Перетащите файлы сюда или загрузите вручную</Typography>
-                <Button variant="outlined" onClick={() => fileInputRef.current?.click()}>
-                  Загрузить файлы
-                </Button>
-              </Stack>
-            </Box>
-            {files.length > 0 ? (
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {files.map((file) => (
-                  <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(files.map((attachment) => ({ source: { name: attachment.name, file: attachment } })), { name: file.name, file })}>
-                    {(openPreview) => (
-                      <Chip
-                        label={file.name}
-                        onClick={openPreview}
-                        variant="outlined"
-                        onDelete={() => setFiles((prev) => prev.filter((item) => getFileKey(item) !== getFileKey(file)))}
-                      />
-                    )}
-                  </FilePreviewTrigger>
-                ))}
-              </Box>
+            />
+            {contractorsError ? (
+              <Alert severity="error" action={<Button onClick={() => setContractorsReloadKey((value) => value + 1)}>Повторить</Button>}>
+                {contractorsError}
+              </Alert>
+            ) : !isLoadingContractors && contractorOptions.length === 0 ? (
+              <Alert severity="info">
+                Нет доступных контрагентов. Здесь отображаются активные контрагенты в области заявки. Проверьте их статус и подразделение или выберите «Создать нового».
+              </Alert>
             ) : null}
           </Stack>
+        ) : (
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 300px' }, gap: 2, alignItems: 'start' }}>
+          <Stack spacing={0.75}>
+            <TextField
+              label={<RequiredFieldLabel label="Наименование компании" isValid={!companyNameError} />}
+              value={companyName}
+              onChange={(event) => {
+                setCompanyName(event.target.value);
+                markTouched('companyName');
+              }}
+              {...textFieldAutocompleteProps('companyName')}
+              error={Boolean(resolveVisibleError('companyName', companyNameError))}
+              helperText={resolveVisibleError('companyName', companyNameError) ?? undefined}
+              slotProps={{
+                htmlInput: { ...textFieldAutocompleteProps('companyName').inputProps, 'aria-required': true }
+              }}
+            />
+            <TextField
+              label={<RequiredFieldLabel label="ИНН" isValid={!innError} />}
+              value={inn}
+              onChange={(event) => {
+                setInn(event.target.value);
+                markTouched('inn');
+              }}
+              {...textFieldAutocompleteProps('inn')}
+              error={Boolean(resolveVisibleError('inn', innError))}
+              helperText={resolveVisibleError('inn', innError) ?? undefined}
+              slotProps={{
+                htmlInput: { ...textFieldAutocompleteProps('inn').inputProps, inputMode: 'numeric', maxLength: 12, 'aria-required': true }
+              }}
+            />
+            <TextField
+              label={<RequiredFieldLabel label="Телефон компании" isValid={!companyPhoneError} />}
+              value={companyPhone}
+              onChange={(event) => {
+                setCompanyPhone(formatRuPhone(event.target.value));
+                markTouched('companyPhone');
+              }}
+              placeholder="+7 (900) 999-88-77"
+              {...textFieldAutocompleteProps('companyPhone')}
+              error={Boolean(resolveVisibleError('companyPhone', companyPhoneError))}
+              helperText={resolveVisibleError('companyPhone', companyPhoneError) ?? undefined}
+              slotProps={{
+                htmlInput: { ...textFieldAutocompleteProps('companyPhone').inputProps, 'aria-required': true }
+              }}
+            />
+            <TextField
+              label="E-mail компании"
+              value={companyMail}
+              onChange={(event) => {
+                setCompanyMail(event.target.value);
+                markTouched('companyMail');
+              }}
+              {...textFieldAutocompleteProps('companyMail')}
+              error={Boolean(resolveVisibleError('companyMail', companyMailError))}
+              helperText={resolveVisibleError('companyMail', companyMailError) ?? undefined}
+            />
+            <TextField
+              label="Адрес"
+              value={address}
+              onChange={(event) => {
+                setAddress(event.target.value);
+                markTouched('address');
+              }}
+              {...textFieldAutocompleteProps('address')}
+              error={Boolean(resolveVisibleError('address', addressError))}
+              helperText={resolveVisibleError('address', addressError) ?? undefined}
+            />
+            <TextField
+              label="Дополнительная информация"
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value);
+                markTouched('note');
+              }}
+              multiline
+              minRows={2}
+              {...textFieldAutocompleteProps('note')}
+              error={Boolean(resolveVisibleError('note', noteError))}
+              helperText={resolveVisibleError('note', noteError) ?? undefined}
+            />
+          </Stack>
+          <ManualContractorDuplicatePanel
+            open={open} requestId={requestId}
+            companyName={companyName} inn={inn} companyMail={companyMail}
+            onSelect={handleSelectDuplicate} disabled={isSubmitting}
+          />
+          </Box>
+        )}
 
+        <TextField
+          label="Сумма КП, руб. (необязательно)"
+          value={offerAmount}
+          onChange={(event) => {
+            setOfferAmount(event.target.value);
+            markTouched('offerAmount');
+          }}
+          error={Boolean(resolveVisibleError('offerAmount', amountError))}
+          helperText={resolveVisibleError('offerAmount', amountError) ?? undefined}
+          slotProps={{
+            htmlInput: { min: 0, step: '0.01', inputMode: 'decimal', autoComplete: 'off' }
+          }}
+        />
+
+        <Stack spacing={0.75}>
+          <Typography variant="subtitle1" sx={{
+            fontWeight: 600
+          }}>
+            Документы КП
+          </Typography>
+          <Box
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDraggingFiles(true);
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              const nextTarget = event.relatedTarget;
+              if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+                return;
+              }
+              setIsDraggingFiles(false);
+            }}
+            onDrop={handleDrop}
+            sx={(theme: Theme) => ({
+              border: '1px dashed',
+              borderColor: isDraggingFiles ? 'primary.main' : alpha(theme.palette.text.primary, 0.14),
+              borderRadius: 1,
+              backgroundColor: isDraggingFiles ? alpha(theme.palette.primary.main, 0.05) : theme.palette.background.paper,
+              px: 3,
+              py: 2.5,
+              textAlign: 'center',
+              transition: theme.transitions.create(['border-color', 'background-color'])
+            })}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              multiple
+              onChange={(event) => {
+                handleFilesAdded(Array.from(event.target.files ?? []));
+                event.target.value = '';
+              }}
+            />
+            <Stack spacing={0.75} sx={{
+              alignItems: "center"
+            }}>
+              <CloudUploadOutlinedIcon sx={{ fontSize: 34, color: 'text.disabled' }} />
+              <Typography variant="body2">Перетащите файлы сюда или загрузите вручную</Typography>
+              <Button variant="outlined" onClick={() => fileInputRef.current?.click()}>
+                Загрузить файлы
+              </Button>
+            </Stack>
+          </Box>
+          {files.length > 0 ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {files.map((file) => (
+                <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(files.map((attachment) => ({ source: { name: attachment.name, file: attachment } })), { name: file.name, file })}>
+                  {(openPreview) => (
+                    <Chip
+                      label={file.name}
+                      onClick={openPreview}
+                      variant="outlined"
+                      onDelete={() => setFiles((prev) => prev.filter((item) => getFileKey(item) !== getFileKey(file)))}
+                    />
+                  )}
+                </FilePreviewTrigger>
+              ))}
+            </Box>
+          ) : null}
         </Stack>
+
+      </Stack>
     </AppDialog>
   );
 };

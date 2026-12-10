@@ -218,7 +218,9 @@ export const ContractorBindingsDialog = ({
           <Typography id="contractor-bindings-dialog-title" component="span" sx={{ fontSize: 18, fontWeight: 700 }}>
             Контрагенты и подразделения
           </Typography>
-          <Typography id="contractor-bindings-dialog-description" variant="caption" color="text.secondary">
+          <Typography id="contractor-bindings-dialog-description" variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {departmentName
               ? `Отметьте подразделения, к которым привязан контрагент (контекст: «${departmentName}»).`
               : 'Отметьте подразделения, к которым привязан контрагент.'}
@@ -239,15 +241,19 @@ export const ContractorBindingsDialog = ({
             disabled={changedRows.length > 0 || savingId !== null || isSavingAll}
             onChange={(event) => { setSearch(event.target.value); setPage(0); }}
             placeholder="Поиск по логину, ФИО, компании, e-mail"
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchRoundedIcon fontSize="small" />
-                </InputAdornment>
-              ),
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchRoundedIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }
             }}
           />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             После сохранения обновится состав контрагентов подразделения.
             Сотрудники подразделения получат уведомление.
           </Typography>
@@ -257,7 +263,9 @@ export const ContractorBindingsDialog = ({
             </Box>
           ) : rows.length === 0 ? (
             <Box sx={{ py: 3, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Контрагенты не найдены.
               </Typography>
             </Box>
@@ -292,14 +300,21 @@ export const ContractorBindingsDialog = ({
                             <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                               {fullName ?? '—'}
                             </Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: "text.secondary",
+                                overflowWrap: 'anywhere'
+                              }}>
                               {company ?? 'Компания не указана'}
                             </Typography>
                           </Stack>
                         </TableCell>
                         <TableCell sx={{ minWidth: 260 }}>
                           {items.length === 0 ? (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" sx={{
+                              color: "text.secondary"
+                            }}>
                               Нет доступных подразделений.
                             </Typography>
                           ) : (
@@ -375,7 +390,13 @@ export const ContractorBindingsDialog = ({
       <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 1.5, flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end',
         '& > :not(style) ~ :not(style)': { ml: 0 },
         '& .MuiButton-root': { height: 44, minHeight: 44, whiteSpace: 'nowrap', fontSize: 14, px: 2 } }}>
-        <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto', flexBasis: { xs: '100%', sm: 'auto' } }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            mr: 'auto',
+            flexBasis: { xs: '100%', sm: 'auto' }
+          }}>
           {changedRows.length > 0 ? `Несохранённых изменений: ${changedRows.length}` : 'Нет несохранённых изменений'}
         </Typography>
         <Button onClick={onClose} disabled={isSavingAll || savingId !== null} sx={{ textTransform: 'none' }}>

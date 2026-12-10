@@ -79,85 +79,97 @@ export const NormativeFileUploadDialog = ({ open, onClose, onUploaded }: Props) 
   };
 
   return (
-      <Dialog
-        open={open}
-        aria-labelledby="normative-upload-title"
-        onClose={handleClose}
-        fullWidth
-        maxWidth="sm"
-        PaperProps={{ sx: dialogPaperSx }}
-      >
-        <DialogContent sx={dialogContentSx}>
-          <Stack spacing={2}>
-            <Typography id="normative-upload-title" variant="h5" fontWeight={600} lineHeight={1}>
-              Загрузка нормативного документа
-            </Typography>
+    <Dialog
+      open={open}
+      aria-labelledby="normative-upload-title"
+      onClose={handleClose}
+      fullWidth
+      maxWidth="sm"
+      slotProps={{
+        paper: { sx: dialogPaperSx }
+      }}
+    >
+      <DialogContent sx={dialogContentSx}>
+        <Stack spacing={2}>
+          <Typography
+            id="normative-upload-title"
+            variant="h5"
+            sx={{
+              fontWeight: 600,
+              lineHeight: 1
+            }}>
+            Загрузка нормативного документа
+          </Typography>
 
-            <Typography variant="body2" color="text.secondary">
-              Документ будет доступен сотрудникам выбранного подразделения и его вложенных объединений при создании заявок.
-            </Typography>
-            {catalogError ? <Alert severity="error">{catalogError}</Alert> : null}
-            {!isLoadingCatalogs && !catalogError && catalogs.length === 0
-              ? <Alert severity="info">Нет доступных каталогов. Требуется активное членство в подразделении.</Alert> : null}
-            <TextField select label="Подразделение" value={unitId} required fullWidth
-              disabled={isSubmitting || isLoadingCatalogs} onChange={(event) => setUnitId(Number(event.target.value))}>
-              {catalogs.map((catalog) => <MenuItem key={catalog.unit_id} value={catalog.unit_id}>{catalog.name}</MenuItem>)}
-            </TextField>
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
+            Документ будет доступен сотрудникам выбранного подразделения и его вложенных объединений при создании заявок.
+          </Typography>
+          {catalogError ? <Alert severity="error">{catalogError}</Alert> : null}
+          {!isLoadingCatalogs && !catalogError && catalogs.length === 0
+            ? <Alert severity="info">Нет доступных каталогов. Требуется активное членство в подразделении.</Alert> : null}
+          <TextField select label="Подразделение" value={unitId} required fullWidth
+            disabled={isSubmitting || isLoadingCatalogs} onChange={(event) => setUnitId(Number(event.target.value))}>
+            {catalogs.map((catalog) => <MenuItem key={catalog.unit_id} value={catalog.unit_id}>{catalog.name}</MenuItem>)}
+          </TextField>
 
-            <Box
-              sx={{
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                p: { xs: 1.5, sm: 1.8 },
-                backgroundColor: 'background.paper'
-              }}
-            >
-              <Stack spacing={1.2}>
-                <Typography variant="subtitle2"><RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedFile && !getUploadFileSizeError(selectedFile))} /></Typography>
-                <input
-                  ref={inputRef}
-                  type="file"
-                  hidden
-                  onChange={(event) => {
-                    setSelectedFile(event.target.files?.[0] ?? null);
-                  }}
-                />
-                <Button
-                  variant="outlined"
-                  onClick={() => inputRef.current?.click()}
-                  disabled={isSubmitting}
-                  sx={{ width: 'fit-content', borderRadius: 1, textTransform: 'none' }}
-                >
-                  Выбрать файл
-                </Button>
-                <Typography variant="body2" color="text.secondary">
-                  {selectedFile ? `Выбран файл: ${selectedFile.name}` : 'Файл не выбран'}
-                </Typography>
-              </Stack>
-            </Box>
-
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+          <Box
+            sx={{
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 1,
+              p: { xs: 1.5, sm: 1.8 },
+              backgroundColor: 'background.paper'
+            }}
+          >
+            <Stack spacing={1.2}>
+              <Typography variant="subtitle2"><RequiredFieldLabel label="Нормативный документ" isValid={Boolean(selectedFile && !getUploadFileSizeError(selectedFile))} /></Typography>
+              <input
+                ref={inputRef}
+                type="file"
+                hidden
+                onChange={(event) => {
+                  setSelectedFile(event.target.files?.[0] ?? null);
+                }}
+              />
               <Button
                 variant="outlined"
-                onClick={handleClose}
+                onClick={() => inputRef.current?.click()}
                 disabled={isSubmitting}
-                sx={{ borderRadius: 1, textTransform: 'none', py: 1.1 }}
+                sx={{ width: 'fit-content', borderRadius: 1, textTransform: 'none' }}
               >
-                Отмена
+                Выбрать файл
               </Button>
-              <Button
-                onClick={() => void handleUpload()}
-                variant="contained"
-                fullWidth
-                disabled={isSubmitting || isLoadingCatalogs || unitId === '' || !selectedFile || Boolean(catalogError)}
-                sx={{ borderRadius: 1, textTransform: 'none', py: 1.1, fontSize: 16, fontWeight: 700, boxShadow: 'none' }}
-              >
-                {isSubmitting ? 'Загружаем...' : 'Загрузить документ'}
-              </Button>
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
+                {selectedFile ? `Выбран файл: ${selectedFile.name}` : 'Файл не выбран'}
+              </Typography>
             </Stack>
+          </Box>
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button
+              variant="outlined"
+              onClick={handleClose}
+              disabled={isSubmitting}
+              sx={{ borderRadius: 1, textTransform: 'none', py: 1.1 }}
+            >
+              Отмена
+            </Button>
+            <Button
+              onClick={() => void handleUpload()}
+              variant="contained"
+              fullWidth
+              disabled={isSubmitting || isLoadingCatalogs || unitId === '' || !selectedFile || Boolean(catalogError)}
+              sx={{ borderRadius: 1, textTransform: 'none', py: 1.1, fontSize: 16, fontWeight: 700, boxShadow: 'none' }}
+            >
+              {isSubmitting ? 'Загружаем...' : 'Загрузить документ'}
+            </Button>
           </Stack>
-        </DialogContent>
-      </Dialog>
+        </Stack>
+      </DialogContent>
+    </Dialog>
   );
 };

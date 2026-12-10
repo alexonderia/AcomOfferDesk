@@ -31,7 +31,8 @@ SQLite-драйвер и версии pytest задаются здесь вме�
 Проверяются triggers/chat scope, атомарность outbox/inbox, конкуренция dispatcher, повтор после
 сбоя, rollback файлов, поколения blob, push после commit и доставка между realtime runtime.
 Этот job включён в CI. Без runner PostgreSQL-тесты пропускаются, а не обращаются к runtime БД.
-RabbitMQ закреплён digest образа 3.13.7, соответствующего текущему runtime `3-management`.
+RabbitMQ в изолированных тестах использует образ 4.4.1-management-alpine,
+PostgreSQL — 16.16. Эти версии согласованы с целевым обновлением runtime.
 Для проверки обновления доступны `ACOM_TEST_RABBITMQ_IMAGE` и `ACOM_TEST_POSTGRES_IMAGE`.
 
 `python scripts/check_architecture.py` проверяет направления импортов и eager import cycles.

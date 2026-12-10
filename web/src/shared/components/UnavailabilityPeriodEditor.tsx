@@ -65,21 +65,23 @@ export const UnavailabilityPeriodEditor = ({
 
       <TextField
         label={<RequiredFieldLabel label="Причина" isValid={UNAVAILABILITY_REASON_OPTIONS.some((option) => option.value === statusValue) && !statusError} />}
-        inputProps={{ 'aria-required': true }}
         select
         {...statusField}
         value={statusValue}
         error={Boolean(statusError)}
         helperText={statusError}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <ReasonIcon />
-            </InputAdornment>
-          ),
-        }}
         sx={fieldSx}
-      >
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <ReasonIcon />
+              </InputAdornment>
+            ),
+          },
+
+          htmlInput: { 'aria-required': true }
+        }}>
         {UNAVAILABILITY_REASON_OPTIONS.map((option) => (
           <MenuItem key={option.value} value={option.value}>
             {option.label}

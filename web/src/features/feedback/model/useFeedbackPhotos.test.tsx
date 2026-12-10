@@ -4,7 +4,7 @@ import { loadPreviewBlob } from '@shared/lib/files/preview';
 import { useFeedbackPhotos } from './useFeedbackPhotos';
 
 vi.mock('@shared/lib/files/preview', async (original) => ({
-  ...await original<typeof import('@shared/lib/files/preview')>(), loadPreviewBlob: vi.fn(),
+  ...(await original<typeof import('@shared/lib/files/preview')>()), loadPreviewBlob: vi.fn(),
 }));
 const originalURL = URL;
 const create = vi.fn();

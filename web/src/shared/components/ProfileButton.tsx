@@ -106,7 +106,7 @@ const DataRow = ({ label, value }: {
 const InfoTooltip = ({ title, iconSize = 18 }: {
     title: ReactNode;
     iconSize?: number;
-}) => (<Tooltip title={title} arrow placement="top" describeChild componentsProps={infoTooltipComponentsProps}>
+}) => (<Tooltip title={title} arrow placement="top" describeChild slotProps={infoTooltipComponentsProps}>
     <Box component="span" sx={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -122,7 +122,7 @@ const NotificationChannelRow = ({ label, value, onEdit }: {
     label: string;
     value: string;
     onEdit: () => void;
-}) => (<Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+}) => (<Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}  >
     <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
       <Typography variant="caption" color="text.secondary">{label}</Typography>
       <Typography variant="body2" color={value === fallbackText ? 'text.secondary' : 'text.primary'} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -136,9 +136,9 @@ const SectionHeader = ({ title, onEdit, showEdit = false, infoContent }: {
     onEdit?: () => void;
     showEdit?: boolean;
     infoContent?: ReactNode;
-}) => (<Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-    <Stack direction="row" spacing={0.75} alignItems="center">
-      <Typography variant="subtitle1" fontWeight={600} lineHeight={1.3}>
+}) => (<Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}  >
+    <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }} >
+      <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.3 }}  >
         {title}
       </Typography>
       {infoContent ? <InfoTooltip title={infoContent}/> : null}
@@ -332,141 +332,144 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
             setError(submitError instanceof Error ? submitError.message : 'Не удалось обновить нерабочий период');
         }
     };
-    return (<>
-      {sidebar ? (<Tooltip title="Профиль" placement="right" enterDelay={150} disableHoverListener={!iconOnly}>
-          <Box component="span" sx={{ display: 'block', width: '100%' }}>
-            <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
-                width: '100%',
-                minHeight: 42,
-                minWidth: 0,
-                borderRadius: `${theme.acomShape.buttonRadius}px !important`,
-                justifyContent: iconOnly ? 'center' : 'flex-start',
-                px: iconOnly ? 0 : 1.75,
-                gap: iconOnly ? 0 : 1.25,
-                transition: 'padding 0.32s ease, gap 0.32s ease'
-            }}>
-              <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
-                <PersonOutlineRounded fontSize="small"/>
-              </Box>
-              <Typography sx={{
-                maxWidth: iconOnly ? 0 : 160,
-                opacity: iconOnly ? 0 : 1,
-                transform: iconOnly ? 'translateX(-4px)' : 'translateX(0)',
-                overflow: 'hidden',
-                textOverflow: 'clip',
-                whiteSpace: 'nowrap',
-                fontSize: 14,
-                fontWeight: 500,
-                lineHeight: 1.2,
-                transition: 'max-width 0.34s ease, opacity 0.24s ease, transform 0.34s ease'
-            }}>
+    return (
+        <>
+            {sidebar ? (<Tooltip title="Профиль" placement="right" enterDelay={150} disableHoverListener={!iconOnly}>
+                <Box component="span" sx={{ display: 'block', width: '100%' }}>
+                  <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
+                      width: '100%',
+                      minHeight: 42,
+                      minWidth: 0,
+                      borderRadius: `${theme.acomShape.buttonRadius}px !important`,
+                      justifyContent: iconOnly ? 'center' : 'flex-start',
+                      px: iconOnly ? 0 : 1.75,
+                      gap: iconOnly ? 0 : 1.25,
+                      transition: 'padding 0.32s ease, gap 0.32s ease'
+                  }}>
+                    <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
+                      <PersonOutlineRounded fontSize="small"/>
+                    </Box>
+                    <Typography sx={{
+                      maxWidth: iconOnly ? 0 : 160,
+                      opacity: iconOnly ? 0 : 1,
+                      transform: iconOnly ? 'translateX(-4px)' : 'translateX(0)',
+                      overflow: 'hidden',
+                      textOverflow: 'clip',
+                      whiteSpace: 'nowrap',
+                      fontSize: 14,
+                      fontWeight: 500,
+                      lineHeight: 1.2,
+                      transition: 'max-width 0.34s ease, opacity 0.24s ease, transform 0.34s ease'
+                  }}>
+                      Профиль
+                    </Typography>
+                  </ActionButton>
+                </Box>
+              </Tooltip>) : iconOnly ? (<Tooltip title="Профиль" placement="right" enterDelay={150}>
+                <Box component="span" sx={{ display: 'block', width: '100%' }}>
+                  <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
+                      width: '100%',
+                      minHeight: 42,
+                      minWidth: 0,
+                      borderRadius: `${theme.acomShape.buttonRadius}px !important`,
+                      justifyContent: 'center',
+                      px: 0,
+                      gap: 0
+                  }}>
+                    <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
+                      <PersonOutlineRounded fontSize="small"/>
+                    </Box>
+                  </ActionButton>
+                </Box>
+              </Tooltip>) : (<Button variant="outlined" onClick={() => void openDialog()} startIcon={<PersonOutlineRounded fontSize="small"/>} sx={{ minWidth: 124 }}>
                 Профиль
-              </Typography>
-            </ActionButton>
-          </Box>
-        </Tooltip>) : iconOnly ? (<Tooltip title="Профиль" placement="right" enterDelay={150}>
-          <Box component="span" sx={{ display: 'block', width: '100%' }}>
-            <ActionButton kind="custom" showNavigationIcons={false} onClick={() => void openDialog()} aria-label="Открыть профиль" sx={{
-                width: '100%',
-                minHeight: 42,
-                minWidth: 0,
-                borderRadius: `${theme.acomShape.buttonRadius}px !important`,
-                justifyContent: 'center',
-                px: 0,
-                gap: 0
-            }}>
-              <Box component="span" sx={{ display: 'inline-flex', lineHeight: 1 }}>
-                <PersonOutlineRounded fontSize="small"/>
-              </Box>
-            </ActionButton>
-          </Box>
-        </Tooltip>) : (<Button variant="outlined" onClick={() => void openDialog()} startIcon={<PersonOutlineRounded fontSize="small"/>} sx={{ minWidth: 124 }}>
-          Профиль
-        </Button>)}
+              </Button>)}
 
-      <AppDialog open={open} title="Профиль" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Закрыть</Button>}>
-          {isLoading ? (<Stack alignItems="center" justifyContent="center" sx={{ minHeight: 240 }}>
-              <CircularProgress size={28}/>
-            </Stack>) : !profile ? (<Stack spacing={2} alignItems="flex-start" sx={{ minHeight: 240, justifyContent: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                Не удалось загрузить профиль. Попробуйте еще раз.
-              </Typography>
-              <Button variant="outlined" onClick={() => void loadProfile()}>
-                Повторить
-              </Button>
-            </Stack>) : (<Stack spacing={2}>
-              <Stack spacing={1.5}>
-                <SectionHeader title="Личные данные" showEdit={canEditProfile} onEdit={() => setOpenProfile(true)}/>
-                <DataRow label="Логин" value={session?.login ?? profile?.userId ?? null}/>
-                <DataRow label="ФИО" value={profile?.fullName ?? null}/>
-                <DataRow label="Телефон" value={profile?.phone ?? null}/>
-                <DataRow label="E-mail" value={profile?.mail ?? null}/>
-              </Stack>
+            <AppDialog open={open} title="Профиль" onClose={() => setOpen(false)} actions={<Button onClick={() => setOpen(false)}>Закрыть</Button>}>
+                {isLoading ? (<Stack   sx={{ alignItems: "center", justifyContent: "center",  minHeight: 240  }}>
+                    <CircularProgress size={28}/>
+                  </Stack>) : !profile ? (<Stack spacing={2}  sx={{ alignItems: "flex-start",  minHeight: 240, justifyContent: 'center'  }}>
+                    <Typography variant="body2" color="text.secondary">
+                      Не удалось загрузить профиль. Попробуйте еще раз.
+                    </Typography>
+                    <Button variant="outlined" onClick={() => void loadProfile()}>
+                      Повторить
+                    </Button>
+                  </Stack>) : (<Stack spacing={2}>
+                    <Stack spacing={1.5}>
+                      <SectionHeader title="Личные данные" showEdit={canEditProfile} onEdit={() => setOpenProfile(true)}/>
+                      <DataRow label="Логин" value={session?.login ?? profile?.userId ?? null}/>
+                      <DataRow label="ФИО" value={profile?.fullName ?? null}/>
+                      <DataRow label="Телефон" value={profile?.phone ?? null}/>
+                      <DataRow label="E-mail" value={profile?.mail ?? null}/>
+                    </Stack>
 
-              {open && profile.actions.manage_credentials ? (<DisclosureSection title="Пароль" summary="Изменение пароля">
-                  <PasswordChangeForm showHeading={false} />
-                </DisclosureSection>) : null}
+                    {open && profile.actions.manage_credentials ? (<DisclosureSection title="Пароль" summary="Изменение пароля">
+                        <PasswordChangeForm showHeading={false} />
+                      </DisclosureSection>) : null}
 
-              {null}
+                    {null}
 
-              {canSetUnavailability ? (<>
-                  <Stack spacing={1.5}>
-                    <UnavailabilityManagementSection currentPeriod={profile?.unavailablePeriod ?? null} periods={profile?.unavailablePeriods ?? []} canEdit isDialogOpen={openUnavailability} onOpenDialog={() => setOpenUnavailability(true)} onCloseDialog={() => setOpenUnavailability(false)} onSubmit={handleUnavailabilitySubmit((values) => void onSubmitUnavailability(values))} isSubmitting={isSubmittingUnavailability} dialogTitle="Установить нерабочий период" triggerLabel="Установить нерабочий период" submitLabel="Сохранить период" editor={<UnavailabilityPeriodEditor statusField={registerUnavailability('status')} statusValue={watchUnavailability('status')} startedAtField={registerUnavailability('started_at')} endedAtField={registerUnavailability('ended_at')} startedAtValue={watchUnavailability('started_at') ?? ''} endedAtValue={watchUnavailability('ended_at') ?? ''} onStartedAtChange={(value: string) => setUnavailabilityValue('started_at', value, { shouldValidate: true, shouldDirty: true })} onEndedAtChange={(value: string) => setUnavailabilityValue('ended_at', value, { shouldValidate: true, shouldDirty: true })} statusError={unavailabilityErrors.status?.message} startedAtError={unavailabilityErrors.started_at?.message} endedAtError={unavailabilityErrors.ended_at?.message}/>}/>
-                  </Stack>
-                </>) : null}
-
-              {null}
-
-              {null}
-
-              {showNotificationSettings && notificationPreferences ? (<DisclosureSection title="Уведомления" summary={notificationPreferences.email ?? 'Email не указан'}><Stack spacing={1.5} sx={{ pt: 1 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    Выберите, какие уведомления получать по email.
-                  </Typography>
-                  <Stack spacing={1.25}>
-                    <NotificationChannelRow label="Email" value={notificationPreferences.email ?? fallbackText} onEdit={() => setOpenNotificationContacts(true)}/>
-                  </Stack>
-                  <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
-                    {notificationRows.map((item, index) => (
-                        <Stack key={item.type} direction="row" alignItems="center" justifyContent="space-between" spacing={1}
-                          sx={{ px: 1.5, py: 0.5, minHeight: 44, borderTop: index ? '1px solid' : undefined, borderColor: 'divider' }}>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <Typography variant="body2" fontWeight={600}>
-                              {item.label}
-                            </Typography>
-                            <InfoTooltip title={item.description} iconSize={16}/>
-                          </Stack>
-                          <Switch size="small" inputProps={{ 'aria-label': `Email: ${item.label}` }} checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences}/>
+                    {canSetUnavailability ? (<>
+                        <Stack spacing={1.5}>
+                          <UnavailabilityManagementSection currentPeriod={profile?.unavailablePeriod ?? null} periods={profile?.unavailablePeriods ?? []} canEdit isDialogOpen={openUnavailability} onOpenDialog={() => setOpenUnavailability(true)} onCloseDialog={() => setOpenUnavailability(false)} onSubmit={handleUnavailabilitySubmit((values) => void onSubmitUnavailability(values))} isSubmitting={isSubmittingUnavailability} dialogTitle="Установить нерабочий период" triggerLabel="Установить нерабочий период" submitLabel="Сохранить период" editor={<UnavailabilityPeriodEditor statusField={registerUnavailability('status')} statusValue={watchUnavailability('status')} startedAtField={registerUnavailability('started_at')} endedAtField={registerUnavailability('ended_at')} startedAtValue={watchUnavailability('started_at') ?? ''} endedAtValue={watchUnavailability('ended_at') ?? ''} onStartedAtChange={(value: string) => setUnavailabilityValue('started_at', value, { shouldValidate: true, shouldDirty: true })} onEndedAtChange={(value: string) => setUnavailabilityValue('ended_at', value, { shouldValidate: true, shouldDirty: true })} statusError={unavailabilityErrors.status?.message} startedAtError={unavailabilityErrors.started_at?.message} endedAtError={unavailabilityErrors.ended_at?.message}/>}/>
                         </Stack>
-                    ))}
-                  </Box>
-                </Stack></DisclosureSection>) : null}
-            </Stack>)}
-      </AppDialog>
+                      </>) : null}
 
-      <AppDialog open={openNotificationContacts} title="Изменение почты для уведомлений" onClose={() => setOpenNotificationContacts(false)} isPending={isSubmittingNotificationContacts} actions={<>
-        <Button onClick={() => setOpenNotificationContacts(false)} disabled={isSubmittingNotificationContacts}>Отмена</Button>
-        <Button type="submit" form="notification-contacts-form" variant="contained" disabled={isSubmittingNotificationContacts}>Сохранить и подтвердить</Button>
-      </>}>
-          <Stack spacing={2} component="form" id="notification-contacts-form" onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}>
-            <Typography variant="body2" color="text.secondary">
-              Здесь можно указать новую почту и заново отправить письмо на подтверждение.
-            </Typography>
-            <ValidatedTextField label="Email для уведомлений" fieldName="notification_email" registration={registerNotificationContacts('notification_email')} error={Boolean(notificationContactsErrors.notification_email)} helperText={notificationContactsErrors.notification_email?.message} sx={inputFieldSx}/>
-          </Stack>
-      </AppDialog>
+                    {null}
 
-      <AppDialog open={openProfile} title="Личные данные" onClose={() => setOpenProfile(false)} isPending={isSubmittingProfile} actions={<>
-        <Button onClick={() => setOpenProfile(false)} disabled={isSubmittingProfile}>Отмена</Button>
-        <Button type="submit" form="profile-edit-form" variant="contained" disabled={isSubmittingProfile}>Сохранить изменения</Button>
-      </>}>
-          <Stack spacing={2} component="form" id="profile-edit-form" onSubmit={handleProfileSubmit((values) => void onSubmitProfile(values))}>
-            <ValidatedTextField label="ФИО" fieldName="full_name" registration={registerProfile('full_name')} error={Boolean(profileErrors.full_name)} helperText={profileErrors.full_name?.message} sx={inputFieldSx}/>
-            <ValidatedTextField label="Телефон" fieldName="phone" registration={registerProfile('phone')} error={Boolean(profileErrors.phone)} helperText={profileErrors.phone?.message} sx={inputFieldSx}/>
-            <ValidatedTextField label="Электронная почта" fieldName="mail" registration={registerProfile('mail')} error={Boolean(profileErrors.mail)} helperText={profileErrors.mail?.message} sx={inputFieldSx}/>
-          </Stack>
-      </AppDialog>
+                    {null}
 
+                    {showNotificationSettings && notificationPreferences ? (<DisclosureSection title="Уведомления" summary={notificationPreferences.email ?? 'Email не указан'}><Stack spacing={1.5} sx={{ pt: 1 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          Выберите, какие уведомления получать по email.
+                        </Typography>
+                        <Stack spacing={1.25}>
+                          <NotificationChannelRow label="Email" value={notificationPreferences.email ?? fallbackText} onEdit={() => setOpenNotificationContacts(true)}/>
+                        </Stack>
+                        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+                          {notificationRows.map((item, index) => (
+                              <Stack key={item.type} direction="row"   spacing={1}
+                                sx={{ alignItems: "center", justifyContent: "space-between",  px: 1.5, py: 0.5, minHeight: 44, borderTop: index ? '1px solid' : undefined, borderColor: 'divider'  }}>
+                                <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }} >
+                                  <Typography variant="body2" sx={{ fontWeight: 600 }} >
+                                    {item.label}
+                                  </Typography>
+                                  <InfoTooltip title={item.description} iconSize={16}/>
+                                </Stack>
+                                <Switch size="small" checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences} slotProps={{
+                                    input: { 'aria-label': `Email: ${item.label}` }
+                                }}/>
+                              </Stack>
+                          ))}
+                        </Box>
+                      </Stack></DisclosureSection>) : null}
+                  </Stack>)}
+            </AppDialog>
 
-    </>);
+            <AppDialog open={openNotificationContacts} title="Изменение почты для уведомлений" onClose={() => setOpenNotificationContacts(false)} isPending={isSubmittingNotificationContacts} actions={<>
+              <Button onClick={() => setOpenNotificationContacts(false)} disabled={isSubmittingNotificationContacts}>Отмена</Button>
+              <Button type="submit" form="notification-contacts-form" variant="contained" disabled={isSubmittingNotificationContacts}>Сохранить и подтвердить</Button>
+            </>}>
+                <Stack spacing={2} component="form" id="notification-contacts-form" onSubmit={handleNotificationContactsSubmit((values) => void onSubmitNotificationContacts(values))}>
+                  <Typography variant="body2" color="text.secondary">
+                    Здесь можно указать новую почту и заново отправить письмо на подтверждение.
+                  </Typography>
+                  <ValidatedTextField label="Email для уведомлений" fieldName="notification_email" registration={registerNotificationContacts('notification_email')} error={Boolean(notificationContactsErrors.notification_email)} helperText={notificationContactsErrors.notification_email?.message} sx={inputFieldSx}/>
+                </Stack>
+            </AppDialog>
+
+            <AppDialog open={openProfile} title="Личные данные" onClose={() => setOpenProfile(false)} isPending={isSubmittingProfile} actions={<>
+              <Button onClick={() => setOpenProfile(false)} disabled={isSubmittingProfile}>Отмена</Button>
+              <Button type="submit" form="profile-edit-form" variant="contained" disabled={isSubmittingProfile}>Сохранить изменения</Button>
+            </>}>
+                <Stack spacing={2} component="form" id="profile-edit-form" onSubmit={handleProfileSubmit((values) => void onSubmitProfile(values))}>
+                  <ValidatedTextField label="ФИО" fieldName="full_name" registration={registerProfile('full_name')} error={Boolean(profileErrors.full_name)} helperText={profileErrors.full_name?.message} sx={inputFieldSx}/>
+                  <ValidatedTextField label="Телефон" fieldName="phone" registration={registerProfile('phone')} error={Boolean(profileErrors.phone)} helperText={profileErrors.phone?.message} sx={inputFieldSx}/>
+                  <ValidatedTextField label="Электронная почта" fieldName="mail" registration={registerProfile('mail')} error={Boolean(profileErrors.mail)} helperText={profileErrors.mail?.message} sx={inputFieldSx}/>
+                </Stack>
+            </AppDialog>
+
+        </>
+    );
 };

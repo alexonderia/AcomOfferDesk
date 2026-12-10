@@ -364,7 +364,9 @@ export const ProjectManagerDashboard = () => {
 
   return (
     <Stack spacing={2.5}>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={1} useFlexGap sx={{
+        flexWrap: "wrap"
+      }}>
         <Chip label={`Сотрудников: ${allSubordinates.length}`} color="primary" variant="outlined" size="small" />
         <Chip label={`Заявок в работе: ${inProgressTotal}`} color="info" variant="outlined" size="small" />
         <Chip label={`Нераспределённых: ${unassignedRequests.length}`} color="warning" variant="outlined" size="small" />
@@ -384,12 +386,16 @@ export const ProjectManagerDashboard = () => {
       {isWarningVisible ? (
         <Alert severity="warning" onClose={() => setDismissedWarningKey(warningKey)}>
           <Stack spacing={0.5}>
-            <Typography variant="body2" fontWeight={600}>
+            <Typography variant="body2" sx={{
+              fontWeight: 600
+            }}>
               Внимание: кто-то из сотрудников сейчас недоступен или скоро будет недоступен.
             </Typography>
             {warningGroups.active.length > 0 ? (
               <Box>
-                <Typography variant="body2" fontWeight={600}>
+                <Typography variant="body2" sx={{
+                  fontWeight: 600
+                }}>
                   Сейчас недоступны:
                 </Typography>
                 {warningGroups.active.map((entry) => (
@@ -401,7 +407,9 @@ export const ProjectManagerDashboard = () => {
             ) : null}
             {warningGroups.upcoming.length > 0 ? (
               <Box>
-                <Typography variant="body2" fontWeight={600}>
+                <Typography variant="body2" sx={{
+                  fontWeight: 600
+                }}>
                   Будут недоступны:
                 </Typography>
                 {warningGroups.upcoming.map((entry) => (
@@ -427,10 +435,11 @@ export const ProjectManagerDashboard = () => {
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               spacing={1.25}
-              justifyContent="space-between"
-              alignItems={{ sm: 'center' }}
-              sx={{ mb: 2 }}
-            >
+              sx={{
+                justifyContent: "space-between",
+                alignItems: { sm: 'center' },
+                mb: 2
+              }}>
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Занятость штата
               </Typography>
@@ -453,9 +462,13 @@ export const ProjectManagerDashboard = () => {
               ) : null}
             </Stack>
             {isLoading ? (
-              <Typography color="text.secondary">Загрузка...</Typography>
+              <Typography sx={{
+                color: "text.secondary"
+              }}>Загрузка...</Typography>
             ) : tree.length === 0 ? (
-              <Typography color="text.secondary">Подчинённые сотрудники не найдены</Typography>
+              <Typography sx={{
+                color: "text.secondary"
+              }}>Подчинённые сотрудники не найдены</Typography>
             ) : workloadDepartments.length > 0 ? (
               <EmployeeUnitWorkloadList
                 activeUnavailabilityByUser={activeUnavailabilityByUser}
@@ -521,11 +534,15 @@ export const ProjectManagerDashboard = () => {
             <Stack spacing={1.5}>
               {visibleRequests.length === 0 ? (
                 requestsTab === 'mine' ? (
-                  <Typography color="text.secondary">
+                  <Typography sx={{
+                    color: "text.secondary"
+                  }}>
                     Нет моих заявок в работе
                   </Typography>
                 ) : (
-                  <Typography color="text.secondary">
+                  <Typography sx={{
+                    color: "text.secondary"
+                  }}>
                     {requestsTab === 'unassigned'
                       ? 'Все заявки уже распределены по ответственным'
                       : 'Нет распределённых заявок в работе'}
@@ -551,8 +568,19 @@ export const ProjectManagerDashboard = () => {
                     <Card key={`${requestsTab}-${request.request_id}`} variant="outlined" sx={{ borderRadius: 2 }}>
                       <CardContent sx={{ '&:last-child': { pb: 2 } }}>
                         <Stack spacing={1.25}>
-                          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                            <Typography fontWeight={700} sx={{ lineHeight: 1.3 }}>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            useFlexGap
+                            sx={{
+                              alignItems: "center",
+                              flexWrap: "wrap"
+                            }}>
+                            <Typography
+                              sx={{
+                                fontWeight: 700,
+                                lineHeight: 1.3
+                              }}>
                               Заявка #{request.request_id}
                             </Typography>
                             <StatusPill
@@ -561,7 +589,12 @@ export const ProjectManagerDashboard = () => {
                             />
                           </Stack>
 
-                          <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.45 }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              color: "text.secondary",
+                              lineHeight: 1.45
+                            }}>
                             {request.description || 'Описание не указано'}
                           </Typography>
 
@@ -586,7 +619,9 @@ export const ProjectManagerDashboard = () => {
                                 borderBottom: `1px solid ${theme.palette.divider}`
                               })}
                             >
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" sx={{
+                                color: "text.secondary"
+                              }}>
                                 Дедлайн
                               </Typography>
                               <Typography variant="body2" sx={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -603,16 +638,19 @@ export const ProjectManagerDashboard = () => {
                                 py: 0.8
                               }}
                             >
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" sx={{
+                                color: "text.secondary"
+                              }}>
                                 Ответственный
                               </Typography>
                               <Stack
                                 direction="row"
                                 spacing={0.6}
-                                alignItems="center"
-                                justifyContent="flex-end"
-                                sx={{ minWidth: 0 }}
-                              >
+                                sx={{
+                                  alignItems: "center",
+                                  justifyContent: "flex-end",
+                                  minWidth: 0
+                                }}>
                                 <Tooltip
                                   title={ownerDisplayName}
                                   arrow
@@ -637,7 +675,9 @@ export const ProjectManagerDashboard = () => {
                             </Box>
                           </Box>
 
-                          <Stack direction="row" spacing={1} alignItems="center">
+                          <Stack direction="row" spacing={1} sx={{
+                            alignItems: "center"
+                          }}>
                             <Select
                               size="small"
                               displayEmpty

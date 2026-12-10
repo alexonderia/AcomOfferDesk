@@ -6,7 +6,11 @@ x-runtime-env: &runtime-env
 
 services:
   iam_migrations:
-    image: flyway/flyway:10-alpine
+    image: acomofferdesk-flyway:13.13.0
+    build:
+      context: ./infra/alpine-runtime
+      args:
+        BASE_IMAGE: flyway/flyway:13.13.0-alpine
     container_name: iam_migrations
     restart: "no"
     env_file:
@@ -173,7 +177,11 @@ services:
       - project_net
 
   rabbitmq:
-    image: rabbitmq:3-management
+    image: acomofferdesk-rabbitmq:4.4.1
+    build:
+      context: ./infra/alpine-runtime
+      args:
+        BASE_IMAGE: rabbitmq:4.4.1-management-alpine
     container_name: rabbitmq
     hostname: ${RABBITMQ_HOSTNAME:-rabbitmq}
     restart: unless-stopped

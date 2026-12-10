@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
   Button,
@@ -185,7 +185,11 @@ export const OfferWorkspaceView = () => {
   }
 
   if (!workspace || !selectedOffer) {
-    return <Typography color="text.secondary">Рабочее пространство КП недоступно.</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.secondary"
+      }}>Рабочее пространство КП недоступно.</Typography>
+    );
   }
 
   return (
@@ -231,7 +235,9 @@ export const OfferWorkspaceView = () => {
               size="small"
               value={workspace.request.owner_full_name ?? '-'}
               fullWidth
-              InputProps={{ readOnly: true }}
+              slotProps={{
+                input: { readOnly: true }
+              }}
             />
           }
           responsibleContact={{
@@ -286,7 +292,14 @@ export const OfferWorkspaceView = () => {
           <Typography variant="h6" sx={{ mb: 1 }}>
             Информация о контрагенте
           </Typography>
-          <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: "center",
+              gap: 1,
+              flexWrap: "wrap",
+              mb: 1.5
+            }}>
             {contractorStatus ? <ContractorStatusPill value={contractorStatus} /> : null}
           </Stack>
           <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'stretch',
@@ -299,26 +312,66 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.75}>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">ИНН</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>ИНН</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.inn ?? workspace.company_contacts?.inn ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Компания</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Компания</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.company_name ?? workspace.company_contacts?.company_name ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Телефон</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Телефон</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.company_phone ?? workspace.company_contacts?.phone ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">E-mail</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>E-mail</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.company_mail ?? workspace.company_contacts?.mail ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Адрес</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Адрес</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.address ?? workspace.company_contacts?.address ?? '-'}</Typography>
                 </Stack>
               </Stack>
@@ -331,7 +384,9 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.5}>
-                <Typography variant="body2" color="text.secondary">Дополнительная информация</Typography>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>Дополнительная информация</Typography>
                 <Typography variant="body2">
                   {contractorInfo?.note ?? workspace.company_contacts?.note ?? '-'}
                 </Typography>
@@ -345,20 +400,44 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.75}>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">ФИО</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>ФИО</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.full_name ?? workspace.profile?.full_name ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Телефон</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Телефон</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.phone ?? workspace.profile?.phone ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">E-mail</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>E-mail</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.mail ?? workspace.profile?.mail ?? '-'}
                   </Typography>
@@ -396,21 +475,36 @@ export const OfferWorkspaceView = () => {
             >
               <Stack
                 direction={{ xs: 'column', lg: 'row' }}
-                alignItems={{ xs: 'flex-start', lg: 'center' }}
-                justifyContent="space-between"
                 spacing={1.5}
                 useFlexGap
-                flexWrap="wrap"
-                sx={{ mb: 1.5 }}
-              >
-                <Stack direction="row" spacing={1.2} alignItems="center" useFlexGap flexWrap="wrap">
+                sx={{
+                  alignItems: { xs: 'flex-start', lg: 'center' },
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  mb: 1.5
+                }}>
+                <Stack
+                  direction="row"
+                  spacing={1.2}
+                  useFlexGap
+                  sx={{
+                    alignItems: "center",
+                    flexWrap: "wrap"
+                  }}>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
                     КП №{offerItem.offer_id}
                   </Typography>
                   <StatusPill label={offerStatusLabel} tone={offerStatusTone[offerItem.status] ?? 'neutral'} />
                 </Stack>
 
-                <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{
+                    alignItems: "center",
+                    flexWrap: "wrap"
+                  }}>
                   {isCurrentInEditMode && canDeleteOffer ? (
                     <Button
                       variant="contained"
@@ -450,7 +544,9 @@ export const OfferWorkspaceView = () => {
                       }}
                     >
                       <MenuItem value="">
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           Выберите статус
                         </Typography>
                       </MenuItem>
@@ -485,11 +581,17 @@ export const OfferWorkspaceView = () => {
                 >
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    alignItems={{ xs: 'flex-start', sm: 'center' }}
-                    justifyContent="space-between"
                     spacing={1}
-                  >
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    sx={{
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: "space-between"
+                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        fontWeight: 500
+                      }}>
                       Создана
                     </Typography>
                     <Typography sx={{ fontWeight: 500, textAlign: { xs: 'left', sm: 'right' } }}>
@@ -498,11 +600,17 @@ export const OfferWorkspaceView = () => {
                   </Stack>
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    alignItems={{ xs: 'flex-start', sm: 'center' }}
-                    justifyContent="space-between"
                     spacing={1}
-                  >
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    sx={{
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: "space-between"
+                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        fontWeight: 500
+                      }}>
                       Сумма КП, руб.
                     </Typography>
                     {isCurrent && canEditOfferAmount && isCurrentInEditMode ? (
@@ -511,8 +619,10 @@ export const OfferWorkspaceView = () => {
                         value={offerAmountInput}
                         onChange={(event) => setOfferAmountInput(event.target.value)}
                         disabled={isUpdatingOfferAmount}
-                        inputProps={{ min: 0, step: '0.01', inputMode: 'decimal', 'aria-label': 'Сумма КП, руб.' }}
                         sx={{ width: { xs: '100%', sm: 160 }, '& .MuiOutlinedInput-root': workspaceControlSx }}
+                        slotProps={{
+                          htmlInput: { min: 0, step: '0.01', inputMode: 'decimal', 'aria-label': 'Сумма КП, руб.' }
+                        }}
                       />
                     ) : (
                       <Typography sx={{ fontWeight: 500, textAlign: { xs: 'left', sm: 'right' } }}>
@@ -522,12 +632,25 @@ export const OfferWorkspaceView = () => {
                   </Stack>
                 </Box>
               </Stack>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.8 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 0.8
+                }}>
                 Файлы КП
               </Typography>
-              <Stack direction="row" flexWrap="wrap" useFlexGap gap={1}>
+              <Stack
+                direction="row"
+                useFlexGap
+                sx={{
+                  flexWrap: "wrap",
+                  gap: 1
+                }}>
                 {filesToRender.length === 0 ? (
-                  <Typography color="text.secondary">Файлы КП не прикреплены.</Typography>
+                  <Typography sx={{
+                    color: "text.secondary"
+                  }}>Файлы КП не прикреплены.</Typography>
                 ) : (
                   filesToRender.map((file) => (
                     <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} gallery={createFilePreviewGallery(previewItems, { name: file.name, downloadUrl: file.download_url })}>
@@ -581,19 +704,25 @@ export const OfferWorkspaceView = () => {
               </Stack>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                justifyContent="space-between"
                 spacing={1}
-                flexWrap="nowrap"
-                sx={{ mt: 1.2 }}
-              >
-                <Typography variant="body2" color="text.secondary">Обновлено {formatDate(offerItem.updated_at, true)}</Typography>
+                sx={{
+                  alignItems: { xs: 'stretch', sm: 'center' },
+                  justifyContent: "space-between",
+                  flexWrap: "nowrap",
+                  mt: 1.2
+                }}>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>Обновлено {formatDate(offerItem.updated_at, true)}</Typography>
                 <Stack
                   direction="row"
                   spacing={1}
-                  alignItems="center"
-                  sx={{ justifyContent: 'flex-end', flexShrink: 0, '& > .MuiButton-root': workspaceControlSx }}
-                >
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: 'flex-end',
+                    flexShrink: 0,
+                    '& > .MuiButton-root': workspaceControlSx
+                  }}>
                   {isCurrentInEditMode ? (
                     <Button
                       variant="outlined"

@@ -120,7 +120,9 @@ const EmptyState = ({ label }: { label: string }) => {
 
   return (
     <Box sx={getHierarchyEmptyStateSx(theme)}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>
         {label}
       </Typography>
     </Box>
@@ -152,13 +154,27 @@ export const PeopleTree = ({
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
       {hideHeader ? null : (
-        <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-          <Stack direction="row" spacing={0.8} alignItems="center" sx={{ minWidth: 0 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            justifyContent: "space-between"
+          }}>
+          <Stack
+            direction="row"
+            spacing={0.8}
+            sx={{
+              alignItems: "center",
+              minWidth: 0
+            }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{title}</Typography>
             {headerAction}
           </Stack>
           {members.length > 0 ? (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               {members.length}
             </Typography>
           ) : null}
@@ -204,13 +220,27 @@ export const PeopleFlatList = ({
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
       {hideHeader ? null : (
-        <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-          <Stack direction="row" spacing={0.8} alignItems="center" sx={{ minWidth: 0 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            justifyContent: "space-between"
+          }}>
+          <Stack
+            direction="row"
+            spacing={0.8}
+            sx={{
+              alignItems: "center",
+              minWidth: 0
+            }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{title}</Typography>
             {headerAction}
           </Stack>
           {members.length > 0 ? (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               {members.length}
             </Typography>
           ) : null}

@@ -13,17 +13,24 @@ type ValidatedTextFieldProps = TextFieldProps & {
 export const ValidatedTextField = ({
   fieldName,
   registration,
-  inputProps,
+  slotProps,
   ...props
 }: ValidatedTextFieldProps) => {
   const autocompleteInputProps = fieldName ? textFieldAutocompleteProps(fieldName).inputProps : undefined;
   const { ref: registrationRef, ...registrationProps } = registration ?? {};
   const requiredLabel = isValidElement(props.label) && props.label.type === RequiredFieldLabel;
-  const fieldProps = {
+  const fieldProps: TextFieldProps = {
     ...registrationProps,
     inputRef: registrationRef,
-    inputProps: { ...autocompleteInputProps, 'aria-required': requiredLabel || undefined, ...inputProps },
     ...props,
+    slotProps: {
+      ...slotProps,
+      htmlInput: (state) => ({
+        ...autocompleteInputProps,
+        'aria-required': requiredLabel || undefined,
+        ...(typeof slotProps?.htmlInput === 'function' ? slotProps.htmlInput(state) : slotProps?.htmlInput),
+      }),
+    },
   };
   return props.type === 'password' ? <PasswordTextField {...fieldProps} /> : <TextField {...fieldProps} />;
 };

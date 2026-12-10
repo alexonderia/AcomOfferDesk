@@ -43,7 +43,7 @@ export const useRequestEmailReview = <T,>(scopeKey?: string | number, persistenc
         const restored: Review<T> = { ...stored, fontStyles: documentFontStyles, persistence, restored: true };
         reviewRef.current = restored; setReview(restored);
         try {
-          const snapshot = await optionsRef.current?.restoreSnapshot?.(stored.snapshot, controller.signal) ?? stored.snapshot;
+          const snapshot = (await optionsRef.current?.restoreSnapshot?.(stored.snapshot, controller.signal)) ?? stored.snapshot;
           if (!controller.signal.aborted) {
             const next = { ...restored, snapshot };
             reviewRef.current = next; setReview(next);

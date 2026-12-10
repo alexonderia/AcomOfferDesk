@@ -94,13 +94,27 @@ const GuideImage = ({ block }: { block: Extract<GuideBlock, { type: 'image' }> }
                         sx={{ display: 'block', maxWidth: '100%', maxHeight: 'min(50dvh, 480px)', width: 'auto', height: 'auto', borderRadius: 'inherit' }} />
                 </ButtonBase>
             )}
-            <Typography component="figcaption" variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Typography
+                component="figcaption"
+                variant="caption"
+                sx={{
+                    color: "text.secondary",
+                    mt: 0.5
+                }}>
                 {block.caption}{!failed && ' Нажмите иллюстрацию, чтобы открыть предпросмотр.'}
             </Typography>
             {previewOpen ? <Dialog open onClose={() => setPreviewOpen(false)} fullWidth maxWidth="xl" aria-labelledby={previewTitleId}
-                PaperProps={{ sx: (theme) => ({ ...dialogPaperSx(theme), m: { xs: 1, sm: 3 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 48px)' }, height: 'calc(100dvh - 24px)', maxHeight: 'calc(100dvh - 24px)' }) }}>
+                slotProps={{
+                    paper: { sx: (theme) => ({ ...dialogPaperSx(theme), m: { xs: 1, sm: 3 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 48px)' }, height: 'calc(100dvh - 24px)', maxHeight: 'calc(100dvh - 24px)' }) }
+                }}>
                 <DialogTitle id={`${previewTitleId}-bar`} component="div" sx={{ p: 0, pb: 1.5 }}>
-                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1}>
+                    <Stack
+                        direction="row"
+                        sx={{
+                            alignItems: "flex-start",
+                            justifyContent: "space-between",
+                            gap: 1
+                        }}>
                         <Box sx={{ minWidth: 0 }}>
                             <Typography id={previewTitleId} component="h2" variant="h5">Предпросмотр иллюстрации</Typography>
                             <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{block.alt}</Typography>
@@ -166,7 +180,13 @@ export const GuideSummaryBody = ({ summary }: { summary: string }) => {
     return (
         <Stack spacing={1}>
             {paragraphs.map((paragraph, index) => (
-                <Typography key={index} variant="body2" color="text.secondary" sx={{ m: 0 }}>
+                <Typography
+                    key={index}
+                    variant="body2"
+                    sx={{
+                        color: "text.secondary",
+                        m: 0
+                    }}>
                     {formatGuideText(paragraph)}
                 </Typography>
             ))}

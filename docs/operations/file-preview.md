@@ -70,7 +70,7 @@ PDF разбирается локальным PDF.js и рисуется на ca
 
 ## Сборка
 
-Новые зависимости закреплены в `web/package.json` и lock-файле. PDF.js требует Node.js 22.13 или новее; build-stage Docker переведён на `node:22-alpine`. Финальный runtime остаётся nginx.
+Новые зависимости закреплены в `web/package.json` и lock-файле. Build-stage Docker и CI используют Node.js 26 LTS. Финальный runtime остаётся nginx.
 
 `npm install` выполняет `web/scripts/copy-pdf-assets.mjs`: CMap, стандартные шрифты, WASM и лицензия PDF.js копируются из установленной зависимости в `web/public/pdfjs/`. Этот каталог генерируется и исключён из Git и Docker build context; внутри build-stage он создаётся через postinstall. Это обеспечивает работу без внешних CDN и одинаковые ресурсы для dev/build. Nginx отдаёт worker `.mjs` с MIME JavaScript; отсутствующие PDF-ресурсы возвращают 404 вместо SPA.
 

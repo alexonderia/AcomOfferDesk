@@ -190,7 +190,7 @@ describe("OfferWorkspaceView action-driven CTAs", () => {
         expect(screen.queryByRole('button', { name: 'Удалить КП' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
         const deleteButton = screen.getByRole('button', { name: 'Удалить КП' });
-        expect(within(deleteButton).getByTestId('DeleteOutlineIcon')).toBeInTheDocument();
+        expect(within(deleteButton).getByTestId('DeleteOutlinedIcon')).toBeInTheDocument();
         fireEvent.click(deleteButton);
         expect(state.handleDeleteOffer).toHaveBeenCalledOnce();
         fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));

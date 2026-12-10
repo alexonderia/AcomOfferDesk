@@ -20,16 +20,21 @@ const offerStatusOptions: OfferStatusOption[] = [
 export const RequestDetailsView = () => {
     const { navigate, showErrorToast, requestDetails, status, deadline, setDeadline, initialAmount, setInitialAmount, finalAmount, setFinalAmount, planId, setPlanId, planOptions, isPlanOptionsLoading, existingFiles, newFiles, setNewFiles, newHiddenFiles, setNewHiddenFiles, deletedHiddenFileIds, setDeletedHiddenFileIds, hiddenFilesRevision, isEditMode, setIsEditMode, isDescriptionExpanded, setIsDescriptionExpanded, additionalEmails, setAdditionalEmails, additionalEmailsEnabled, setAdditionalEmailsEnabled, additionalEmailsFieldRef, descriptionTextRef, isSaving, isSendingEmails, emailReview, isLoadingReview, closeReview, persistenceWarning, isClearingDeletedAlert, isSaveConfirmationOpen, setIsSaveConfirmationOpen, offerConfirmation, setOfferConfirmation, isUpdatingOfferStatus, offers, offersStatusMap, offersLoading, isManualOfferDialogOpen, setIsManualOfferDialogOpen, hasDeletedAlert, canViewRequestAmounts, hasPendingChanges, canEditRequest, canUpdateRequestStatus, canChangeOfferStatus, isAdditionalEmailsFieldUnavailable, canUploadRequestFiles, canDeleteRequestFiles, canMarkDeletedAlertViewed, canCreateManualOffer, canSaveRequestChanges, canEnterEditMode, statusColor, acceptedOfferId, handleSave, handleOfferStatusChange, handleDeletedAlertViewed, handleDownload, handleRemoveExistingFile, handleSendAdditionalEmails, handleConfirmEmails, handleCancelEditing, ownerField, resolvedPlanDisplayLabel, descriptionText, canExpandDescription, handleStatusSelection } = useRequestDetailsController();
     if (!requestDetails) {
-        return (<Box>
-                <Typography variant="h6" mb={2}>
+        return (
+            <Box>
+                <Typography variant="h6" sx={{
+                    mb: 2
+                }}>
                     Нет данных для отображения заявки.
                 </Typography>
                 <Button variant="outlined" onClick={() => navigate('/requests')}>
                     Вернуться к заявкам
                 </Button>
-            </Box>);
+            </Box>
+        );
     }
-    return (<Box>
+    return (
+        <Box>
             {emailReview && emailReview.snapshot.request.id === requestDetails.id ? <RequestEmailReviewDialog key={emailReview.persistence?.id} editorKey={emailReview.persistence?.editorKey} restored={emailReview.restored} persistenceWarning={persistenceWarning} additionalEmails={emailReview.snapshot.emails} onPreview={(emails, options, signal) => previewRequestEmails({ requestId: emailReview.snapshot.request.id, additional_emails: emails, email_options: options }, signal)} preview={emailReview.preview} fontStyles={emailReview.fontStyles} isPending={isSendingEmails || isLoadingReview} onCancel={closeReview} onConfirm={handleConfirmEmails} summary={{ id: emailReview.snapshot.request.id, description: emailReview.snapshot.request.description,
                 deadline: emailReview.snapshot.request.deadline_at, amount: emailReview.snapshot.request.initial_amount,
                 files: emailReview.snapshot.request.files.map((item) => ({ name: item.name, downloadUrl: item.download_url })),
@@ -50,7 +55,9 @@ export const RequestDetailsView = () => {
                     showErrorToast(joinUserFacingErrors(errors));
                 setNewHiddenFiles((previous) => mergeUniqueFiles(previous, added.filter((file) => !getUploadFileSizeError(file))));
             }}/>) : null} planField={<Stack spacing={0.75}>
-                        <Typography id="request-plan-label" variant="body2" color="text.secondary">
+                        <Typography id="request-plan-label" variant="body2" sx={{
+                            color: "text.secondary"
+                        }}>
                             План заявки
                         </Typography>
                         {canEditRequest && isEditMode ? (<Select labelId="request-plan-label" size="small" value={planId} displayEmpty onChange={(event) => setPlanId(String(event.target.value))} disabled={isPlanOptionsLoading || isSaving}>
@@ -59,7 +66,14 @@ export const RequestDetailsView = () => {
                                 {planOptions.map((option) => (<MenuItem key={option.plan_id} value={String(option.plan_id)} disabled={option.is_closed}>
                                         {option.plan_name} ({option.user_name})
                                     </MenuItem>))}
-                            </Select>) : (<TextField size="small" value={resolvedPlanDisplayLabel} fullWidth InputProps={{ readOnly: true }} inputProps={{ 'aria-label': 'План заявки' }}/>)}
+                            </Select>) : (<TextField
+                            size="small"
+                            value={resolvedPlanDisplayLabel}
+                            fullWidth
+                            slotProps={{
+                                input: { readOnly: true },
+                                htmlInput: { 'aria-label': 'План заявки' }
+                            }} />)}
                     </Stack>}/>
 
             {status === 'open' && (<Box sx={{ mt: 2.5 }}>
@@ -106,5 +120,6 @@ export const RequestDetailsView = () => {
             const separator = workspacePath.includes('?') ? '&' : '?';
             navigate(`${workspacePath}${separator}requestId=${requestDetails.id}`);
         }}/>
-        </Box>);
+        </Box>
+    );
 };

@@ -41,8 +41,10 @@ export const ConfirmationDialog = ({
 
   return (
     <Dialog open={open} onClose={handleCancel} fullWidth maxWidth={maxWidth}
-      PaperProps={compact ? { sx: compactDialogPaperSx } : undefined}
-      aria-labelledby={`${id}-title`} aria-describedby={`${id}-content`}>
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-content`} slotProps={{
+      paper: compact ? { sx: compactDialogPaperSx } : undefined
+    }}>
       <DialogTitle id={`${id}-title`} sx={compact ? compactDialogTitleSx : undefined}>{title}</DialogTitle>
       <DialogContent id={`${id}-content`} dividers aria-busy={isPending} sx={{ overflowWrap: 'anywhere', ...(compact ? compactDialogContentSx : {}) }}>
         {description ? <DialogContentText>{description}</DialogContentText> : null}

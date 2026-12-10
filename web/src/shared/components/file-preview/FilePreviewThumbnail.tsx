@@ -20,7 +20,7 @@ export const FilePreviewThumbnail = ({ item }: { item: FilePreviewGallery['items
     let objectUrl: string | undefined;
     const load = async () => {
       try {
-        const blob = previewBlob ?? await loadPreviewBlob(file ? { name, file } : { name, downloadUrl: downloadUrl! }, controller.signal);
+        const blob = previewBlob ?? (await loadPreviewBlob(file ? { name, file } : { name, downloadUrl: downloadUrl! }, controller.signal));
         if (!active) return;
         if (blob.size > MAX_PREVIEW_BYTES) throw new Error('Preview size limit');
         objectUrl = URL.createObjectURL(blob);
@@ -34,10 +34,14 @@ export const FilePreviewThumbnail = ({ item }: { item: FilePreviewGallery['items
     return () => { active = false; observer?.disconnect(); controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [name, downloadUrl, file, thumbnailUrl, previewBlob, isImage]);
 
-  return <Box ref={element} sx={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', bgcolor: 'action.hover', overflow: 'hidden' }}>
-    {isImage && !failed ? (thumbnailUrl || url)
-      ? <Box component="img" src={thumbnailUrl || url!} alt={name} onError={() => setFailed(true)} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-      : <Skeleton variant="rectangular" width="100%" height="100%" aria-label={`Загружаем миниатюру: ${name}`} />
-      : <Stack alignItems="center" spacing={0.5}><InsertDriveFileOutlined /><Typography variant="caption">{name.split('.').pop()?.toUpperCase().slice(0, 5)}</Typography></Stack>}
-  </Box>;
+  return (
+    <Box ref={element} sx={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', bgcolor: 'action.hover', overflow: 'hidden' }}>
+      {isImage && !failed ? (thumbnailUrl || url)
+        ? <Box component="img" src={thumbnailUrl || url!} alt={name} onError={() => setFailed(true)} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        : <Skeleton variant="rectangular" width="100%" height="100%" aria-label={`Загружаем миниатюру: ${name}`} />
+        : <Stack spacing={0.5} sx={{
+        alignItems: "center"
+      }}><InsertDriveFileOutlined /><Typography variant="caption">{name.split('.').pop()?.toUpperCase().slice(0, 5)}</Typography></Stack>}
+    </Box>
+  );
 };

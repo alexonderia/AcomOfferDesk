@@ -273,7 +273,12 @@ export const MobileBottomNavigation = ({ config, onLogout }: MobileBottomNavigat
         <Box sx={{ position: 'absolute', top: -50, right: 14 }}>
           <NotificationBell variant="floating" />
         </Box>
-        <Stack direction="row" alignItems="stretch" sx={{ height: MOBILE_BOTTOM_NAV_HEIGHT_PX }}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "stretch",
+            height: MOBILE_BOTTOM_NAV_HEIGHT_PX
+          }}>
           {navigationItems.map((item) => {
             const isActive = activeKey === item.key;
 

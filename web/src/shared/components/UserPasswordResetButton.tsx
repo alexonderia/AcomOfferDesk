@@ -36,11 +36,15 @@ const ResetForm = ({ userId, onClose }: { userId: string; onClose: () => void })
       <DialogContent>
         <Stack component="form" spacing={2} sx={{ pt: 1 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <Typography>Пользователь: {userId}</Typography>
-          <Typography color="text.secondary">Задайте новый пароль без подтверждения старого. Пользователю потребуется войти заново. Письмо не отправляется, статус пользователя сохраняется.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>Задайте новый пароль без подтверждения старого. Пользователю потребуется войти заново. Письмо не отправляется, статус пользователя сохраняется.</Typography>
           {error ? <Alert severity="error">{error}</Alert> : null}
-          <PasswordTextField label="Новый пароль" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} inputProps={{ minLength: 12, maxLength: 128 }} helperText="От 12 до 128 символов" disabled={busy} required />
-          <PasswordTextField label="Повтор нового пароля" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} inputProps={{ maxLength: 128 }} disabled={busy} required />
-          <Stack direction="row" justifyContent="flex-end" spacing={1}>
+          <PasswordTextField label="Новый пароль" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} slotProps={{ htmlInput: { minLength: 12, maxLength: 128 } }} helperText="От 12 до 128 символов" disabled={busy} required />
+          <PasswordTextField label="Повтор нового пароля" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} slotProps={{ htmlInput: { maxLength: 128 } }} disabled={busy} required />
+          <Stack direction="row" spacing={1} sx={{
+            justifyContent: "flex-end"
+          }}>
             <Button onClick={onClose} disabled={busy}>Отмена</Button>
             <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Сохраняем…' : 'Установить новый пароль'}</Button>
           </Stack>

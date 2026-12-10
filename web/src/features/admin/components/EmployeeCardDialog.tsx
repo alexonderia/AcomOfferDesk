@@ -39,61 +39,78 @@ export const EmployeeCardDialog = ({
   return (
     <AppDialog open={open} onClose={onClose} title="Карточка сотрудника" onClick={(event) => event.stopPropagation()}
       actions={<Button onClick={onClose}>Закрыть</Button>}>
-        <Stack spacing={2}>
-          {error ? <Alert severity="error" action={onRetry ? <Button onClick={onRetry}>Повторить</Button> : undefined}>{error}</Alert>
-            : !user ? <Stack direction="row" spacing={1} alignItems="center" role="status">
-                <CircularProgress size={20} /><Typography>Загрузка карточки сотрудника…</Typography>
-              </Stack>
-              : <>
-                  {headerActions || user.actions?.manage_access ? <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} flexWrap="wrap">
-                    {headerActions}
-                    {open ? <UserAccessButton key={user.user_id} userId={user.user_id} fullName={user.full_name}
-                      canManageAccess={user.actions?.manage_access} /> : null}
-                  </Stack> : null}
-                  <Box>
-                    <Stack spacing={1.2}>
-                      <SourceSection title="Сотрудник">
-                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.2 }}>
-                          <InfoRow label="Логин" value={user.user_id} />
-                          <Stack spacing={0.4} alignItems="flex-start">
-                            <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                              Статус
-                            </Typography>
-                            <UserStatusPill value={user.status} />
-                          </Stack>
-                        </Box>
-                      </SourceSection>
-                      <SourceSection title="Профиль сотрудника">
-                        <Stack spacing={1.2}>
-                          <InfoRow label="ФИО" value={user.full_name} />
-                          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.2 }}>
-                            <InfoRow label="Телефон" value={formatPhoneForView(user.phone)} />
-                            <InfoRow label="E-mail" value={<EmailWithVerifiedMark mail={user.mail}
-                              verified={Boolean(user.email_verified)} showMark={showEmailVerification} />} />
-                          </Box>
+      <Stack spacing={2}>
+        {error ? <Alert severity="error" action={onRetry ? <Button onClick={onRetry}>Повторить</Button> : undefined}>{error}</Alert>
+          : !user ? <Stack direction="row" spacing={1} role="status" sx={{
+          alignItems: "center"
+        }}>
+              <CircularProgress size={20} /><Typography>Загрузка карточки сотрудника…</Typography>
+            </Stack>
+            : <>
+                {headerActions || user.actions?.manage_access ? <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  sx={{
+                    gap: 1,
+                    flexWrap: "wrap"
+                  }}>
+                  {headerActions}
+                  {open ? <UserAccessButton key={user.user_id} userId={user.user_id} fullName={user.full_name}
+                    canManageAccess={user.actions?.manage_access} /> : null}
+                </Stack> : null}
+                <Box>
+                  <Stack spacing={1.2}>
+                    <SourceSection title="Сотрудник">
+                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.2 }}>
+                        <InfoRow label="Логин" value={user.user_id} />
+                        <Stack spacing={0.4} sx={{
+                          alignItems: "flex-start"
+                        }}>
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              color: "text.secondary",
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em'
+                            }}>
+                            Статус
+                          </Typography>
+                          <UserStatusPill value={user.status} />
                         </Stack>
-                      </SourceSection>
-                    </Stack>
-                  </Box>
-                  <SourceSection title="Иерархия по объединениям">
-                    <Stack spacing={1.2}>
-                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.2,
-                        '& .MuiTypography-caption': { textTransform: 'none', letterSpacing: 0 } }}>
-                        <InfoRow label="Объединения" value={unitsCount} />
-                        <InfoRow label="Руководители" value={managersCount} />
-                        <InfoRow label="Подчинённые" value={subordinatesCount} />
                       </Box>
-                      {isLoadingHierarchy ? <Typography variant="body2" color="text.secondary">Загружаем связи сотрудника...</Typography> : null}
-                      {hierarchyError ? <Alert severity="warning"
-                        action={onRetry ? <Button onClick={onRetry}>Повторить</Button> : undefined}>{hierarchyError}</Alert> : null}
-                      {hierarchy ? <DisclosureSection key={user.user_id} title="Связи сотрудника" summary="Объединения, руководители и подчинённые">
-                        <UserHierarchyTree hierarchy={hierarchy} unitsTree={unitsTree} />
-                      </DisclosureSection> : null}
-                    </Stack>
-                  </SourceSection>
-                  {children}
-                </>}
-        </Stack>
+                    </SourceSection>
+                    <SourceSection title="Профиль сотрудника">
+                      <Stack spacing={1.2}>
+                        <InfoRow label="ФИО" value={user.full_name} />
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.2 }}>
+                          <InfoRow label="Телефон" value={formatPhoneForView(user.phone)} />
+                          <InfoRow label="E-mail" value={<EmailWithVerifiedMark mail={user.mail}
+                            verified={Boolean(user.email_verified)} showMark={showEmailVerification} />} />
+                        </Box>
+                      </Stack>
+                    </SourceSection>
+                  </Stack>
+                </Box>
+                <SourceSection title="Иерархия по объединениям">
+                  <Stack spacing={1.2}>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.2,
+                      '& .MuiTypography-caption': { textTransform: 'none', letterSpacing: 0 } }}>
+                      <InfoRow label="Объединения" value={unitsCount} />
+                      <InfoRow label="Руководители" value={managersCount} />
+                      <InfoRow label="Подчинённые" value={subordinatesCount} />
+                    </Box>
+                    {isLoadingHierarchy ? <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>Загружаем связи сотрудника...</Typography> : null}
+                    {hierarchyError ? <Alert severity="warning"
+                      action={onRetry ? <Button onClick={onRetry}>Повторить</Button> : undefined}>{hierarchyError}</Alert> : null}
+                    {hierarchy ? <DisclosureSection key={user.user_id} title="Связи сотрудника" summary="Объединения, руководители и подчинённые">
+                      <UserHierarchyTree hierarchy={hierarchy} unitsTree={unitsTree} />
+                    </DisclosureSection> : null}
+                  </Stack>
+                </SourceSection>
+                {children}
+              </>}
+      </Stack>
     </AppDialog>
   );
 };

@@ -118,19 +118,23 @@ export const NotificationCard = ({
           {notification.title}
         </Typography>
         <Typography
-          color="text.secondary"
           sx={{
+            color: "text.secondary",
             fontSize: 12,
             lineHeight: 1.28,
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
+            overflow: 'hidden'
+          }}>
           {notification.body}
         </Typography>
-        <Typography color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.2 }}>
+        <Typography
+          sx={{
+            color: "text.secondary",
+            fontSize: 12,
+            lineHeight: 1.2
+          }}>
           {formatDate(notification.created_at, true)}
         </Typography>
       </Stack>

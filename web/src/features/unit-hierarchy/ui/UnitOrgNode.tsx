@@ -209,7 +209,13 @@ export const UnitOrgNode = ({
         }}
       >
         <Stack spacing={1.15}>
-          <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}>
             <Box
               component={overview && canOpenUnitDetails ? ButtonBase : 'div'}
               onClick={overview && canOpenUnitDetails ? openUnitDetails : undefined}
@@ -307,7 +313,9 @@ export const UnitOrgNode = ({
 
           {overview ? (
             <Stack spacing={0.5}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 Сотрудников в ветви: {overview.staffIds.size}
               </Typography>
               {sourceUnit.children.length > 0 && onToggleUnit ? (

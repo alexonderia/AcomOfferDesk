@@ -9,7 +9,9 @@ export const ContractorProfileDialog = ({ contractorId, onClose }: { contractorI
     <AppDialog open onClose={onClose} title="Карточка контрагента"
       onClick={(event) => event.stopPropagation()} actions={<Button onClick={onClose}>Закрыть</Button>}>
       {error ? <Alert severity="error" action={<Button onClick={retry}>Повторить</Button>}>{error}</Alert>
-        : !profile ? <Stack direction="row" spacing={1} alignItems="center" role="status">
+        : !profile ? <Stack direction="row" spacing={1} role="status" sx={{
+        alignItems: "center"
+      }}>
             <CircularProgress size={20} /><Typography>Загрузка карточки контрагента…</Typography>
           </Stack>
           : <Stack spacing={2}>

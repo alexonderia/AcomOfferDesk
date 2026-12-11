@@ -37,6 +37,8 @@ export type TableTemplateColumn<T> = {
     width?: string;
     minWidth?: number;
     align?: CellAlign;
+    sticky?: 'right';
+    headerIcon?: ReactNode;
     filterKind?: ColumnFilterKind;
     filterOptions?: TableTemplateFilterOption[];
     getFilterValue?: (row: T) => string;

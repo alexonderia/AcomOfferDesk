@@ -20,6 +20,18 @@ beforeEach(() => {
 });
 
 describe('Отстойник входящей почты', () => {
+  it('сортирует письма от новых к старым и раскрывает сведения только в info-подсказке', async () => {
+    vi.mocked(api.listInboundMail).mockResolvedValue({ items: [summary, {
+      ...summary, id: 8, subject: 'Новое письмо', received_at: '2026-12-11T11:00:00Z',
+    }], has_more: false });
+    mount();
+    const headers = await screen.findAllByRole('button', { name: /Открыть письмо №/ });
+    expect(headers.map(header => header.getAttribute('aria-label'))).toEqual(['Открыть письмо №8', 'Открыть письмо №7']);
+    expect(screen.queryByText('Нет кода')).not.toBeInTheDocument();
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Сведения о распределении письма №7' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Нет кода');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Голосов «Спам»: 1 из 2');
+  });
   it('показывает личные голоса и безопасный текст, затем убирает письмо после голосования', async () => {
     vi.mocked(api.markInboundMailSpam).mockResolvedValue({ ...summary, routing_status: 'spam' });
     const { container } = mount();

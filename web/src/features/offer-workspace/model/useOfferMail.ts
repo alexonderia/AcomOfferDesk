@@ -11,11 +11,11 @@ export const useOfferContractorAssignment = (offerId: number, onAssigned: (id: n
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optionsRevision, setOptionsRevision] = useState(0);
   const active = useRef(true);
   const submitting = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -25,9 +25,9 @@ export const useOfferContractorAssignment = (offerId: number, onAssigned: (id: n
       if (!controller.signal.aborted) setError(getErrorMessage(err, 'Не удалось загрузить контрагентов'));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [open, offerId]);
+  }, [offerId, optionsRevision]);
   const submit = async () => {
-    if (!selected || selected.can_select !== true || submitting.current) return;
+    if (!open || !selected || selected.can_select !== true || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError(null);
@@ -45,7 +45,8 @@ export const useOfferContractorAssignment = (offerId: number, onAssigned: (id: n
     }
   };
   return { open, options, selected, setSelected, loading, pending, error, submit,
-    show: () => { setSelected(null); setOpen(true); }, close: () => { if (!submitting.current) setOpen(false); } };
+    reloadOptions: () => setOptionsRevision(value => value + 1),
+    show: () => { if (!loading && selected?.can_select === true) setOpen(true); }, close: () => { if (!submitting.current) setOpen(false); } };
 };
 
 export const useOfferEmails = (offerId: number, enabled: boolean, revision?: string | null) => {

@@ -4,7 +4,6 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
-  Alert,
   Button,
   Chip,
   IconButton,
@@ -26,7 +25,6 @@ import { useSystemToasts } from '@shared/ui/toasts';
 import { useOfferWorkspace } from '../model/useOfferWorkspace';
 import { RequestDetailsMainCard } from '@features/request-details/ui/RequestDetailsMainCard';
 import { statusOptions, type RequestStatus } from '@features/request-details/model/requestDetailsUtils';
-import { ContractorStatusPill } from '@features/contractors/components/contractorUi';
 import { StatusPill, type StatusPillTone } from '@shared/ui/StatusPill';
 import { themeTokens } from '@shared/theme/tokens';
 import { ConfirmationDialog } from '@shared/components/ConfirmationDialog';
@@ -118,7 +116,6 @@ export const OfferWorkspaceView = () => {
 
   const canViewRequestAmounts = Boolean(workspace?.request.actions.view_amounts);
   const canViewContractorInfo = Boolean(selectedOffer?.actions.view_contractor_info);
-  const contractorStatus = contractorInfo?.status ?? workspace?.profile?.status;
   const hasOfferUpdatePermission = Boolean(session?.permissions.includes('offers.update'));
   const hasDepartmentOfferUpdateDelegation = Boolean(session?.permissions.includes('department.offers.update'));
   const requestStatus = (workspace?.request.status ?? 'open') as RequestStatus;
@@ -282,15 +279,17 @@ export const OfferWorkspaceView = () => {
           hideActions
         />
 
-        {!selectedOffer?.contractor_user_id ? <Alert severity="warning" sx={{ mt: 2 }}>
-          <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-            <Typography>Контрагент не определён. Ответственный по заявке должен указать его перед принятием КП.</Typography>
+        {!selectedOffer?.contractor_user_id ? <Paper variant="outlined" sx={(themeValue) => ({
+          mt: 2.5, p: { xs: 2, md: 3 }, borderColor: 'error.main', borderWidth: 1,
+          borderRadius: `${themeValue.acomShape.panelRadius}px`, minWidth: 0,
+        })}>
+          <Stack spacing={1.5}>
+            <Typography variant="h6">Контрагент не определён</Typography>
+            <Typography variant="body2">Укажите контрагента, чтобы продолжить.</Typography>
             {selectedOffer?.actions.assign_contractor ? <AssignOfferContractor key={selectedOffer.offer_id}
               offerId={selectedOffer.offer_id} onAssigned={handleContractorAssigned} /> : null}
           </Stack>
-        </Alert> : null}
-        {selectedOffer ? <OfferEmails offerId={selectedOffer.offer_id}
-          enabled={Boolean(selectedOffer.actions.view_emails)} revision={selectedOffer.updated_at} /> : null}
+        </Paper> : null}
         {canViewContractorInfo ? (
         <Paper
           sx={(themeValue) => ({
@@ -304,16 +303,6 @@ export const OfferWorkspaceView = () => {
           <Typography variant="h6" sx={{ mb: 1 }}>
             Информация о контрагенте
           </Typography>
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: "center",
-              gap: 1,
-              flexWrap: "wrap",
-              mb: 1.5
-            }}>
-            {contractorStatus ? <ContractorStatusPill value={contractorStatus} /> : null}
-          </Stack>
           <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'stretch',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
             <Paper
@@ -802,6 +791,8 @@ export const OfferWorkspaceView = () => {
             </Paper>
           );
         })}
+        {selectedOffer ? <OfferEmails key={selectedOffer.offer_id} offerId={selectedOffer.offer_id}
+          enabled={Boolean(selectedOffer.actions.view_emails)} revision={selectedOffer.updated_at} /> : null}
       </Box>
 
       {confirmation ? (

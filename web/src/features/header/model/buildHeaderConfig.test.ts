@@ -31,7 +31,7 @@ const mobileKeys = (config: ReturnType<typeof buildHeaderConfig>) => (config.mob
 const tabKeys = (config: ReturnType<typeof buildHeaderConfig>) => config.tabs.map((tab) => tab.key);
 describe('buildHeaderConfig role navigation', () => {
     it('keeps inbound mail reachable only for administrators with its permission', () => {
-        for (const roleId of [ROLE.ADMIN, ROLE.SUPERADMIN]) {
+        for (const roleId of [ROLE.ADMIN]) {
             const config = buildHeaderConfig({ ...baseArgs(), roleId, pathname: '/inbound-mail', canViewInboundMail: true });
             expect(config.sidebarItems?.some(item => item.to === '/inbound-mail')).toBe(true);
             expect(config.mobileNavItems?.flatMap(item => item.children ?? []).some(item => item.to === '/inbound-mail')).toBe(true);
@@ -39,6 +39,9 @@ describe('buildHeaderConfig role navigation', () => {
         }
         expect(buildHeaderConfig({ ...baseArgs(), roleId: ROLE.ADMIN }).sidebarItems?.some(item => item.to === '/inbound-mail')).toBe(false);
         expect(buildHeaderConfig({ ...baseArgs(), roleId: ROLE.ECONOMIST, canViewInboundMail: true }).sidebarItems?.some(item => item.to === '/inbound-mail')).toBe(false);
+        const superadmin = buildHeaderConfig({ ...baseArgs(), roleId: ROLE.SUPERADMIN, canViewInboundMail: true });
+        expect(superadmin.sidebarItems?.some(item => item.to === '/inbound-mail')).toBe(false);
+        expect(superadmin.mobileNavItems?.flatMap(item => item.children ?? []).some(item => item.to === '/inbound-mail')).toBe(false);
     });
     it.each([ROLE.SUPERADMIN, ROLE.ADMIN])('keeps contractors inside Users without a duplicate menu entry for role %s', (roleId) => {
         const config = buildHeaderConfig({ ...baseArgs(), roleId, pathname: '/contractors',

@@ -642,7 +642,7 @@ export const buildHeaderConfig = (args: BuildHeaderConfigArgs): HeaderConfig => 
     const contractorsInUsers = config.tabs.some((tab) => tab.key === 'users');
     const showSeparateContractors = args.canOpenContractorsPage && !contractorsInUsers;
     const sidebarItems = [...(config.sidebarItems ?? [])];
-    if (args.canViewInboundMail && (args.roleId === ROLE.ADMIN || args.roleId === ROLE.SUPERADMIN)) {
+    if (args.canViewInboundMail && args.roleId === ROLE.ADMIN) {
         sidebarItems.push({ key: 'inbound-mail', label: 'Входящая почта', to: '/inbound-mail' });
     }
     if (showSeparateContractors && !config.tabs.some((tab) => tab.key === 'contractors')
@@ -651,7 +651,7 @@ export const buildHeaderConfig = (args: BuildHeaderConfigArgs): HeaderConfig => 
     }
     const mobileNavItems = config.mobileNavItems ?? [];
     const catalogLinks: HeaderMobileNavItem[] = [
-        ...(args.canViewInboundMail && (args.roleId === ROLE.ADMIN || args.roleId === ROLE.SUPERADMIN)
+        ...(args.canViewInboundMail && args.roleId === ROLE.ADMIN
             ? [{ key: 'inbound-mail', label: 'Входящая почта', to: '/inbound-mail' }] : []),
         ...(showSeparateContractors && !mobileNavItems.some((item) => item.key === 'contractors')
             ? [{ key: 'contractors', label: LABELS.contractors, to: '/contractors' }] : []),

@@ -30,7 +30,9 @@ const fixture = async (page: Page, canAssign = true) => {
     } else if (path === '/api/v1/offers/10/emails') body = { items: [
       { id: 5, subject: 'Ответ поставщика', sender_email: 'unknown@company.test', received_at: '2026-12-11T09:00:00Z' },
     ], has_more: false };
-    else if (path === '/api/v1/offers/10/emails/5') body = { body: '<img src="https://outside.invalid/pixel" onerror="alert(1)">\nЦена: 100 рублей', files: [] };
+    else if (path === '/api/v1/offers/10/emails/5') body = { body: '<img src="https://outside.invalid/pixel" onerror="alert(1)">\nЦена: 100 рублей', files: [
+      { id: 21, name: 'Коммерческое предложение.pdf', path: 'mail/21.pdf', download_url: '/api/v1/files/21/download' },
+    ] };
     else if (path === '/api/v1/offers/10/contractor-options') body = { data: { items: [
       { user_id: 'supplier', company_name: 'ООО Поставщик', full_name: 'Контакт', mail: null,
         company_mail: 'known@company.test', can_select: true, disabled_reason: null },
@@ -54,18 +56,30 @@ test('unknown contractor, safe email text and keyboard assignment with retry', a
   await email.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText(/Цена: 100 рублей/)).toBeVisible();
+  await expect(page.getByText('От:', { exact: true })).toBeVisible();
+  const attachment = page.getByRole('button', { name: 'Предпросмотр файла: Коммерческое предложение.pdf' });
+  await expect(attachment).toBeVisible();
+  expect(await attachment.evaluate(element => getComputedStyle(element).borderRadius)).toBe('999px');
+  const offerHeading = await page.getByRole('main').getByRole('heading', { name: 'КП №10', exact: true }).boundingBox();
+  const mailHeading = await page.getByRole('heading', { name: 'Связанные письма' }).boundingBox();
+  expect(mailHeading!.y).toBeGreaterThan(offerHeading!.y);
   await expect(page.locator('img[src*="outside.invalid"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Указать контрагента', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Указать контрагента КП', exact: true });
-  const submit = dialog.getByRole('button', { name: 'Назначить', exact: true });
-  await expect(submit).toBeDisabled();
-  const input = dialog.getByRole('combobox', { name: 'Контрагент' });
+  const choose = page.getByRole('button', { name: 'Указать контрагента', exact: true });
+  await expect(choose).toBeDisabled();
+  const input = page.getByRole('combobox', { name: 'Контрагент' });
   await input.focus();
   await input.press('ArrowDown');
   await expect(page.getByRole('option', { name: 'ООО Поставщик' })).toBeVisible();
   await input.press('ArrowDown');
   await input.press('Enter');
-  await expect(submit).toBeEnabled();
+  await expect(choose).toBeEnabled();
+  expect(state.patches()).toBe(0);
+  await choose.click();
+  const dialog = page.getByRole('dialog', { name: 'Указать контрагента КП', exact: true });
+  const submit = dialog.getByRole('button', { name: 'Назначить', exact: true });
+  await expect(dialog.getByText(/После подтверждения изменить выбор нельзя/)).toBeVisible();
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Отмена', exact: true })).toBeFocused();
   await submit.click();
   await expect(dialog.getByText('Контрагент временно недоступен')).toBeVisible();
   await page.screenshot({ path: info.outputPath('contractor-assignment-error.png'), animations: 'disabled' });
@@ -77,6 +91,7 @@ test('unknown contractor, safe email text and keyboard assignment with retry', a
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/Контрагент не определён/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Указать контрагента', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Контрагент' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Ответ поставщика/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('assigned-offer-with-emails.png'), animations: 'disabled' });
 });

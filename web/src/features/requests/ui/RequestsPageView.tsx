@@ -1,18 +1,25 @@
-import { Box } from '@mui/material';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
+import { Box, Tooltip } from '@mui/material';
+import MarkEmailUnreadOutlined from '@mui/icons-material/MarkEmailUnreadOutlined';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { useSetPageBreadcrumbActions } from '@app/layouts/PageBreadcrumbActions';
+import { ActionButton } from '@shared/components/ActionButton';
 import { useRequestsPage } from '@features/requests/model/useRequestsPage';
 import { RequestsTable } from '@features/requests/ui/RequestsTable';
 import { useSystemToasts } from '@shared/ui/toasts';
 
+const InboundMailPanel = lazy(async () => ({ default: (await import('@features/inbound-mail/ui/InboundMailPageView')).InboundMailPageView }));
+
 export const RequestsPageView = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { showErrorToast, showSuccessToast } = useSystemToasts();
   const lastErrorRef = useRef<string | null>(null);
   const lastSuccessToastIdRef = useRef<number | null>(null);
   const {
     canCreateRequest,
+    canReviewInboundMail,
     canEditOwner,
     errorMessage,
     handleOwnerChange,
@@ -21,6 +28,17 @@ export const RequestsPageView = () => {
     requests,
     successToastEvent,
   } = useRequestsPage();
+
+  const mailAction = useMemo(() => canReviewInboundMail ? (
+    <Tooltip title="Неразобранные письма">
+      <ActionButton kind="outlined" showNavigationIcons={false} aria-label="Неразобранные письма"
+        onClick={() => setSearchParams(previous => { previous.set('inbound-mail', '1'); return previous; })}
+        sx={{ width: 44, minWidth: 44, height: 44, p: 0, bgcolor: 'background.paper' }}>
+        <MarkEmailUnreadOutlined />
+      </ActionButton>
+    </Tooltip>
+  ) : null, [canReviewInboundMail, setSearchParams]);
+  useSetPageBreadcrumbActions(mailAction);
 
   useEffect(() => {
     if (!errorMessage) {
@@ -65,6 +83,9 @@ export const RequestsPageView = () => {
             : undefined
         }
       />
+      {canReviewInboundMail && searchParams.get('inbound-mail') === '1' ? <Suspense fallback={null}>
+        <InboundMailPanel onClose={() => setSearchParams(previous => { previous.delete('inbound-mail'); return previous; }, { replace: true })} />
+      </Suspense> : null}
     </Box>
   );
 };

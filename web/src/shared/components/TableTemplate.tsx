@@ -200,16 +200,19 @@ export function TableTemplate<T>({
     setOrderedColumnIds((currentOrder) => {
       const preserved = currentOrder.filter((columnId) => allColumnIds.includes(columnId));
       const missing = allColumnIds.filter((columnId) => !preserved.includes(columnId));
-      const nextOrder = [...preserved, ...missing];
+      const mergedOrder = [...preserved, ...missing];
+      const stickyIds = new Set(columns.filter(column => column.sticky === 'right').map(column => column.id));
+      const nextOrder = [...mergedOrder.filter(columnId => !stickyIds.has(columnId)), ...mergedOrder.filter(columnId => stickyIds.has(columnId))];
       if (
         nextOrder.length === currentOrder.length
         && nextOrder.every((columnId, index) => columnId === currentOrder[index])
       ) {
         return currentOrder;
       }
+      setHasManualColumnSizing(false);
       return nextOrder;
     });
-  }, [allColumnIdsKey, allColumnIds]);
+  }, [allColumnIdsKey, allColumnIds, columns]);
 
   const visibleColumns = useMemo(
     () => orderedColumnIds
@@ -218,7 +221,6 @@ export function TableTemplate<T>({
       .filter((column): column is TableTemplateColumn<T> => Boolean(column)),
     [columns, orderedColumnIds, visibleColumnIds]
   );
-
   const getMinTableContentWidth = (targetColumns: TableTemplateColumn<T>[]) => {
     const minColumnsTotalWidth = targetColumns.reduce((total, column) => total + getColumnMinWidth(column), 0);
     const safeMinColumnsTotalWidth = targetColumns.length > 0 ? minColumnsTotalWidth : MIN_COLUMN_WIDTH;
@@ -505,6 +507,24 @@ export function TableTemplate<T>({
   }, [minTableContentWidth, normalizedColumnWidths, rowPaddingTotal, viewportWidth, visibleColumns]);
   const displayColumnWidths = hasManualColumnSizing ? normalizedColumnWidths : autoStretchedColumnWidths;
   const gridTemplateColumns = displayColumnWidths.map((width) => `${Math.round(width)}px`).join(' ');
+  const headerBackground = {
+    bgcolor: theme.palette.brand.softSection,
+    backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.14)}, ${alpha(theme.palette.primary.main, 0.14)})`,
+  };
+  const getStickyCellSx = (column: TableTemplateColumn<T>, index: number, header = false) => column.sticky === 'right' ? {
+    position: 'sticky' as const,
+    right: visibleColumns.slice(index + 1).reduce((offset, _, nextIndex) =>
+      offset + Math.round(displayColumnWidths[index + 1 + nextIndex]) + gridColumnGap, 0),
+    zIndex: header ? 3 : 1,
+    ...(header ? headerBackground : { bgcolor: 'background.paper' }),
+    ...(index === visibleColumns.length - 1 ? {
+      mr: -rowPaddingX,
+      pr: cellPaddingX + rowPaddingX,
+      borderTopRightRadius: `${theme.acomShape.controlRadius}px`,
+      borderBottomRightRadius: `${theme.acomShape.controlRadius}px`,
+    } : {}),
+    boxShadow: `-6px 0 8px -6px ${alpha(theme.palette.common.black, 0.2)}`,
+  } : {};
   const tracksTotalWidth = displayColumnWidths.reduce((acc, width) => acc + width, 0);
   const gapsTotalWidth = Math.max(0, visibleColumns.length - 1) * gridColumnGap;
   const contentMinWidth = Math.max(minTableWidth, tracksTotalWidth + gapsTotalWidth + rowPaddingTotal);
@@ -1177,20 +1197,20 @@ export function TableTemplate<T>({
                   px: rowPaddingX,
                   minHeight: effectiveHeaderHeight,
                   borderRadius: `${theme.acomShape.controlRadius}px`,
-                  bgcolor: alpha(theme.palette.primary.main, 0.14)
+                  ...headerBackground
                 }}
               >
                 {visibleColumns.map((column, index) => (
                   <Stack
                     key={column.id}
                     onDragOver={(event) => {
-                      if (!reorderableColumns) {
+                      if (!reorderableColumns || column.sticky) {
                         return;
                       }
                       event.preventDefault();
                     }}
                     onDrop={() => {
-                      if (!reorderableColumns || !draggedColumnId) {
+                      if (!reorderableColumns || !draggedColumnId || column.sticky) {
                         return;
                       }
                       setOrderedColumnIds((prev) => moveColumnOrder(prev, draggedColumnId, column.id));
@@ -1206,6 +1226,7 @@ export function TableTemplate<T>({
                       backgroundColor: draggedColumnId === column.id
                         ? alpha(theme.palette.primary.main, 0.22)
                         : 'transparent',
+                      ...getStickyCellSx(column, index, true),
                     }}
                   >
                     <Stack
@@ -1216,7 +1237,7 @@ export function TableTemplate<T>({
                         width: '100%',
                         minWidth: 0
                       }}>
-                      {reorderableColumns ? (
+                      {reorderableColumns && !column.sticky ? (
                         <Box
                           draggable
                           onDragStart={() => setDraggedColumnId(column.id)}
@@ -1245,8 +1266,9 @@ export function TableTemplate<T>({
                           lineHeight: 1.2,
                           pr: resizableColumns && index < visibleColumns.length - 1 ? 1 : 0
                         }}
+                        aria-label={column.header}
                       >
-                        {column.header}
+                        {column.headerIcon ?? column.header}
                       </Typography>
                       <Stack
                         direction="row"
@@ -1363,7 +1385,7 @@ export function TableTemplate<T>({
                         }
                       }}
                     >
-                      {visibleColumns.map((column) => {
+                      {visibleColumns.map((column, index) => {
                         const rawValue = column.field ? row[column.field] : undefined;
                         const rendered = column.renderCell
                           ? column.renderCell(row)
@@ -1381,7 +1403,8 @@ export function TableTemplate<T>({
                               minWidth: 0,
                               px: cellPaddingX,
                               py: 0.8,
-                              overflow: 'hidden'
+                              overflow: 'hidden',
+                              ...getStickyCellSx(column, index),
                             }}>
                             <Stack
                               sx={{

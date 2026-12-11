@@ -1,4 +1,5 @@
 import { MouseEvent as ReactMouseEvent, useState } from 'react';
+import type { ReactNode } from 'react';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import MarkEmailUnreadRounded from '@mui/icons-material/MarkEmailUnreadRounded';
 import { Box, ButtonBase, Collapse, Divider,  Paper, Select, Stack, Tooltip, Typography } from '@mui/material';
@@ -19,6 +20,7 @@ type RequestsTableProps = {
     isLoading?: boolean;
     onRowClick?: (request: RequestWithOfferStats) => void;
     onAddClick?: () => void;
+    toolbarActions?: ReactNode;
     ownerOptionsByRequestId?: Record<string, OwnerOption[]>;
     canEditOwner?: boolean;
     onOwnerChange?: (request: RequestWithOfferStats, ownerUserId: string) => void;
@@ -275,7 +277,7 @@ const RequestMobileCard = ({ row, canEditOwner, ownerOptions, onOwnerChange, isE
         </Paper>
     );
 };
-export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, ownerOptionsByRequestId = {}, canEditOwner = false, onOwnerChange }: RequestsTableProps) => {
+export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, toolbarActions, ownerOptionsByRequestId = {}, canEditOwner = false, onOwnerChange }: RequestsTableProps) => {
     const [expandedCardsById, setExpandedCardsById] = useState<Record<string, boolean>>({});
     const rows = requests.map((request) => ({
         ...request,
@@ -407,9 +409,12 @@ export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, own
         columns.push({
             id: 'notification',
             header: 'Уведомление',
+            headerIcon: <MarkEmailUnreadRounded sx={{ fontSize: 20 }} />,
             field: '__notificationLabel',
-            minWidth: 180,
-            width: '1.2fr',
+            minWidth: 124,
+            width: '124px',
+            sticky: 'right',
+            sortable: false,
             filterKind: 'select',
             filterOptions: [
                 { label: 'Есть уведомление', value: 'Есть уведомление' },
@@ -420,7 +425,7 @@ export const RequestsTable = ({ requests, isLoading, onRowClick, onAddClick, own
             }
         });
     }
-    return (<TableTemplate key={[
+    return (<TableTemplate toolbarBeforeAddActions={toolbarActions} key={[
             'offers-hidden',
             'notifications-hidden'
         ].join(':')} columns={columns} rows={rows} getRowId={(row) => row.id} isLoading={isLoading} noRowsLabel="Заявки не найдены." onRowClick={onRowClick} minTableWidth={1160} searchPlaceholder="Найти заявку" addButtonLabel="Создать заявку" onAddClick={onAddClick} renderCard={(row) => (<RequestMobileCard row={row} canEditOwner={canEditOwner} ownerOptions={ownerOptionsByRequestId[row.id] ?? []} onOwnerChange={onOwnerChange} isExpanded={Boolean(expandedCardsById[row.id])} onToggleExpand={() => handleToggleCardExpand(row.id)} onOpenDetails={onRowClick}/>)} cardExpansionControl={{

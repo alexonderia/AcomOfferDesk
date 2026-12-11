@@ -4,6 +4,7 @@ import { getRequestEconomists } from '@shared/api/requests/getRequestEconomists'
 import { getRequests, type RequestWithOfferStats } from '@shared/api/requests/getRequests';
 import { updateRequestDetails } from '@shared/api/requests/updateRequestDetails';
 import { hasPermission } from '@shared/auth/permissions';
+import { ROLE } from '@shared/constants/roles';
 import { formatUnavailabilityDate, type UnavailabilityPeriodInfo } from '@shared/lib/unavailability';
 
 const POLL_INTERVAL_MS = 10000;
@@ -181,6 +182,7 @@ export const useRequestsPage = () => {
   );
 
   return {
+    canReviewInboundMail: session?.roleId === ROLE.SUPERADMIN && hasPermission(session, 'inbound_mail.read'),
     canCreateRequest,
     canEditOwner,
     errorMessage,

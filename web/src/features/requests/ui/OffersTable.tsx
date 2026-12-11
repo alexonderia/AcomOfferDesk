@@ -7,10 +7,10 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import HighlightOffOutlinedIcon from '@mui/icons-material/HighlightOffOutlined';
 import RemoveOutlinedIcon from '@mui/icons-material/RemoveOutlined';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
+import MarkEmailUnreadRounded from '@mui/icons-material/MarkEmailUnreadRounded';
 import { Box, ButtonBase, Chip, Collapse, Divider, MenuItem, Paper, Select, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import type { RequestDetailsOffer } from '@shared/api/requests/getRequestDetails';
-import { ContractorStatusPill } from '@features/contractors/components/contractorUi';
 import { TableTemplate, type TableTemplateColumn } from '@shared/components/TableTemplate';
 import { formatDate, formatAmount } from '@shared/lib/formatters';
 export type OfferDecisionStatus = 'accepted' | 'rejected' | '';
@@ -144,7 +144,6 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
         {
             label: 'Контрагент',
             content: (<Stack spacing={0.35}>
-          {offer.actions.view_contractor_info && offer.contractor_status ? <ContractorStatusPill value={offer.contractor_status} /> : null}
           {getCounterpartyInfo(offer).map((line) => (<Typography key={`ctr-${offer.offer_id}-${line}`} variant="body2">
               {line}
             </Typography>))}
@@ -382,9 +381,10 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
     const columns: TableTemplateColumn<RequestDetailsOffer>[] = [
         {
             id: 'status',
-            header: '',
-            minWidth: 56,
-            width: '56px',
+            header: 'Уведомление',
+            minWidth: 150,
+            width: '150px',
+            sticky: 'right',
             align: 'center',
             sortable: false,
             renderCell: (offer) => {
@@ -434,7 +434,6 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             renderCell: (offer) => {
                 const counterpartyInfo = getCounterpartyInfo(offer);
                 return (<Stack spacing={0.5}>
-            {offer.actions.view_contractor_info && offer.contractor_status ? <ContractorStatusPill value={offer.contractor_status} /> : null}
 
               {counterpartyInfo.map((item) => (<Typography key={item} variant="body2">
                 {item}
@@ -543,6 +542,8 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             }
         }
     ];
+    const notificationColumn = columns.shift();
+    if (notificationColumn) columns.push({ ...notificationColumn, headerIcon: <MarkEmailUnreadRounded sx={{ fontSize: 20 }} />, width: '48px', minWidth: 48 });
     return (<TableTemplate columns={columns} rows={offers} getRowId={(offer) => offer.offer_id} isLoading={isLoading} statusContent={statusContent} noRowsLabel="КП пока не получены." searchPlaceholder="Найти КП" onRowClick={(offer) => {
             if (canOpenOfferWorkspace(offer)) {
                 onOpenWorkspace(offer.offer_id);

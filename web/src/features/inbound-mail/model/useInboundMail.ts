@@ -88,7 +88,7 @@ export const useInboundMail = () => {
       if (active.current) (kind === 'assign' ? setAssignError : setDetailError)(getErrorMessage(err, 'Не удалось обработать письмо'));
     } finally { mutationBusy.current = false; if (active.current) setPending(false); }
   };
-  return { view, setView, items, loading, error, hasMore, reload: () => load(),
+  return { view, setView, items: [...items].sort((a, b) => Date.parse(b.received_at) - Date.parse(a.received_at) || b.id - a.id), loading, error, hasMore, reload: () => load(),
     loadMore: () => load(items.at(-1)?.id ?? 0), selectedId, detail, detailLoading, detailError,
     open: setSelectedId, close: () => { if (!mutationBusy.current) setSelectedId(null); },
     pending, assignOpen, query, setQuery, options, optionsLoading, selectedRequest, setSelectedRequest, assignError,

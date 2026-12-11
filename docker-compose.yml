@@ -52,6 +52,15 @@ services:
 
   backend:
     <<: *runtime-env
+    environment:
+      EMAIL_ENABLED: "${EMAIL_ENABLED:?Set EMAIL_ENABLED=true or EMAIL_ENABLED=false in the Compose env file}"
+      BUSINESS_EMAIL_ENABLED: "${BUSINESS_EMAIL_ENABLED:-${EMAIL_ENABLED}}"
+      MAIL_RECEIVER_ENABLED: ${MAIL_RECEIVER_ENABLED:-false}
+      MAIL_RECEIVER_SERVICE_TOKEN: ${MAIL_RECEIVER_SERVICE_TOKEN:-}
+      MAILBOX_KEY: ${MAILBOX_KEY:-primary}
+      IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
+      MAIL_MAX_MESSAGE_BYTES: ${MAIL_MAX_MESSAGE_BYTES:-20971520}
+      MAIL_ATTACHMENTS_PRECHECKED: ${MAIL_ATTACHMENTS_PRECHECKED:-false}
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -222,16 +231,67 @@ services:
     networks:
       - project_net
 
-  notifications_worker:
-    <<: *runtime-env
+  mail-receiver:
+    profiles: ["mail"]
     build:
       context: .
-      dockerfile: notifications_worker/Dockerfile
-    container_name: notifications_worker
+      dockerfile: mail_receiver/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      MAIL_RECEIVER_ENABLED: ${MAIL_RECEIVER_ENABLED:-false}
+      MAIL_RECEIVER_SERVICE_TOKEN: ${MAIL_RECEIVER_SERVICE_TOKEN:-}
+      MAIL_BACKEND_URL: http://backend:8000
+      MAILBOX_KEY: ${MAILBOX_KEY:-primary}
+      EMAIL_ADDRESS: ${EMAIL_ADDRESS:-}
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      IMAP_HOST: ${IMAP_HOST:-}
+      IMAP_PORT: ${IMAP_PORT:-993}
+      IMAP_USERNAME: ${IMAP_USERNAME:-}
+      IMAP_PASSWORD: ${IMAP_PASSWORD:-}
+      IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
+      MAIL_MAX_MESSAGE_BYTES: ${MAIL_MAX_MESSAGE_BYTES:-20971520}
+      REQUEST_MAILBOX_POLL_LIMIT: ${REQUEST_MAILBOX_POLL_LIMIT:-20}
+      REQUEST_MAILBOX_POLL_INTERVAL_SECONDS: ${REQUEST_MAILBOX_POLL_INTERVAL_SECONDS:-60}
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "mail_receiver.health"]
+      start_period: 90s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - project_net
+
+  mail-sender:
+    build:
+      context: .
+      dockerfile: mail_sender/Dockerfile
+    container_name: mail-sender
     restart: unless-stopped
     stop_grace_period: 30s
-    volumes:
-      - ./shared:/app/shared:ro
+    environment:
+      EMAIL_ENABLED: "${EMAIL_ENABLED:?Set EMAIL_ENABLED=true or EMAIL_ENABLED=false in the Compose env file}"
+      BUSINESS_EMAIL_ENABLED: "${BUSINESS_EMAIL_ENABLED:-${EMAIL_ENABLED}}"
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      EMAIL_ADDRESS: ${EMAIL_ADDRESS:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-AcomOfferDesk}
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURITY: ${SMTP_SECURITY:-auto}
+      EMAIL_DEDUP_TTL_SECONDS: ${EMAIL_DEDUP_TTL_SECONDS:-120}
+      EMAIL_SPAM_COOLDOWN_SECONDS: ${EMAIL_SPAM_COOLDOWN_SECONDS:-600}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -241,7 +301,7 @@ services:
         - CMD
         - python
         - -c
-        - "import pathlib; c=pathlib.Path('/proc/1/cmdline').read_bytes().replace(b'\\x00', b' ').decode(); raise SystemExit(0 if 'app.main' in c else 1)"
+        - "import pathlib; c=pathlib.Path('/proc/1/cmdline').read_bytes().replace(b'\\x00', b' ').decode(); raise SystemExit(0 if 'mail_sender.main' in c else 1)"
       interval: 30s
       timeout: 5s
       retries: 5

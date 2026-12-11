@@ -11,6 +11,7 @@ from shared.process_notifications import ProcessNotificationEvent
 from app.infrastructure.db import SessionLocal
 from app.repositories.files import FileRepository
 from app.repositories.inbound_offer_emails import InboundOfferEmailRepository
+from app.repositories.mailbox_sync import MailboxSyncRepository
 from app.repositories.economy_plans import EconomyPlanRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.company_contacts import CompanyContactRepository
@@ -39,6 +40,7 @@ class UnitOfWork:
         self.files: FileRepository | None = None
         self.offers: OfferRepository | None = None
         self.inbound_offer_emails: InboundOfferEmailRepository | None = None
+        self.mailbox_sync: MailboxSyncRepository | None = None
         self.feedback: FeedBackRepository | None = None
         self.notifications: NotificationRepository | None = None
         self.user_status_periods: UserStatusPeriodRepository | None = None
@@ -61,6 +63,7 @@ class UnitOfWork:
         self.files = FileRepository(self.session)
         self.offers = OfferRepository(self.session)
         self.inbound_offer_emails = InboundOfferEmailRepository(self.session)
+        self.mailbox_sync = MailboxSyncRepository(self.session)
         self.feedback = FeedBackRepository(self.session)
         self.notifications = NotificationRepository(self.session)
         self.user_status_periods = UserStatusPeriodRepository(self.session)

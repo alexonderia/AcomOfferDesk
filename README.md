@@ -7,7 +7,7 @@ AcomOfferDesk — внутренняя платформа для работы с
 - frontend: React SPA (`web`)
 - backend: FastAPI (`backend`)
 - auth: IAM, BFF-сессии и проверка доступа на backend; [режим без почты и пароли](docs/operations/no-mail-accounts.md)
-- infra runtime: Docker Compose (`gateway`, `rabbitmq`, `minio`, `notifications_worker`)
+- infra runtime: Docker Compose (`gateway`, `rabbitmq`, `minio`, `mail-sender`)
 - внешняя БД: `order_database` (отдельный репозиторий)
 
 ## Деплой на VPS (ветка `test`)

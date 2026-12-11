@@ -23,6 +23,7 @@ const AdminHierarchyPage = lazy(
 );
 const ContractorsPage = lazy(async () => ({ default: (await import('@pages/contractors/ContractorsPage')).ContractorsPage }));
 const FeedbackPage = lazy(async () => ({ default: (await import('@pages/feedback/FeedbackPage')).FeedbackPage }));
+const InboundMailPage = lazy(async () => ({ default: (await import('@pages/inbound-mail/InboundMailPage')).InboundMailPage }));
 const ProjectManagerDashboardPage = lazy(
   async () => ({ default: (await import('@pages/dashboard/ProjectManagerDashboardPage')).ProjectManagerDashboardPage })
 );
@@ -100,6 +101,9 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
                 }
               />
               <Route path="/offers/:id/workspace" element={<OfferWorkspacePage />} />
+              <Route path="/inbound-mail" element={<RoleRoute allowedRoles={[ROLE.ADMIN, ROLE.SUPERADMIN]}>
+                <RoleRoute allowedPermissions={['inbound_mail.read']}><InboundMailPage /></RoleRoute>
+              </RoleRoute>} />
               <Route
                 path="/admin"
                 element={

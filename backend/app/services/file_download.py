@@ -57,9 +57,16 @@ class FileDownloadService:
             else:
                 raise Forbidden("Каталог нормативов находится вне доступных подразделений")
         else:
+            mail_repo = getattr(uow, "inbound_offer_emails", None)
+            if mail_repo is not None and has_permission(current_user, PermissionCodes.INBOUND_MAIL_READ):
+                if await mail_repo.has_unassigned_file(file_id):
+                    from app.services.inbound_mail_review import InboundMailReviewService
+                    await InboundMailReviewService(uow).ensure_access(current_user)
+                    return db_file
             request_owner_user_id = await uow.requests.get_request_owner_id_by_request_file_id(file_id=file_id)
             offer_owner_user_id = await uow.offers.get_request_owner_id_by_offer_file_id(file_id=file_id)
-            if all(owner_id is None for owner_id in (request_owner_user_id, offer_owner_user_id)):
+            mail_owner_ids = await mail_repo.list_file_request_owner_ids(file_id) if mail_repo is not None else []
+            if all(owner_id is None for owner_id in (request_owner_user_id, offer_owner_user_id)) and not mail_owner_ids:
                 raise Forbidden("Insufficient permissions for file download")
 
             is_allowed = False
@@ -91,6 +98,9 @@ class FileDownloadService:
                 and _owner_in_standard_scope(offer_owner_user_id)
             ):
                 is_allowed = True
+
+            if not is_allowed and has_permission(current_user, PermissionCodes.OFFERS_WORKSPACE_READ):
+                is_allowed = any(_owner_in_standard_scope(owner_id) for owner_id in mail_owner_ids)
 
             if not is_allowed:
                 department_scope_owner_ids = await _resolve_department_owner_scope_ids_for_current_user(

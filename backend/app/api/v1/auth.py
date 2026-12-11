@@ -168,6 +168,7 @@ def _session_response(current_user: CurrentUser) -> AuthSessionResponse:
             onboarding_state=onboarding_state,
             permissions=sorted(current_user.permissions),
             email_enabled=settings.email_enabled,
+            business_email_enabled=settings.business_mail_enabled,
         )
     )
 

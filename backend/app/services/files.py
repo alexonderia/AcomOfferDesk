@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import logging
 import unicodedata
 from pathlib import Path
@@ -131,6 +132,21 @@ class FileService:
 
     async def create_offer_file(self, *, offer_id: int, upload: PreparedUpload) -> File:
         _ = offer_id
+        return await self._store(upload=upload)
+
+    def prepare_prechecked_mail_bytes(self, *, original_name: str, content_bytes: bytes,
+                                     mime_type: str) -> PreparedUpload:
+        """Trusted mail ingress only. HTTP uploads continue to use prepare_upload."""
+        if not settings.mail_attachments_prechecked:
+            raise Conflict("Предварительная проверка почтовых файлов не настроена")
+        name = self._sanitize_filename(original_name)
+        if "\\" in name or any(unicodedata.category(c).startswith("C") for c in name) or len(name) > 255:
+            raise Conflict("Недопустимое имя почтового файла")
+        if not content_bytes or len(content_bytes) > settings.max_upload_size_bytes:
+            raise Conflict("Недопустимый размер почтового файла")
+        return PreparedUpload(name, content_bytes, mime_type, hashlib.sha256(content_bytes).hexdigest())
+
+    async def create_inbound_email_file(self, *, upload: PreparedUpload) -> File:
         return await self._store(upload=upload)
 
 

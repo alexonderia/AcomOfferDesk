@@ -18,6 +18,7 @@ from app.core.notification_delivery import set_notification_sender
 from app.core.request_id import RequestIdMiddleware
 from app.api.v1 import router as v1_router
 from app.api.v1.auth import iam_bff_router
+from app.api.internal_mail import router as internal_mail_router
 from app.domain.exceptions import Conflict, Forbidden, NotFound, ServiceUnavailable, Unauthorized, UploadRejected
 from app.infrastructure.db import engine
 from app.infrastructure.email_delivery_consumer import EmailDeliveryConsumerRuntime
@@ -196,7 +197,9 @@ async def lifespan(_: FastAPI):
         logger.exception("Process notification consumer failed to start; backend will continue without it")
 
     task: asyncio.Task[None] | None = None
-    if is_leader and settings.email_enabled:
+    if settings.mail_receiver_enabled:
+        logger.info('Legacy request reply polling disabled: dedicated mail-receiver enabled')
+    elif is_leader and settings.email_enabled:
         task = asyncio.create_task(_request_reply_polling_worker(stop_event))
     elif not settings.email_enabled:
         logger.info('Request reply background task disabled: EMAIL_ENABLED=false')
@@ -245,6 +248,7 @@ if cors_allow_origins:
     )
 app.include_router(v1_router)
 app.include_router(iam_bff_router)
+app.include_router(internal_mail_router)
 
 
 @app.get("/health")

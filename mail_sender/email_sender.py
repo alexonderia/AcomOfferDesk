@@ -6,15 +6,17 @@ import hashlib
 import logging
 import mimetypes
 import os
+import re
 import smtplib
 import ssl
 import time
 from dataclasses import dataclass
 from collections.abc import Awaitable, Callable
 from email.message import EmailMessage
-from email.utils import formataddr
+from email.utils import formataddr, make_msgid, parseaddr
+from uuid import uuid4
 
-from shared.email_delivery import email_delivery_enabled
+from shared.email_delivery import business_email_delivery_enabled as email_delivery_enabled
 from shared.mail.auth import SmtpAuthenticator
 from shared.mail.settings import MailSettings
 from shared.mail.smtp import MailTransport, SmtpTransport
@@ -91,6 +93,9 @@ def _build_reply_to_address(from_address: str, from_name: str, reply_token: str 
         return formataddr((from_name, from_address))
 
     tagged = f"{local_part}+rt-{reply_token}@{domain_part}"
+    if len(f"{local_part}+rt-{reply_token}".encode("utf-8")) > 64:
+        # Full signed tokens stay in the body. Do not construct an invalid local part.
+        return formataddr((from_name, from_address))
     return formataddr((from_name, tagged))
 
 
@@ -165,6 +170,20 @@ async def send_email(
             safe_error_message="Отправка временно ограничена провайдером почты. Попробуйте позже.",
         )
 
+    from_address = str(payload.get("from_address") or mail.from_address)
+    from_name = str(payload.get("from_name") or mail.from_name)
+    token = str(payload.get("reply_token") or "")
+    if re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token):
+        domain = parseaddr(from_address)[1].partition("@")[2] or "localhost"
+        # UUID in id-right preserves uniqueness for identical request tokens.
+        # Message-ID is not a mailbox and does not have its 64-byte local limit.
+        message_id = f"<{token}@{uuid4().hex}.{domain}>"
+        if len(("Message-ID: " + message_id).encode("utf-8")) > 998:
+            return EmailSendResult(False, "REPLY_CODE_TOO_LONG",
+                "Код связи с заявкой слишком длинный для почтового заголовка")
+    else:
+        message_id = make_msgid()
+
     payload_fingerprint = _build_payload_fingerprint(payload)
     duplicate_until = _recent_payloads_until.get(payload_fingerprint)
     if duplicate_until is not None and duplicate_until > now_mono:
@@ -174,13 +193,11 @@ async def send_email(
         )
     _recent_payloads_until[payload_fingerprint] = now_mono + _DEDUP_TTL_SECONDS
 
-    from_address = str(payload.get("from_address") or mail.from_address)
-    from_name = str(payload.get("from_name") or mail.from_name)
-
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = formataddr((from_name, from_address))
     message["To"] = to_email
+    message["Message-ID"] = message_id
     message["Reply-To"] = _build_reply_to_address(from_address, from_name, payload.get("reply_token"))
 
     html_content = payload.get("html_content")
@@ -246,7 +263,9 @@ def build_email_sender(
     transport: MailTransport | None = None,
 ) -> Callable[[dict], Awaitable[EmailSendResult]]:
     """Build runtime dependencies once; delivery never receives credentials from RabbitMQ."""
-    mail = MailSettings.from_mapping() if mail is None else mail
+    if mail is None:
+        from dataclasses import replace
+        mail = replace(MailSettings.from_mapping(), enabled=email_delivery_enabled())
     if transport is None and (mail.smtp.is_configured or authenticator is not None):
         transport = SmtpTransport(mail.smtp, authenticator=authenticator)
     lock = asyncio.Lock()

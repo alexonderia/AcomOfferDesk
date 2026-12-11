@@ -51,6 +51,16 @@ async def test_retirement_preserves_email_sources_and_all_message_attachments(po
             assert await connection.fetchval("SELECT to_regclass($1)", table) is None
         # Creation after migration must not invoke removed trigger functions.
         await connection.execute("INSERT INTO offers(id_request,id_user) VALUES ('req','company')")
+        # Later mail-storage rollout preserves known source data, without inventing
+        # original MIME or per-email file ownership from old aggregate offer files.
+        for path in paths[paths.index(retirement) + 1:]:
+            await connection.execute(path.read_text(encoding="utf-8-sig"))
+        item = await connection.fetchrow("SELECT id,request_id,routing_status,message_id,body FROM inbound_offer_emails")
+        assert item["request_id"] == "req" and item["routing_status"] == "assigned"
+        assert item["message_id"] == "<unique@mail>" and item["body"] == "Первый ответ"
+        content = await connection.fetchrow("SELECT raw_mime,body_text FROM inbound_email_content WHERE email_id=$1", item["id"])
+        assert content["raw_mime"] is None and content["body_text"] == "Первый ответ"
+        assert await connection.fetchval("SELECT count(*) FROM inbound_email_files") == 0
     finally:
         if connection is not None:
             await connection.close()

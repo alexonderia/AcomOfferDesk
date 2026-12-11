@@ -134,6 +134,7 @@ class SystemStatusService:
                 cache_ttl_seconds=CACHE_TTL_SECONDS, probe_timeout_seconds=PROBE_TIMEOUT_SECONDS,
                 settings=RuntimeSettingsSchema(
                     environment=settings.app_env, email_enabled=settings.email_enabled,
+                    business_email_enabled=settings.business_mail_enabled, mail_receiver_enabled=settings.mail_receiver_enabled,
                     smtp_configured=settings.mail.smtp.is_configured,
                     imap_configured=settings.mail.imap.is_configured,
                     file_guard_enabled=settings.file_guard_enabled,

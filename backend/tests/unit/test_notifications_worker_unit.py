@@ -2,14 +2,22 @@ from __future__ import annotations
 
 import json
 import smtplib
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from email.message import EmailMessage
 
 import pytest
 
-from notifications_worker.app import consumers as worker_consumers
-from notifications_worker.app import email_sender as worker_email_sender
-from notifications_worker.app.email_sender import EmailSendResult
+from mail_sender import consumers as worker_consumers
+from mail_sender import email_sender as worker_email_sender
+from mail_sender.email_sender import EmailSendResult
 from shared.broker import RK_EMAIL
+
+
+def test_long_signed_code_is_not_used_as_invalid_reply_address_local_part():
+    reply_to = worker_email_sender._build_reply_to_address("offers@example.test", "Acom", "a" * 150)
+    assert "+rt-" not in reply_to
+    assert "offers@example.test" in reply_to
 
 
 class _FakeMessageProcess:
@@ -49,6 +57,63 @@ def _reset_worker_state(monkeypatch):
     monkeypatch.setenv("EMAIL_ADDRESS", "noreply@example.com")
     monkeypatch.setenv("EMAIL_APP_PASSWORD", "password")
     monkeypatch.setenv("EMAIL_FROM_NAME", "AcomOfferDesk")
+
+
+@pytest.mark.asyncio
+async def test_sender_factory_sends_business_mail_with_auth_mail_disabled(monkeypatch):
+    monkeypatch.setenv("EMAIL_ENABLED", "false")
+    monkeypatch.setenv("BUSINESS_EMAIL_ENABLED", "true")
+    transport = SimpleNamespace(send=AsyncMock())
+    sender = worker_email_sender.build_email_sender(transport=transport)
+    result = await sender({"to_email": "supplier@example.test", "subject": "Заявка", "text_content": "Текст"})
+    assert result.success
+    transport.send.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("header", ["In-Reply-To", "References"])
+async def test_reply_without_quote_routes_from_serialized_message_id(monkeypatch, header):
+    from email import message_from_bytes, policy
+    from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
+    from app.infrastructure.email.email_templates.request_notification_email import build_request_notification_email_payload
+    from app.infrastructure.email.email_templates.request_email_edit import apply_request_email_edit
+    from app.domain.request_email import RequestEmailOverride
+    from datetime import datetime
+
+    monkeypatch.setenv("BUSINESS_EMAIL_ENABLED", "true")
+    codec = ReplyTokenCodec(secret="header-routing-test-secret")
+    token = await codec.create_request_token(request_id="header-only-request", ttl_seconds=300)
+    payload = build_request_notification_email_payload(to_email="a@example.test", request_id="header-only-request",
+        description="Поставка", deadline_at=datetime(2030, 1, 1), reply_token=token)
+    edited = apply_request_email_edit(payload, RequestEmailOverride(payload.to_email, "Новая тема", "Изменённое письмо"))
+    assert token not in edited.text_content and token not in edited.html_content
+    transport = SimpleNamespace(send=AsyncMock())
+    sender = worker_email_sender.build_email_sender(transport=transport)
+    ids = []
+    for recipient in ["a@example.test", "b@example.test"]:
+        result = await sender(dict(to_email=recipient, subject=edited.subject,
+            text_content=edited.text_content, html_content=edited.html_content, reply_token=token))
+        assert result.success
+        sent = message_from_bytes(transport.send.call_args.args[0].as_bytes(), policy=policy.default)
+        ids.append(str(sent["Message-ID"]))
+        assert token not in sent.get_body(preferencelist=("plain",)).get_content()
+        reply = EmailMessage()
+        reply[header] = ids[-1]
+        reply.set_content("Ответ без цитаты и без кода в тексте")
+        assert await codec.extract_request_ids(message_from_bytes(reply.as_bytes(), policy=policy.default)) == {"header-only-request"}
+    assert ids[0] != ids[1]
+
+
+@pytest.mark.asyncio
+async def test_oversized_reply_header_is_rejected_without_sending_or_claiming_dedup(monkeypatch):
+    monkeypatch.setenv("BUSINESS_EMAIL_ENABLED", "true")
+    transport = SimpleNamespace(send=AsyncMock())
+    sender = worker_email_sender.build_email_sender(transport=transport)
+    payload = dict(to_email="a@example.test", subject="Тема", text_content="Текст", reply_token="a" * 1100 + ".signature")
+    for _ in range(2):
+        result = await sender(payload)
+        assert not result.success and result.safe_error_code == "REPLY_CODE_TOO_LONG"
+    transport.send.assert_not_awaited()
 
 
 @pytest.mark.asyncio

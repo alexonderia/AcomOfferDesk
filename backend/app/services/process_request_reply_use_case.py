@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from email.utils import parseaddr
 
 from app.core.config import settings
@@ -11,6 +12,8 @@ from app.infrastructure.email.factory import build_imap_inbox_service
 from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
 from shared.process_notifications import build_process_notification_event
 from app.services.files import FileService
+from app.domain.exceptions import Conflict, Forbidden
+from app.domain.policies import RequestPolicy
 
 logger = logging.getLogger("gunicorn.error")
 
@@ -28,8 +31,8 @@ class ProcessRequestReplyUseCase:
         self,
         *,
         uow_factory: type[UnitOfWork] = UnitOfWork,
-        inbox_service: IMAPInboxService,
-        reply_token_codec: ReplyTokenCodec,
+        inbox_service: IMAPInboxService | None,
+        reply_token_codec: ReplyTokenCodec | None,
     ) -> None:
         self._uow_factory = uow_factory
         self._inbox_service = inbox_service
@@ -48,6 +51,8 @@ class ProcessRequestReplyUseCase:
         )
 
     async def execute(self) -> ReplyProcessingResult:
+        if self._inbox_service is None:
+            raise RuntimeError("IMAP adapter is required for legacy polling")
         emails = await self._inbox_service.read_unseen()
         logger.info("Reply processing poll started: fetched_emails=%s", len(emails))
 
@@ -98,6 +103,93 @@ class ProcessRequestReplyUseCase:
             result.saved_files,
         )
         return result
+
+    async def route_registered_email(self, *, uow: UnitOfWork, incoming, message) -> bool:
+        """Caller holds the registered email lock and owns this transaction.
+
+        Resolve the request from the signed code, independently of its historic
+        recipient claim. Sender addresses determine the business contractor.
+        """
+        if incoming.routing_status != "unassigned" or incoming.offer_id is not None:
+            return False
+        incoming.updated_at = datetime.now(timezone.utc)
+        if str(message.get("Auto-Submitted", "")).strip().lower() == "auto-replied" or message.get_content_type() == "multipart/report":
+            incoming.routing_reason = "automatic_reply_or_delivery_report"
+            return False
+        if self._reply_token_codec is None:
+            incoming.routing_reason = "reply_code_not_configured"
+            return False
+        ids = await self._reply_token_codec.extract_request_ids(message)
+        if len(ids) != 1:
+            incoming.routing_reason = "ambiguous_request_codes" if ids else "request_code_missing_or_invalid"
+            return False
+        request_id = next(iter(ids))
+        return await self.assign_registered_email(uow=uow, incoming=incoming, request_id=request_id)
+
+    async def assign_registered_email(self, *, uow: UnitOfWork, incoming, request_id: str,
+                                      actor_user_id: str | None = None) -> bool:
+        """Reuse the same request/contractor/lifecycle rules for manual classification.
+
+        The caller authorizes manual actions, locks the email and owns the UoW.
+        """
+        request = await uow.requests.get_by_id(request_id=request_id)
+        if request is None:
+            incoming.routing_reason = "request_not_found"
+            return False
+        incoming.request_id = request_id
+        candidates = await uow.profiles.find_contractors_by_sender_email(
+            email=incoming.sender_email, contractor_role_id=settings.contractor_role_id)
+        sender_offer = await uow.offers.get_sender_offer(request_id=request_id, sender_email=incoming.sender_email)
+        contractor_id = sender_offer.id_user if sender_offer else (candidates[0][0] if len(candidates) == 1 else None)
+        if contractor_id is not None:
+            # Same lock ordering as profile status changes and offer acceptance.
+            await uow.users.lock_status_change(user_id=contractor_id)
+        await uow.requests.lock_offer_lifecycle(request_id=request_id)
+        request = await uow.requests.get_by_id(request_id=request_id)
+        if request is None or request.status not in {"open", "review"}:
+            incoming.routing_reason = "request_not_editable"
+            return False
+        owner = await uow.users.get_by_id(request.id_user)
+        if owner is None or not RequestPolicy.is_contractor_request_lifecycle_eligible(request_owner_role_id=owner.id_role):
+            incoming.routing_reason = "request_not_published"
+            return False
+        # Manual assignment/merge may have completed while this transaction
+        # waited for the request lock. Retry with the new contractor's user
+        # lock first; never reverse the established user -> request ordering.
+        sender_offer = await uow.offers.get_sender_offer(request_id=request_id, sender_email=incoming.sender_email)
+        resolved_contractor_id = sender_offer.id_user if sender_offer else (candidates[0][0] if len(candidates) == 1 else None)
+        if resolved_contractor_id != contractor_id:
+            raise Conflict("Привязка отправителя изменилась во время обработки. Повторите распределение")
+        if contractor_id is not None:
+            from app.services.offer_factory import build_offer_service
+            try:
+                await build_offer_service(uow).ensure_contractor_eligible_for_request(
+                    contractor_user_id=contractor_id, request=request)
+            except (Conflict, Forbidden):
+                incoming.routing_reason = "contractor_not_eligible"
+                return False
+            await uow.offers.lock_contractor_offer_creation(request_id=request_id, contractor_user_id=contractor_id)
+            offer = await uow.offers.get_current_contractor_offer(request_id=request_id, contractor_user_id=contractor_id)
+        else:
+            offer = sender_offer
+        is_new = offer is None
+        if is_new:
+            offer = await uow.offers.create(request_id=request_id, contractor_user_id=contractor_id)
+        changed_files = await uow.inbound_offer_emails.attach_files_to_offer(email_id=incoming.id, offer_id=offer.id)
+        incoming.offer_id, incoming.routing_status = offer.id, "assigned"
+        incoming.assignment_method = "manual" if actor_user_id is not None else "reply_code"
+        incoming.assigned_by = actor_user_id
+        incoming.assigned_at = datetime.now(timezone.utc)
+        incoming.routing_reason = None if contractor_id else ("contractor_ambiguous" if candidates else "contractor_not_found")
+        offer.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        uow.record_process_event(build_process_notification_event(
+            event_type="offer.created" if is_new else "offer.updated", actor_user_id=None,
+            entity_type="offer", entity_id=offer.id, request_id=request_id, offer_id=offer.id,
+            dedupe_key=f"inbound-email:{incoming.id}:assigned",
+            payload={"recipient_user_id": request.id_user, "offer_author_user_id": contractor_id,
+                     "changed_file_count": changed_files},
+        ))
+        return True
 
     async def _process_single_email(self, incoming: InboxEmail) -> tuple[bool, bool, int]:
         if not incoming.message_id:

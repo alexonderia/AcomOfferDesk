@@ -10,7 +10,18 @@ const serviceColors = { up: 'success', down: 'error', degraded: 'warning', disab
 
 const operatingModes = [
   {
+    emailEnabled: false,
+    businessEmailEnabled: true,
+    title: 'Бизнес-почта без парольных писем',
+    features: [
+      'Рассылка заявок и деловые уведомления включены отдельно.',
+      'Первоначальный пароль и его восстановление не отправляются по почте.',
+      'Приём ответов включается отдельно после настройки почтового ящика.',
+    ],
+  },
+  {
     emailEnabled: true,
+    businessEmailEnabled: undefined,
     title: 'Полный — с почтой',
     features: [
       'Разрешены почтовые уведомления, подтверждение почты и восстановление пароля письмом.',
@@ -20,6 +31,7 @@ const operatingModes = [
   },
   {
     emailEnabled: false,
+    businessEmailEnabled: false,
     title: 'Ограниченный — без почты',
     features: [
       'Почтовые уведомления, подтверждение почты и восстановление пароля письмом отключены.',
@@ -39,7 +51,9 @@ export const SystemStatusPage = () => {
   const config = data?.settings;
   const settings = config ? [
     ['Окружение', config.environment],
-    ['Работа с почтой', config.email_enabled ? 'Включена' : 'Отключена'],
+    ['Почта для доступа и паролей', config.email_enabled ? 'Включена' : 'Отключена'],
+    ['Бизнес-рассылка', (config.business_email_enabled ?? config.email_enabled) ? 'Включена' : 'Отключена'],
+    ['Приём ответов', config.mail_receiver_enabled ? 'Включён' : 'Отключён'],
     ['Создание сотрудников', config.email_enabled ? 'С настройкой доступа по почте' : 'С логином и начальным паролем'],
     ['SMTP', config.smtp_configured ? 'Настроен' : 'Не настроен'],
     ['Входящая почта (IMAP)', config.imap_configured ? 'Настроена' : 'Не настроена'],
@@ -85,7 +99,7 @@ export const SystemStatusPage = () => {
             <Typography component="h2" variant="subtitle1" sx={{
               fontWeight: 700
             }}>Режим работы</Typography>
-            <Typography variant="h6" sx={{ mt: 1 }}>{config.email_enabled ? 'С почтой' : 'Без почты (ограниченный)'}</Typography>
+            <Typography variant="h6" sx={{ mt: 1 }}>{config.email_enabled ? 'С почтой' : config.business_email_enabled ? 'Бизнес-почта' : 'Без почты (ограниченный)'}</Typography>
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>{config.email_enabled ? 'Почтовые операции разрешены настройкой приложения.' : 'Учётные записи и смена паролей работают без писем.'}</Typography>
@@ -114,7 +128,8 @@ export const SystemStatusPage = () => {
             }}>Доступные режимы работы</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
             {operatingModes.map((mode) => {
-              const active = mode.emailEnabled === config.email_enabled;
+              const active = mode.emailEnabled === config.email_enabled && (mode.businessEmailEnabled === undefined
+                || mode.businessEmailEnabled === (config.business_email_enabled ?? config.email_enabled));
               return (
                 <Box component="article" aria-label={mode.title} key={mode.title} sx={{ p: 2, border: '1px solid', borderColor: active ? 'primary.main' : 'divider', borderRadius: 1, bgcolor: active ? 'action.selected' : 'transparent' }}>
                   <Stack

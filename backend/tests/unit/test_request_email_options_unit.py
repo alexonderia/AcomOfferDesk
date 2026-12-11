@@ -1,4 +1,7 @@
 import pytest
+from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from pydantic import ValidationError
 
 from app.schemas.requests import RequestEmailOptionsPayload
@@ -37,3 +40,38 @@ def test_subject_edit_preserves_template_and_server_reply_footer():
     assert edited.html_content == payload.html_content
     assert edited.text_content == payload.text_content
     assert edited.reply_token == payload.reply_token
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("receiver_enabled", [True, False])
+async def test_external_recipient_gets_request_code_only_with_new_receiver(monkeypatch, receiver_enabled):
+    from app.core.config import settings
+    from app.infrastructure.email.reply_token_codec import ReplyTokenCodec
+    from app.services.send_request_notification_email import NotificationRecipient, SendRequestNotificationEmailUseCase
+
+    monkeypatch.setattr(settings, "email_enabled", True)
+    monkeypatch.setattr(settings, "mail_receiver_enabled", receiver_enabled)
+    monkeypatch.setattr(settings, "reply_email_token_secret", "test-request-reply-secret")
+    sender = SimpleNamespace(send_email=AsyncMock())
+    service = SendRequestNotificationEmailUseCase(
+        request_repository=SimpleNamespace(get_by_id=AsyncMock(return_value=SimpleNamespace(
+            id_user="owner", description="Закупка", deadline_at=datetime(2030, 1, 1)))),
+        profile_repository=SimpleNamespace(list_active_contractor_email_recipients=AsyncMock(return_value=[])),
+        users=None, email_service=sender, file_service=object(),
+    )
+    service._build_recipients = AsyncMock(return_value=[NotificationRecipient("external@example.test", None, False)])
+    service._build_request_attachments = AsyncMock(return_value=([], None))
+    preview = await service.preview(request_id="17", request_owner_user_id="owner", description="Закупка",
+        deadline_at=datetime(2030, 1, 1), attachments=[], additional_emails=["external@example.test"],
+        hidden_contractor_ids=[], include_verified_contractors=False)
+    assert "Код ответа будет добавлен" not in preview.messages[0].text_content
+    result = await service.execute(request_id="17", contractor_role_id=3, additional_emails=["external@example.test"])
+    assert result.expected_total == 1 and result.immediate_failure_count == 0
+    sent = sender.send_email.call_args.kwargs
+    if receiver_enabled:
+        claims = await ReplyTokenCodec(secret=settings.reply_email_token_secret).parse_token(sent["reply_token"])
+        assert claims.request_id == "17" and claims.user_id is None
+        assert sent["reply_token"] not in sent["text_content"]
+        assert sent["reply_token"] not in sent["html_content"]
+    else:
+        assert sent["reply_token"] is None

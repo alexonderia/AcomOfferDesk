@@ -410,7 +410,7 @@ export const CreateRequestPage = () => {
         const extractionIndices = snapshot.files.flatMap((file, index) => snapshot.extractionKeys.includes(getFileKey(file)) ? [index] : []);
         const publicSourceIndices = snapshot.files.flatMap((file, index) => snapshot.hiddenFileKeys.includes(getFileKey(file)) ? [] : [index]);
         const specification = await prepareRequestSpecification(normalizedRequestNumber, snapshot.files, extractionIndices, publicSourceIndices, signal);
-        const preview = session?.emailEnabled === false ? { messages: [], warnings: ['Почтовый сервис отключён. Письма не будут отправлены.'] } : await previewRequestEmails({
+        const preview = (session?.businessEmailEnabled ?? session?.emailEnabled) === false ? { messages: [], warnings: ['Почтовый сервис отключён. Письма не будут отправлены.'] } : await previewRequestEmails({
         request_id: normalizedRequestNumber,
         description: snapshot.description?.trim() || null,
         deadline_at: `${snapshot.deadlineAt}T23:59:59`,
@@ -883,7 +883,7 @@ export const CreateRequestPage = () => {
       {review ? <RequestEmailReviewDialog
         key={review.persistence?.id} editorKey={review.persistence?.editorKey} restored={review.restored}
         persistenceWarning={persistenceWarning} restoreError={restoreError} onRetryRestore={retryRestore}
-        additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={session?.emailEnabled !== false}
+        additionalEmails={review.snapshot.additionalEmails} onPreview={handlePreviewEmails} emailEnabled={(session?.businessEmailEnabled ?? session?.emailEnabled) !== false}
         creating preview={review.preview} fontStyles={review.fontStyles} isPending={isSubmittingRequest || isLoadingReview} onCancel={closeReview} onConfirm={handleConfirmCreation}
         pendingHint={showSlowFileCheckHint ? 'Проверка тяжёлых файлов может занять пару минут. Пожалуйста, не закрывайте страницу.' : undefined}
         localFiles={[...getPublicSourceFiles(review.snapshot), ...(review.snapshot.specification ? [review.snapshot.specification.file] : [])]}

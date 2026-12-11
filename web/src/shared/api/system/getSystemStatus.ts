@@ -17,6 +17,8 @@ export type SystemStatus = {
   settings: {
     environment: string;
     email_enabled: boolean;
+    business_email_enabled?: boolean;
+    mail_receiver_enabled?: boolean;
     smtp_configured: boolean;
     imap_configured: boolean;
     file_guard_enabled: boolean;

@@ -238,7 +238,7 @@ const OfferMobileCard = ({ offer, selectedStatus, statusOptions, acceptedOfferId
                   whiteSpace: 'normal',
                   wordBreak: 'break-word'
               }}>
-                    {offer.contractor_company_name ?? offer.contractor_full_name ?? `КП №${offer.offer_id}`}
+                    {offer.contractor_company_name ?? offer.contractor_full_name ?? (offer.contractor_user_id ? `КП №${offer.offer_id}` : 'Контрагент не определён')}
                   </Typography>
                   <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{`КП №${offer.offer_id}`}</Typography>
                 </Stack>
@@ -552,5 +552,5 @@ export const OffersTable = ({ offers, statusMap, acceptedOfferId, isLoading, err
             onChange: handleToggleAllOfferCards,
             openLabel: 'Раскрыть все',
             closeLabel: 'Свернуть все'
-        }} getCardPrimaryText={(offer) => offer.contractor_company_name ?? offer.contractor_full_name ?? `КП №${offer.offer_id}`} getCardSecondaryText={(offer) => `КП №${offer.offer_id}`} cardExcludedColumnIds={['status', 'statusSelect', 'communication']}/>);
+        }} getCardPrimaryText={(offer) => offer.contractor_company_name ?? offer.contractor_full_name ?? (offer.contractor_user_id ? `КП №${offer.offer_id}` : 'Контрагент не определён')} getCardSecondaryText={(offer) => `КП №${offer.offer_id}`} cardExcludedColumnIds={['status', 'statusSelect', 'communication']}/>);
 };

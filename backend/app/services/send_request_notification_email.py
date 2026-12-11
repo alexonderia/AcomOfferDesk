@@ -111,7 +111,7 @@ class SendRequestNotificationEmailUseCase:
                       attachments: list[EmailPreviewAttachment], additional_emails: list[str],
                       hidden_contractor_ids: list[str], include_verified_contractors: bool,
                       email_options: RequestEmailOptions | None = None) -> RequestEmailPreview:
-        if not settings.email_enabled:
+        if not settings.business_mail_enabled:
             return RequestEmailPreview([], ["Почтовый сервис отключён. Письма не будут отправлены."])
         recipients = await self._build_recipients(
             request_owner_user_id=request_owner_user_id,
@@ -124,7 +124,7 @@ class SendRequestNotificationEmailUseCase:
         options = email_options or RequestEmailOptions()
         recipients = [item for item in recipients if item.email not in options.excluded_emails]
         overrides = {item.to_email: item for item in options.overrides}
-        if not settings.reply_email_token_secret and any(item.is_verified_user for item in recipients):
+        if not settings.reply_email_token_secret and (settings.mail_receiver_enabled or any(item.is_verified_user for item in recipients)):
             return RequestEmailPreview([], ["Почтовая рассылка не настроена. Письма не будут отправлены."])
         warning = _attachment_warning(sum(item.size_bytes for item in attachments))
         selected = [] if warning else attachments
@@ -132,7 +132,8 @@ class SendRequestNotificationEmailUseCase:
         for recipient in recipients:
             payload = self._build_payload(
                 recipient=recipient, request_id=request_id, description=description, deadline_at=deadline_at,
-                reply_token="[Персональный код ответа будет добавлен при отправке]" if recipient.is_verified_user else None,
+                reply_token="[Код ответа будет добавлен при отправке]" if settings.mail_receiver_enabled else
+                    ("[Персональный код ответа будет добавлен при отправке]" if recipient.is_verified_user else None),
                 attachment_warning=warning,
             )
             payload = apply_request_email_edit(payload, overrides.get(recipient.email))
@@ -146,7 +147,10 @@ class SendRequestNotificationEmailUseCase:
             ))
         warnings = [warning] if warning else []
         if any(not recipient.is_verified_user for recipient in recipients):
-            warnings.append("Ответы с адресов без активной карточки контрагента поступят в почтовый ящик. Автоматическая привязка таких ответов к КП недоступна.")
+            warnings.append(
+                "Ответы с неизвестных адресов будут связаны с заявкой по коду. Контрагента в КП укажет ответственный."
+                if settings.mail_receiver_enabled else
+                "Ответы с адресов без активной карточки контрагента поступят в почтовый ящик. Автоматическая привязка таких ответов к КП недоступна.")
         excluded = sorted(set(email.strip().lower() for email in additional_emails) - {item.email for item in recipients} - set(options.excluded_emails))
         if excluded:
             warnings.append("Не включены в рассылку с учётом доступа и почтовых настроек: " + ", ".join(excluded))
@@ -165,7 +169,7 @@ class SendRequestNotificationEmailUseCase:
         include_verified_contractors: bool = True,
         email_options: RequestEmailOptions | None = None,
     ) -> EmailBatchDispatchResult:
-        if not settings.email_enabled:
+        if not settings.business_mail_enabled:
             return EmailBatchDispatchResult(operation_id=None, expected_total=0, immediate_failure_count=0, first_error_message=None)
         request = await self._request_repository.get_by_id(request_id=request_id)
         if request is None:
@@ -199,7 +203,7 @@ class SendRequestNotificationEmailUseCase:
             )
 
         reply_secret = settings.reply_email_token_secret
-        if not reply_secret and any(recipient.is_verified_user for recipient in recipients):
+        if not reply_secret and (settings.mail_receiver_enabled or any(recipient.is_verified_user for recipient in recipients)):
             return EmailBatchDispatchResult(
                 operation_id=None,
                 expected_total=0,
@@ -215,7 +219,9 @@ class SendRequestNotificationEmailUseCase:
 
         for recipient in recipients:
             reply_token: str | None = None
-            if token_codec is not None and recipient.is_verified_user and recipient.user_login is not None:
+            if token_codec is not None and settings.mail_receiver_enabled:
+                reply_token = await token_codec.create_request_token(request_id=request_id, ttl_seconds=settings.reply_email_ttl_seconds)
+            elif token_codec is not None and recipient.is_verified_user and recipient.user_login is not None:
                 reply_token = await token_codec.create_token(
                     request_id=request_id,
                     user_id=recipient.user_login,

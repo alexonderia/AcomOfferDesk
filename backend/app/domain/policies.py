@@ -652,6 +652,13 @@ class RequestPolicy:
 
 class OfferPolicy:
     @staticmethod
+    def can_assign_contractor(current_user: CurrentUser, *, request_owner_user_id: str) -> bool:
+        return (current_user.status == "active" and current_user.user_id == request_owner_user_id
+                and current_user.role_id != settings.contractor_role_id
+                and has_permission(current_user, PermissionCodes.OFFERS_UPDATE)
+                and has_permission(current_user, PermissionCodes.OFFERS_DETAILS_UPDATE))
+
+    @staticmethod
     def can_view_contractor_info(current_user: CurrentUser, *, contractor_user_id: str) -> bool:
         return _is_allowed(
             lambda: OfferPolicy.ensure_can_view_contractor_info(
@@ -673,7 +680,7 @@ class OfferPolicy:
     def can_manage_offer(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
     ) -> bool:
         return _is_allowed(
@@ -688,7 +695,7 @@ class OfferPolicy:
     def ensure_can_manage_offer(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
     ) -> None:
 
@@ -699,7 +706,7 @@ class OfferPolicy:
     def can_access_offer_workspace(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
     ) -> bool:
         return _is_allowed(
             lambda: OfferPolicy.ensure_can_access_offer_workspace(
@@ -712,7 +719,7 @@ class OfferPolicy:
     def ensure_can_access_offer_workspace(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
     ) -> None:
         require_permission(
             current_user,

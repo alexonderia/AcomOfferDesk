@@ -104,9 +104,9 @@ class OfferActionBuilder:
     def build(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
-        contractor_user_id: str,
+        contractor_user_id: str | None,
         offer_status: str,
         can_manage_in_scope: bool,
         request_status: str | None = None,
@@ -149,11 +149,14 @@ class OfferActionBuilder:
             can_reject_in_scope = can_manage_request_offer
         can_mutate_offer = request_status not in {"closed", "cancelled"} and offer_status != "deleted"
         return OfferActionsSchema(
+            can_view_emails=OfferPolicy.can_access_offer_workspace(current_user, offer_owner_user_id=offer_owner_user_id),
+            can_assign_contractor=(contractor_user_id is None and can_mutate_offer
+                and OfferPolicy.can_assign_contractor(current_user, request_owner_user_id=request_owner_user_id)),
             can_open_workspace=OfferPolicy.can_access_offer_workspace(
                 current_user,
                 offer_owner_user_id=offer_owner_user_id,
             ),
-            can_view_contractor_info=OfferPolicy.can_view_contractor_info(
+            can_view_contractor_info=contractor_user_id is not None and OfferPolicy.can_view_contractor_info(
                 current_user,
                 contractor_user_id=contractor_user_id,
             ),
@@ -171,6 +174,7 @@ class OfferActionBuilder:
             and can_mutate_offer,
             can_accept=(
                 can_accept_in_scope
+                and contractor_user_id is not None
                 and contractor_status == "active"
                 and offer_status != "accepted"
                 and not has_other_accepted_offer
@@ -352,7 +356,7 @@ class ContractorActionBuilder:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedOfferActionContext:
-    offer_owner_user_id: str
+    offer_owner_user_id: str | None
     request_owner_user_id: str
     request_id: str
     can_manage_request_in_scope: bool
@@ -380,7 +384,7 @@ class OfferActionResolver:
         *,
         current_user: CurrentUser,
         request_owner_user_id: str,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         status: str,
     ) -> bool:
         users = self._users
@@ -444,8 +448,8 @@ class OfferActionResolver:
         request = await self._requests.get_by_id(request_id=offer.id_request)
         if request is None:
             raise NotFound("Request not found")
-        offer_owner = await self._users.get_by_id(user_id=offer.id_user)
-        if offer_owner is None:
+        offer_owner = await self._users.get_by_id(user_id=offer.id_user) if offer.id_user is not None else None
+        if offer.id_user is not None and offer_owner is None:
             raise NotFound("Offer owner not found")
 
         staff_scope = StaffAccessScopeService(self._users)
@@ -489,7 +493,7 @@ class OfferActionResolver:
             has_department_offer_update_scope=has_department_offer_update_scope,
             can_accept_in_scope=can_accept_in_scope,
             can_reject_in_scope=can_reject_in_scope,
-            contractor_status=offer_owner.status,
+            contractor_status=offer_owner.status if offer_owner is not None else None,
         )
         return ResolvedOfferActionContext(
             offer_owner_user_id=offer.id_user,

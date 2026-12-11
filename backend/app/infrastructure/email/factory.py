@@ -11,7 +11,7 @@ from shared.mail.smtp import MailTransport, SmtpTransport
 def build_queued_email_sender() -> QueuedEmailSender:
     return QueuedEmailSender(
         from_address=settings.email_address, from_name=settings.email_from_name,
-        enabled=lambda: settings.email_enabled,
+        enabled=lambda: settings.business_mail_enabled,
     )
 
 

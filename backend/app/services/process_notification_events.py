@@ -183,8 +183,8 @@ class ProcessNotificationEventHandler:
         body = f'Контрагент «{payload.get("company_name", "Контрагент")}» {action} «{payload.get("unit_name", "") }».'
         preferences = UserNotificationPreferencesService(
             uow.user_contact_channels, uow.user_notification_preferences, profiles=uow.profiles,
-        ) if settings.email_enabled else None
-        sender = build_queued_email_sender() if settings.email_enabled else None
+        ) if settings.business_mail_enabled else None
+        sender = build_queued_email_sender() if settings.business_mail_enabled else None
         for user_id in recipients:
             user = await uow.users.get_by_id(user_id)
             if user is None or user.status != "active":

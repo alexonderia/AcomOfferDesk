@@ -15,6 +15,8 @@ class RequestActionsSchema(BaseModel):
 
 
 class OfferActionsSchema(BaseModel):
+    can_view_emails: bool = False
+    can_assign_contractor: bool = False
     can_open_workspace: bool = False
     can_view_contractor_info: bool = False
     can_edit_amount: bool = False

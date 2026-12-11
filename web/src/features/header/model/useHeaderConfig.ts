@@ -19,6 +19,7 @@ export const useHeaderConfig = () => {
     const canRegisterUser = hasPermission(session, 'users.create');
     const canManageNormativeFiles = (hasPermission(session, 'normative_files.manage') || hasPermission(session, 'normative_files.read'));
     const canViewFeedback = hasPermission(session, 'feedback.read');
+    const canViewInboundMail = hasPermission(session, 'inbound_mail.read');
     const canViewDashboardProcess = hasPermission(session, 'dashboard.process.read')
         || hasPermission(session, 'department.dashboard.read');
     const canViewDashboardSavings = hasPermission(session, 'dashboard.savings.read')
@@ -104,6 +105,7 @@ export const useHeaderConfig = () => {
         canOpenContractorsPage,
         canManageNormativeFiles,
         canViewFeedback,
+        canViewInboundMail,
         canViewDashboardProcess,
         canViewDashboardSavings,
         canViewDashboardPlans,
@@ -136,6 +138,7 @@ export const useHeaderConfig = () => {
         canOpenContractorsPage,
         canManageNormativeFiles,
         canViewFeedback,
+        canViewInboundMail,
         canViewDashboardProcess,
         canViewDashboardSavings,
         canViewDashboardPlans,

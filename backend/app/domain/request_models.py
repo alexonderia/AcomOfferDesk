@@ -87,7 +87,7 @@ class RequestListItem:
 @dataclass(frozen=True)
 class OfferItem:
     offer_id: int
-    contractor_user_id: str
+    contractor_user_id: str | None
     status: str
     status_label: str
     offer_amount: float | None

@@ -15,6 +15,8 @@
 - [Frontend: компоненты, состояние, типы и UI](development/frontend-guidelines.md)
 - [Обратная связь: форма, автор, вложения и просмотр](development/feedback.md)
 - [Жизненный цикл заявок и КП](development/request-offer-lifecycle.md)
+- [Целевые правила приёма писем, распределения и изменений БД](development/inbound-mail-processing.md)
+- [Интеграция входящей почты и локальное обновление контейнеров, 2026-12-11](reports/2026-12-11-inbound-mail-integration.md)
 - [Выделение спецификации из договора и закрытые исходники](development/request-specification.md)
 - [Тестирование: команды, каталог, покрытие и smoke](development/testing-strategy.md)
 - [Повторяемая ручная регрессия](qa/manual-regression.md)
@@ -32,6 +34,7 @@
 ## Эксплуатация
 
 - [Окружения и compose](operations/environments.md)
+- [Локальный SMTP/IMAP-стенд и ручная проверка писем](operations/mail-test-lab.md)
 - [Эксплуатация IAM и ротация ключей](iam/operations.md)
 - [Backup и restore IAM](iam/backup-restore.md)
 - [Миграция локальных тестовых IAM-аккаунтов](iam/local-account-migration.md)

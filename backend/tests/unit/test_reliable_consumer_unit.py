@@ -71,8 +71,8 @@ async def test_retry_preserves_original_business_route():
 
 @pytest.mark.asyncio
 async def test_successful_smtp_with_failed_result_publish_is_not_sent_again(monkeypatch):
-    from notifications_worker.app import consumers
-    from notifications_worker.app.email_sender import EmailSendResult
+    from mail_sender import consumers
+    from mail_sender.email_sender import EmailSendResult
     send = AsyncMock(return_value=EmailSendResult(True))
     monkeypatch.setattr(consumers,"send_email",send)
     monkeypatch.setattr(consumers,"publish_email_delivery_result",AsyncMock(side_effect=ConnectionError()))

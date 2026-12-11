@@ -55,6 +55,8 @@ export type OfferWorkspace = {
 
 type ApiOfferItem = Omit<WorkspaceOfferItem, 'actions' | 'files'> & {
   actions?: {
+    can_assign_contractor?: boolean;
+    can_view_emails?: boolean;
     can_open_workspace?: boolean;
     can_view_contractor_info?: boolean;
     can_edit_amount?: boolean;
@@ -99,7 +101,7 @@ type ApiResponse = {
       company_mail: string | null;
       address: string | null;
       note: string | null;
-    };
+    } | null;
   };
 };
 

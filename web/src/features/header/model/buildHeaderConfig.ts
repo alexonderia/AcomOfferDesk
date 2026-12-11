@@ -10,6 +10,7 @@ type BuildHeaderConfigArgs = {
     canOpenContractorsPage: boolean;
     canManageNormativeFiles: boolean;
     canViewFeedback: boolean;
+    canViewInboundMail?: boolean;
     canViewDashboardProcess: boolean;
     canViewDashboardSavings: boolean;
     canViewDashboardPlans: boolean;
@@ -616,6 +617,7 @@ const resolveActiveTab = (args: BuildHeaderConfigArgs, config: HeaderConfig): st
     const { pathname } = args;
     if (pathname === '/admin/system' && args.roleId === ROLE.SUPERADMIN) return 'system';
     if (pathname.startsWith('/feedback') && args.canViewFeedback) return 'feedback-inbox';
+    if (pathname.startsWith('/inbound-mail') && args.canViewInboundMail) return 'inbound-mail';
     if (pathname.startsWith('/contractors') && args.canOpenContractorsPage) {
         return config.tabs.some((tab) => tab.key === 'users') ? 'users' : 'contractors';
     }
@@ -640,12 +642,17 @@ export const buildHeaderConfig = (args: BuildHeaderConfigArgs): HeaderConfig => 
     const contractorsInUsers = config.tabs.some((tab) => tab.key === 'users');
     const showSeparateContractors = args.canOpenContractorsPage && !contractorsInUsers;
     const sidebarItems = [...(config.sidebarItems ?? [])];
+    if (args.canViewInboundMail && (args.roleId === ROLE.ADMIN || args.roleId === ROLE.SUPERADMIN)) {
+        sidebarItems.push({ key: 'inbound-mail', label: 'Входящая почта', to: '/inbound-mail' });
+    }
     if (showSeparateContractors && !config.tabs.some((tab) => tab.key === 'contractors')
         && !sidebarItems.some((item) => item.key === 'contractors')) {
         sidebarItems.push({ key: 'contractors', label: LABELS.contractors, to: '/contractors' });
     }
     const mobileNavItems = config.mobileNavItems ?? [];
     const catalogLinks: HeaderMobileNavItem[] = [
+        ...(args.canViewInboundMail && (args.roleId === ROLE.ADMIN || args.roleId === ROLE.SUPERADMIN)
+            ? [{ key: 'inbound-mail', label: 'Входящая почта', to: '/inbound-mail' }] : []),
         ...(showSeparateContractors && !mobileNavItems.some((item) => item.key === 'contractors')
             ? [{ key: 'contractors', label: LABELS.contractors, to: '/contractors' }] : []),
         ...(args.canManageNormativeFiles && !mobileNavItems.some((item) => item.key === 'normative')

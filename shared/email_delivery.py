@@ -24,6 +24,14 @@ def email_delivery_enabled(values: Mapping[str, object] | None = None) -> bool:
     raise ValueError("EMAIL_ENABLED must be a boolean")
 
 
+def business_email_delivery_enabled(values: Mapping[str, object] | None = None) -> bool:
+    values = os.environ if values is None else values
+    configured = values.get("BUSINESS_EMAIL_ENABLED")
+    if configured is None or str(configured).strip() == "":
+        return email_delivery_enabled(values)
+    return email_delivery_enabled({"EMAIL_ENABLED": configured})
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 

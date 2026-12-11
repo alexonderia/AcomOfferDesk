@@ -163,6 +163,15 @@ consume them.
   tokens do not rest in RabbitMQ. Setup delivery happens before the local binding commit,
   so a sanitized SMTP failure rolls back that binding and an idempotent retry can issue a
   replacement action token for the same IAM account.
+- Целевое уточнение от 2026-12-10: формирование и инициирование отправки писем
+  установки/сброса пароля в будущем переносятся в IAM. Этот этап отложен: сейчас
+  доступ остаётся без почтовой установки/восстановления пароля, со сменой пароля
+  внутри системы. Подключение бизнес-почты не должно включать почтовые auth-сценарии.
+  Описанная выше прямая SMTP-отправка
+  из backend пока остаётся текущей реализацией. Границы и рекомендуемый путь доставки
+  определены в [почтовом контракте](../development/notification-service.md#согласованное-направление-mail-sender-и-mail-receiver).
+  Перенос должен сохранить безопасную обработку ошибок, идемпотентный повтор,
+  согласованность локальной привязки и режим без почты; реализация ещё не выполнена.
 - Acom and IAM use separate databases. The IAM schema has these ten tables:
   `accounts`, `account_credentials`, `roles`, `permissions`, `role_permissions`,
   `account_permission_grants`, `auth_sessions`, `authorization_codes`, `auth_action_tokens`, `auth_audit_log`.

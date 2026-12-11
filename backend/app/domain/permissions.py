@@ -39,6 +39,8 @@ class PermissionCodes:
     OFFERS_DETAILS_UPDATE = "offers.details.update"
     OFFERS_STATUS_UPDATE = "offers.status.update"
     OFFERS_CONTRACTOR_INFO_READ = "offers.contractor_info.read"
+    INBOUND_MAIL_READ = "inbound_mail.read"
+    INBOUND_MAIL_CLASSIFY = "inbound_mail.classify"
     FEEDBACK_READ = "feedback.read"
     FEEDBACK_CREATE = "feedback.create"
     DASHBOARD_PROCESS_READ = "dashboard.process.read"
@@ -140,6 +142,9 @@ def get_role_permissions_map() -> dict[int, frozenset[str]]:
         settings.admin_role_id: frozenset(
             common_permissions
             | {
+                PermissionCodes.INBOUND_MAIL_READ,
+                PermissionCodes.INBOUND_MAIL_CLASSIFY,
+                PermissionCodes.FILES_DOWNLOAD,
                 PermissionCodes.USERS_READ,
                 PermissionCodes.USERS_CREATE,
                 PermissionCodes.USERS_REGISTRATION_APPROVE,

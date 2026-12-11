@@ -15,6 +15,8 @@ type BackendRequestActionFlags = {
 };
 
 type BackendOfferActionFlags = {
+  can_assign_contractor?: boolean;
+  can_view_emails?: boolean;
   can_open_workspace?: boolean;
   can_view_contractor_info?: boolean;
   can_edit_amount?: boolean;
@@ -56,6 +58,8 @@ export type RequestActions = {
 };
 
 export type OfferActions = {
+  assign_contractor?: boolean;
+  view_emails?: boolean;
   open_workspace: boolean;
   view_contractor_info: boolean;
   edit_amount: boolean;
@@ -97,6 +101,8 @@ export const normalizeRequestActions = (actions?: BackendRequestActionFlags): Re
 });
 
 export const normalizeOfferActions = (actions?: BackendOfferActionFlags): OfferActions => ({
+  assign_contractor: Boolean(actions?.can_assign_contractor),
+  view_emails: Boolean(actions?.can_view_emails),
   open_workspace: Boolean(actions?.can_open_workspace),
   view_contractor_info: Boolean(actions?.can_view_contractor_info),
   edit_amount: Boolean(actions?.can_edit_amount),

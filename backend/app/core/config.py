@@ -43,6 +43,7 @@ class Settings(BaseSettings):
             "EMAIL_FROM_NAME": self.email_from_name,
             "EMAIL_APP_PASSWORD": self.email_app_password,
             "SMTP_HOST": self.smtp_host,
+            "SMTP_USERNAME": self.smtp_username,
             "SMTP_PORT": self.smtp_port,
             "SMTP_SECURITY": self.smtp_security,
             "IMAP_HOST": self.imap_host,
@@ -105,10 +106,16 @@ class Settings(BaseSettings):
     public_backend_base_url: str | None = Field(default=None, validation_alias="PUBLIC_BACKEND_BASE_URL")
     web_base_url: str | None = Field(default=None, validation_alias="WEB_BASE_URL")
     email_enabled: bool = Field(default=True, validation_alias="EMAIL_ENABLED")
+    business_email_enabled: bool | None = Field(default=None, validation_alias="BUSINESS_EMAIL_ENABLED")
+
+    @property
+    def business_mail_enabled(self) -> bool:
+        return self.email_enabled if self.business_email_enabled is None else self.business_email_enabled
     email_address: str = Field(default="", validation_alias="EMAIL_ADDRESS")
     email_from_name: str = Field(default="AcomOfferDesk", validation_alias="EMAIL_FROM_NAME")
     email_app_password: str = Field(default="", validation_alias="EMAIL_APP_PASSWORD")
     smtp_host: str = Field(default="", validation_alias="SMTP_HOST")
+    smtp_username: str = Field(default="", validation_alias="SMTP_USERNAME")
     smtp_port: int = Field(default=465, validation_alias="SMTP_PORT")
     smtp_security: str = Field(default="auto", validation_alias="SMTP_SECURITY")
     rabbitmq_url: str = Field(default="amqp://guest:guest@rabbitmq:5672/", validation_alias="RABBITMQ_URL")
@@ -133,6 +140,11 @@ class Settings(BaseSettings):
         validation_alias="IMAP_PASSWORD",
     )
     imap_mailbox: str = Field(default="INBOX", validation_alias="IMAP_MAILBOX")
+    mail_receiver_enabled: bool = Field(default=False, validation_alias="MAIL_RECEIVER_ENABLED")
+    mail_receiver_service_token: str = Field(default="", validation_alias="MAIL_RECEIVER_SERVICE_TOKEN", repr=False)
+    mailbox_key: str = Field(default="primary", validation_alias="MAILBOX_KEY")
+    mail_max_message_bytes: int = Field(default=20971520, ge=1, le=104857600, validation_alias="MAIL_MAX_MESSAGE_BYTES")
+    mail_attachments_prechecked: bool = Field(default=False, validation_alias="MAIL_ATTACHMENTS_PRECHECKED")
     request_mailbox_poll_limit: int = Field(default=20, validation_alias="REQUEST_MAILBOX_POLL_LIMIT")
     request_mailbox_poll_interval_seconds: int = Field(
         default=60,
@@ -197,6 +209,8 @@ class Settings(BaseSettings):
     def _normalize(self) -> "Settings":
         if self.email_enabled and not (self.mail.smtp.is_configured and self.email_verification_secret):
             raise ValueError("Email configuration is required when EMAIL_ENABLED=true")
+        if self.business_mail_enabled and not self.mail.smtp.is_configured:
+            raise ValueError("SMTP configuration is required when BUSINESS_EMAIL_ENABLED=true")
         self.app_env = self.app_env.strip().lower() or "development"
         self.superadmin_role_id = 1
         self.admin_role_id = 2

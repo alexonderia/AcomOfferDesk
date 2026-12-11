@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.auth_models import UserAuthAccount, UserContactChannel
-from app.models.orm_models import File, Offer, OfferFile, Request, User
+from app.models.orm_models import File, InboundOfferEmail, Offer, OfferFile, Request, User
 
 
 class OfferRepository:
     def __init__(self, session: AsyncSession):
         self._session = session
 
-    async def create(self, *, request_id: str, contractor_user_id: str, offer_amount: float | None = None) -> Offer:
+    async def create(self, *, request_id: str, contractor_user_id: str | None, offer_amount: float | None = None) -> Offer:
         offer = Offer(id_request=request_id, id_user=contractor_user_id, offer_amount=offer_amount)
         self._session.add(offer)
         await self._session.flush()
@@ -69,6 +69,24 @@ class OfferRepository:
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
+
+    async def get_current_contractor_offer(self, *, request_id: str, contractor_user_id: str) -> Offer | None:
+        return await self._session.scalar(select(Offer).where(
+            Offer.id_request == request_id, Offer.id_user == contractor_user_id, Offer.status != "deleted",
+        ).order_by(Offer.created_at.desc(), Offer.id.desc()).limit(1))
+
+    async def get_sender_offer(self, *, request_id: str, sender_email: str) -> Offer | None:
+        if not sender_email:
+            return None
+        return await self._session.scalar(select(Offer).join(InboundOfferEmail, InboundOfferEmail.offer_id == Offer.id).where(
+            Offer.id_request == request_id, Offer.status != "deleted",
+            InboundOfferEmail.routing_status == "assigned",
+            InboundOfferEmail.sender_email == sender_email,
+        ).order_by(Offer.created_at.desc(), Offer.id.desc()).limit(1).execution_options(populate_existing=True))
+
+    async def move_file_links(self, *, source_offer_id: int, target_offer_id: int) -> None:
+        from sqlalchemy import update
+        await self._session.execute(update(OfferFile).where(OfferFile.id_offer == source_offer_id).values(id_offer=target_offer_id))
 
     async def list_offer_files(self, *, offer_id: int) -> list[File]:
         stmt: Select[tuple[File]] = (

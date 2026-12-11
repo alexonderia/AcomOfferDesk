@@ -50,7 +50,7 @@ cd /opt/acome-offer-desk
 docker compose up -d --force-recreate --no-deps gateway
 ```
 
-Скрипт **`scripts/install-order-database-vps.sh`** после обновления **`DATABASE_URL`** пересоздаёт **`backend`**, **`notifications_worker`** и **`gateway`**.
+Скрипт **`scripts/install-order-database-vps.sh`** после обновления **`DATABASE_URL`** пересоздаёт **`backend`**, **`mail-sender`** и **`gateway`**.
 
 **На будущее:** в `nginx.conf` шлюза — **`resolver 127.0.0.11`** и **`proxy_pass` через переменную**, чтобы имя **`backend`** резолвилось заново.
 
@@ -86,9 +86,9 @@ proxy_read_timeout 86400;
 
 ## Почта не уходит
 
-**Не задавать** **`SMTP_HOST=127.0.0.1`** в корневом **`.env`** для контейнеров — это не хост VPS. Для Яндекса: **`smtp.yandex.com`**, порт **465**, затем **`docker compose up -d --force-recreate backend notifications_worker`** (при необходимости и **`gateway`**).
+**Не задавать** **`SMTP_HOST=127.0.0.1`** в корневом **`.env`** для контейнеров — это не хост VPS. Для Яндекса: **`smtp.yandex.com`**, порт **465**, затем **`docker compose up -d --force-recreate backend mail-sender`** (при необходимости и **`gateway`**).
 
-Если в логах **`notifications_worker`** — **`SMTPAuthenticationError: 535`** — проверьте **`EMAIL_ADDRESS`**: реальный ящик (например **`@yandex.ru`**), не **`noreply@localhost`**, и **`EMAIL_APP_PASSWORD`** — пароль приложения для этого ящика.
+Если в логах **`mail-sender`** — **`SMTPAuthenticationError: 535`** — проверьте **`EMAIL_ADDRESS`**: реальный ящик (например **`@yandex.ru`**), не **`noreply@localhost`**, и **`EMAIL_APP_PASSWORD`** — пароль приложения для этого ящика.
 
 Если в логах **`backend`** сообщение про отключённый IMAP — задать **`IMAP_HOST`**, **`IMAP_PORT`** по шаблону в **`.env.example`**.
 

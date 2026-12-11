@@ -14,7 +14,7 @@ from pydantic import Json
 from app.api.action_flags import OfferActionBuilder, RequestActionBuilder
 from app.api.dependencies import get_current_user, get_uow
 from app.core.config import settings
-from app.core.email_mode import ensure_email_enabled
+from app.core.email_mode import ensure_business_email_enabled
 from app.core.uow import UnitOfWork
 from app.domain.authorization import has_permission
 from app.domain.exceptions import Forbidden, NotFound
@@ -738,7 +738,7 @@ async def preview_request_email_notifications(
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> RequestEmailPreviewResponse:
-    ensure_email_enabled()
+    ensure_business_email_enabled()
     async with uow:
         service = _build_request_service(uow, email_notifications=EmailNotificationService(
             uow.profiles, uow.requests, uow.users, uow.files))
@@ -755,7 +755,7 @@ async def send_request_email_notifications(
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> RequestEmailNotificationResponse:
-    ensure_email_enabled()
+    ensure_business_email_enabled()
     async with uow:
         email_notifications = EmailNotificationService(
             uow.profiles,

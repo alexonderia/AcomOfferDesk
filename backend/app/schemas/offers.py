@@ -76,7 +76,33 @@ class OfferWorkspaceSchema(BaseModel):
     request: OfferWorkspaceRequestSchema
     offer: OfferWorkspaceOfferSchema
     offers: list[OfferWorkspaceOfferListItemSchema]
-    contractor: ContractorInfoSchema
+    contractor: ContractorInfoSchema | None
+
+
+class OfferContractorAssignmentPayload(BaseModel):
+    contractor_user_id: str = Field(min_length=1)
+
+
+class OfferContractorAssignmentResponse(BaseModel):
+    offer_id: int
+    merged_from_offer_id: int | None = None
+
+
+class OfferEmailSummarySchema(BaseModel):
+    id: int
+    sender_email: str
+    subject: str
+    received_at: datetime
+
+
+class OfferEmailListResponse(BaseModel):
+    items: list[OfferEmailSummarySchema]
+    has_more: bool
+
+
+class OfferEmailDetailResponse(BaseModel):
+    body: str
+    files: list[RequestFileSchema]
 
 
 class OfferWorkspaceResponse(BaseModel):

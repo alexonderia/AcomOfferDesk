@@ -6,11 +6,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.orm_models import Profile, Role, Unit, UnitMember, User
+from app.models.auth_models import UserAuthAccount
 
 
 class UnitRepository:
     def __init__(self, session: AsyncSession):
         self._session = session
+
+    async def list_active_bound_members(self) -> list[tuple[str, str, int]]:
+        """Candidate identities only; verified IAM roles are checked by the service."""
+        rows = await self._session.execute(select(
+            User.id, UserAuthAccount.external_subject_id, Unit.id,
+        ).join(UnitMember, UnitMember.id_user == User.id)
+          .join(Unit, Unit.id == UnitMember.id_unit)
+          .join(UserAuthAccount, UserAuthAccount.id_user == User.id)
+          .where(User.status == "active", UnitMember.is_active.is_(True), Unit.is_active.is_(True),
+                 UserAuthAccount.provider == "iam", UserAuthAccount.is_active.is_(True))
+          .order_by(User.id, Unit.id))
+        return list(rows.all())
 
     async def lock_contractor_bindings(self, *, user_id: str) -> None:
         await self._session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),

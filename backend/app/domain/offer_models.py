@@ -42,7 +42,7 @@ class OfferWorkspaceRequest:
 @dataclass(frozen=True)
 class OfferWorkspaceOffer:
     offer_id: int
-    owner_user_id: str
+    owner_user_id: str | None
     status: str
     status_label: str
     offer_amount: float | None
@@ -56,7 +56,7 @@ class OfferWorkspace:
     request: OfferWorkspaceRequest
     offer: OfferWorkspaceOffer
     offers: list[OfferWorkspaceOffer]
-    contractor: ContractorInfo
+    contractor: ContractorInfo | None
 
 
 @dataclass(frozen=True)

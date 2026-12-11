@@ -13,6 +13,7 @@ from app.api.v1.plans import router as plans_router
 from app.api.v1.units import router as units_router
 from app.api.v1.ws import router as ws_router
 from app.api.v1.system_status import router as system_status_router
+from app.api.v1.inbound_mail import router as inbound_mail_router
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth_router, tags=["auth"])
@@ -28,3 +29,4 @@ router.include_router(notifications_router, tags=["notifications"])
 router.include_router(dashboard_router, tags=["dashboard"])
 router.include_router(plans_router, tags=["plans"])
 router.include_router(system_status_router, tags=["system"])
+router.include_router(inbound_mail_router, tags=["inbound_mail"])

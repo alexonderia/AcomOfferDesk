@@ -5,7 +5,6 @@ from app.domain.request_email import RequestEmailOverride
 from app.infrastructure.email.email_message_payload import EmailMessagePayload
 from app.infrastructure.email.email_templates.email_typography import build_email_font_head
 from app.infrastructure.email.email_templates.request_notification_email import (
-    _reply_token_mail_footer_html,
     _reply_token_mail_footer_text,
 )
 
@@ -22,11 +21,9 @@ def apply_request_email_edit(payload: EmailMessagePayload, edit: RequestEmailOve
     body = edit.body_text.strip()
     if body == editable_request_email_text(payload):
         return replace(payload, subject=edit.subject.strip())
-    footer_text = _reply_token_mail_footer_text(reply_token=payload.reply_token) if payload.reply_token else ""
-    footer_html = _reply_token_mail_footer_html(reply_token=payload.reply_token) if payload.reply_token else ""
     html = f'''<!DOCTYPE html><html lang="ru">{build_email_font_head()}
 <body style="margin:0;padding:16px;background:#f6f8fb;font-family:'Alabuga Sans',sans-serif">
 <table role="presentation" style="width:100%;max-width:600px;margin:auto;background:white;border:1px solid #e6e8eb;border-radius:10px">
 <tr><td style="padding:24px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5">{escape(body)}</td></tr>
-{footer_html}</table></body></html>'''
-    return replace(payload, subject=edit.subject.strip(), text_content=body + footer_text, html_content=html)
+</table></body></html>'''
+    return replace(payload, subject=edit.subject.strip(), text_content=body, html_content=html)

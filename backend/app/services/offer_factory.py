@@ -26,4 +26,5 @@ def build_offer_service(uow: UnitOfWork, *, file_service: FileService | None = N
         notifications=(build_notification_service(uow) if notifications_repo is not None else None),
         after_commit_hook_registrar=after_commit_hook_registrar,
         process_event_recorder=getattr(uow, "record_process_event", None),
+        inbound_emails=getattr(uow, "inbound_offer_emails", None),
     )

@@ -151,6 +151,20 @@ class ProfileRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def find_contractors_by_sender_email(self, *, email: str, contractor_role_id: int) -> list[tuple[str, str]]:
+        normalized = email.strip().lower()
+        if not normalized or normalized in _INVALID_NOTIFICATION_EMAILS:
+            return []
+        result = await self._session.execute(
+            select(User.id, User.status).outerjoin(Profile, Profile.id == User.id)
+            .outerjoin(CompanyContact, CompanyContact.id == User.id)
+            .where(User.id_role == contractor_role_id, or_(
+                func.lower(func.btrim(Profile.mail)) == normalized,
+                func.lower(func.btrim(CompanyContact.mail)) == normalized,
+            )).order_by(User.id).limit(2)
+        )
+        return list(result.all())
+
     async def get_id_by_mail(self, *, email: str) -> str | None:
         normalized_email = email.strip().lower()
         if not normalized_email:

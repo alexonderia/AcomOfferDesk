@@ -437,7 +437,7 @@ export const ProfileButton = ({ iconOnly = false, sidebar = false }: ProfileButt
                                   </Typography>
                                   <InfoTooltip title={item.description} iconSize={16}/>
                                 </Stack>
-                                <Switch size="small" checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={session?.emailEnabled === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences} slotProps={{
+                                <Switch size="small" checked={notificationPreferences.preferences[item.type]?.email ?? false} onChange={(_, checked) => handleNotificationTypeChannelChange(item.type, checked)} disabled={(session?.businessEmailEnabled ?? session?.emailEnabled) === false || !notificationPreferences.emailAvailable || isSavingNotificationPreferences} slotProps={{
                                     input: { 'aria-label': `Email: ${item.label}` }
                                 }}/>
                               </Stack>

@@ -131,8 +131,8 @@ if [[ -d "$APP_DIR" && -f "$APP_DIR/backend/.env" ]]; then
   else
     echo "DATABASE_URL=postgresql+asyncpg://order_admin:${POSTGRES_PASS}@order-database-postgres:5432/order_database" >>"$APP_DIR/backend/.env"
   fi
-  log "пересоздание backend и notifications_worker"
-  (cd "$APP_DIR" && docker compose up -d --force-recreate backend notifications_worker)
+  log "пересоздание backend и mail-sender"
+  (cd "$APP_DIR" && sh scripts/stop-legacy-mail-worker.sh && docker compose up -d --force-recreate backend mail-sender)
   log "пересоздание gateway — иначе nginx может держать старый IP backend → 502 на API"
   (cd "$APP_DIR" && docker compose up -d --force-recreate --no-deps gateway)
 else

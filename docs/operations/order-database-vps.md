@@ -32,7 +32,7 @@
 3. Генерирует пароли Postgres и superadmin, пишет их в **`/root/.acom_order_db_postgres_password`** и **`/root/.acom_order_db_superadmin_password`** (права по `umask`).
 4. Делает **`docker compose build`** / **`up`** для Postgres, **Flyway validate + migrate**.
 5. Проверяет: **7** строк в **`roles`**, **`superadmin`** в **`users`**, наличие **`flyway_schema_history`**.
-6. Если есть корневой **`/opt/acome-offer-desk/.env`** (`APP_DIR`), обновляет **`DATABASE_URL`** на хост **`order-database-postgres:5432`** и пересоздаёт **`backend`** и **`notifications_worker`**.
+6. Если есть корневой **`/opt/acome-offer-desk/.env`** (`APP_DIR`), обновляет **`DATABASE_URL`** на хост **`order-database-postgres:5432`** и пересоздаёт **`backend`** и **`mail-sender`**.
 
 Пример с машины с `gh` CLI:
 

@@ -31,6 +31,7 @@ const buildWorkspaceSignature = (workspace: OfferWorkspace | null) => {
     },
     current_offer: {
       id: workspace.offer.offer_id,
+      contractor_user_id: workspace.offer.contractor_user_id,
       status: workspace.offer.status,
       updated_at: workspace.offer.updated_at,
       amount: workspace.offer.offer_amount,
@@ -38,6 +39,7 @@ const buildWorkspaceSignature = (workspace: OfferWorkspace | null) => {
     },
     offers: workspace.offers.map((offer) => ({
       id: offer.offer_id,
+      contractor_user_id: offer.contractor_user_id,
       status: offer.status,
       updated_at: offer.updated_at,
       amount: offer.offer_amount,
@@ -393,6 +395,10 @@ export const useOfferWorkspace = () => {
   };
 
   return {
+    handleContractorAssigned: async (targetOfferId: number) => {
+      if (targetOfferId !== offerId) navigate(`/offers/${targetOfferId}/workspace`);
+      else await refreshWorkspace(targetOfferId);
+    },
     confirmation,
     closeConfirmation: () => { if (!isUpdatingOfferStatus) setConfirmation(null); },
     session,

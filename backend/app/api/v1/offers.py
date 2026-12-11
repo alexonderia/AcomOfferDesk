@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, Body, Depends, File, Form, Path as PathParam, Query, UploadFile
 from pydantic import ValidationError
 
@@ -10,6 +12,8 @@ from app.domain.exceptions import Conflict
 from app.domain.policies import CurrentUser
 from app.schemas.offers import ContractorInfoResponse, ManualOfferCreateResponse, ManualOfferEligibleContractorItem, ManualOfferEligibleContractorListData, ManualOfferEligibleContractorListResponse, ManualContractorCreatePayload, OfferEditPayload, OfferEditResponse, OfferFileMutationResponse, OfferStatusMutationResponse, OfferStatusUpdatePayload, OfferWorkspaceResponse
 from app.schemas.requests import RequestFileSchema
+from app.schemas.offers import OfferContractorAssignmentPayload, OfferContractorAssignmentResponse
+from app.schemas.offers import OfferEmailListResponse, OfferEmailDetailResponse
 from app.schemas.users import (
     ManualContractorDuplicateItemSchema,
     ManualContractorDuplicateListData,
@@ -264,7 +268,7 @@ async def get_offer_workspace(
                         offer_owner_user_id=request_offer.owner_user_id,
                         request_owner_user_id=item.request.owner_user_id,
                         contractor_user_id=request_offer.owner_user_id,
-                        contractor_status=item.contractor.status,
+                        contractor_status=item.contractor.status if item.contractor is not None else None,
                         offer_status=request_offer.status,
                         request_status=item.request.status,
                         can_manage_in_scope=getattr(resolved, "can_manage_offer_in_scope", False),
@@ -295,7 +299,7 @@ async def get_offer_workspace(
                 "company_mail": item.contractor.company_mail,
                 "address": item.contractor.address,
                 "note": item.contractor.note,
-            },
+            } if item.contractor is not None else None,
         },
     )
 
@@ -314,6 +318,39 @@ async def update_offer_status(
     return OfferStatusMutationResponse(
         data={"offer_id": offer_id, "status": status},
     )
+
+
+@router.get("/offers/{offer_id}/contractor-options", response_model=ManualOfferEligibleContractorListResponse)
+async def contractor_assignment_options(offer_id: int = PathParam(ge=1),
+        current_user: CurrentUser = Depends(get_current_user), uow: UnitOfWork = Depends(get_uow)):
+    async with uow:
+        options = await build_offer_service(uow).list_contractor_assignment_options(current_user=current_user, offer_id=offer_id)
+        return {"data": {"items": [asdict(item) for item in options]}}
+
+
+@router.patch("/offers/{offer_id}/contractor", response_model=OfferContractorAssignmentResponse)
+async def assign_offer_contractor(payload: OfferContractorAssignmentPayload, offer_id: int = PathParam(ge=1),
+        current_user: CurrentUser = Depends(get_current_user), uow: UnitOfWork = Depends(get_uow)):
+    async with uow:
+        target_id, merged = await build_offer_service(uow).assign_contractor(
+            current_user=current_user, offer_id=offer_id, contractor_user_id=payload.contractor_user_id)
+        return {"offer_id": target_id, "merged_from_offer_id": offer_id if merged else None}
+
+
+@router.get("/offers/{offer_id}/emails", response_model=OfferEmailListResponse)
+async def list_offer_emails(offer_id: int = PathParam(ge=1), after_id: int = Query(default=0, ge=0),
+        current_user: CurrentUser = Depends(get_current_user), uow: UnitOfWork = Depends(get_uow)):
+    async with uow:
+        items, has_more = await build_offer_service(uow).list_emails(current_user=current_user, offer_id=offer_id, after_id=after_id)
+        return {"items": [asdict(item) for item in items], "has_more": has_more}
+
+
+@router.get("/offers/{offer_id}/emails/{email_id}", response_model=OfferEmailDetailResponse)
+async def get_offer_email(offer_id: int = PathParam(ge=1), email_id: int = PathParam(ge=1),
+        current_user: CurrentUser = Depends(get_current_user), uow: UnitOfWork = Depends(get_uow)):
+    async with uow:
+        body, files = await build_offer_service(uow).get_email(current_user=current_user, offer_id=offer_id, email_id=email_id)
+        return {"body": body, "files": [_request_file_schema(file) for file in files]}
 
 
 @router.patch("/offers/{offer_id}", response_model=OfferEditResponse)

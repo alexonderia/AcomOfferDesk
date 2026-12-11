@@ -4,6 +4,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
+  Alert,
   Button,
   Chip,
   IconButton,
@@ -29,6 +30,7 @@ import { ContractorStatusPill } from '@features/contractors/components/contracto
 import { StatusPill, type StatusPillTone } from '@shared/ui/StatusPill';
 import { themeTokens } from '@shared/theme/tokens';
 import { ConfirmationDialog } from '@shared/components/ConfirmationDialog';
+import { AssignOfferContractor, OfferEmails } from './OfferMailSection';
 
 const offerDecisionOptions = [
   { value: 'accepted', label: 'Принято' },
@@ -76,6 +78,7 @@ export const OfferWorkspaceView = () => {
   const lastShownSaveSuccessRef = useRef<number | null>(null);
   const [isOfferEditMode, setIsOfferEditMode] = useState(false);
   const {
+    handleContractorAssigned,
     confirmation,
     closeConfirmation,
     session,
@@ -279,6 +282,15 @@ export const OfferWorkspaceView = () => {
           hideActions
         />
 
+        {!selectedOffer?.contractor_user_id ? <Alert severity="warning" sx={{ mt: 2 }}>
+          <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+            <Typography>Контрагент не определён. Ответственный по заявке должен указать его перед принятием КП.</Typography>
+            {selectedOffer?.actions.assign_contractor ? <AssignOfferContractor key={selectedOffer.offer_id}
+              offerId={selectedOffer.offer_id} onAssigned={handleContractorAssigned} /> : null}
+          </Stack>
+        </Alert> : null}
+        {selectedOffer ? <OfferEmails offerId={selectedOffer.offer_id}
+          enabled={Boolean(selectedOffer.actions.view_emails)} revision={selectedOffer.updated_at} /> : null}
         {canViewContractorInfo ? (
         <Paper
           sx={(themeValue) => ({

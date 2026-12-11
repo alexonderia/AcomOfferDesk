@@ -11,7 +11,7 @@ import pytest
 from app.core.config import Settings
 from app.infrastructure.email.factory import build_imap_inbox_service, build_sensitive_email_service
 from app.infrastructure.email.queued_email_sender import QueuedEmailSender
-from notifications_worker.app import email_sender
+from mail_sender import email_sender
 from shared.mail.auth import PasswordAuthenticator
 from shared.mail.settings import MailSettings, SmtpSettings
 from shared.mail.smtp import SmtpTransport
@@ -125,6 +125,18 @@ def test_backend_and_worker_share_mail_settings_and_imap_fallbacks():
     assert backend.mail == MailSettings.from_mapping(parameters)
     assert backend.mail.imap.is_configured
     assert "secret-password" not in repr(backend.mail)
+
+
+def test_smtp_login_can_differ_from_from_address_without_changing_imap_fallback():
+    parameters = {"EMAIL_ENABLED": True, "EMAIL_ADDRESS": "offers@company.test",
+                  "EMAIL_APP_PASSWORD": "secret-password", "SMTP_HOST": "smtp",
+                  "SMTP_USERNAME": r"DOMAIN\service-user"}
+    backend = Settings(_env_file=None, **parameters)
+    worker = MailSettings.from_mapping(parameters)
+    assert backend.mail == worker
+    assert worker.smtp.username == r"DOMAIN\service-user"
+    assert worker.from_address == worker.imap.username == "offers@company.test"
+    assert mail_settings(SMTP_USERNAME="").smtp.username == "sender@example.test"
 
 
 @pytest.mark.asyncio

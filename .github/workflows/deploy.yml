@@ -206,6 +206,7 @@ jobs:
               fail_order_db_prerequisite "POSTGRES_USER or POSTGRES_DB is missing in $ORDER_DB_DIR/.env."
             fi
 
+            sh scripts/stop-legacy-mail-worker.sh
             sync_and_migrate_order_database
 
             require_order_db_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'flyway_schema_history';" "1"
@@ -266,7 +267,7 @@ jobs:
                 exit 1
               fi
             done
-            for app_svc in backend notifications_worker web; do
+            for app_svc in backend mail-sender web; do
               if ! compose_up_app "$app_svc"; then
                 echo "=== docker compose ps -a (app: $app_svc) ==="
                 docker compose --env-file "$COMPOSE_ENV_FILE" ps -a || true

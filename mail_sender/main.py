@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import json
+import signal
 from dataclasses import asdict
 
 import aio_pika
@@ -14,7 +15,7 @@ from .consumers import EmailResultPending, handle_message
 from .email_sender import build_email_sender
 from .result_publisher import publish_email_delivery_result
 from shared.broker import EXCHANGE, QUEUE_EMAIL, QUEUE_EMAIL_RESULTS_PENDING, RK_EMAIL
-from shared.email_delivery import EmailDeliveryResultEvent, email_delivery_enabled
+from shared.email_delivery import EmailDeliveryResultEvent, business_email_delivery_enabled as email_delivery_enabled
 from shared.reliable_consumer import PermanentMessageError, ReliableConsumer
 
 logger = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ async def run_worker() -> None:
 
     await email_queue.consume(consume_email)
     await results_queue.consume(consume_result)
-    logger.info("Notifications worker is consuming email queue")
+    logger.info("Mail sender is consuming email queue")
 
     try:
         await asyncio.Future()
@@ -96,5 +97,27 @@ async def run_worker() -> None:
         await connection.close()
 
 
+async def serve(stop_event: asyncio.Event | None = None) -> None:
+    """Cancel the consumer on termination so its broker connection closes."""
+    if stop_event is None:
+        stop_event = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(signum, stop_event.set)
+            except NotImplementedError:
+                pass
+    worker = asyncio.create_task(run_worker())
+    stopping = asyncio.create_task(stop_event.wait())
+    try:
+        done, _ = await asyncio.wait({worker, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        if worker in done:
+            await worker  # Startup failures must fail the process, not stay hidden.
+    finally:
+        worker.cancel()
+        stopping.cancel()
+        await asyncio.gather(worker, stopping, return_exceptions=True)
+
+
 if __name__ == "__main__":
-    asyncio.run(run_worker())
+    asyncio.run(serve())

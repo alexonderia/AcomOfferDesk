@@ -12,6 +12,7 @@ export type AuthSessionResponse = {
     onboarding_state?: string | null;
     permissions?: string[];
     email_enabled?: boolean;
+    business_email_enabled?: boolean;
   };
 };
 

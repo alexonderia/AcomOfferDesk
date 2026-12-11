@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Awaitable, Callable
 
 from app.core.config import settings
 from app.domain.offer_models import ContractorInfo, ManualContractorCreateInput, ManualOfferCreateResult, ManualOfferEligibleContractor, OfferWorkspace, OfferWorkspaceOffer, OfferWorkspaceRequest
 from app.domain.amounts import validate_amount
+from app.domain.inbound_mail import OfferEmailSummary
 from app.domain.contractor_validation import validate_inn, validate_optional_email, validate_ru_phone
 from app.domain.authorization import has_permission, require_permission
 from app.domain.exceptions import Conflict, Forbidden, NotFound
@@ -14,6 +16,7 @@ from app.domain.permissions import PermissionCodes
 from app.domain.policies import CurrentUser, OfferPolicy, RequestPolicy
 from app.repositories.company_contacts import CompanyContactRepository
 from app.repositories.files import FileRepository
+from app.repositories.inbound_offer_emails import InboundOfferEmailRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.profiles import ProfileRepository
 from app.repositories.requests import RequestRepository
@@ -48,6 +51,7 @@ class OfferService:
         after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
         process_event_publisher: Callable[[ProcessNotificationEvent], Awaitable[bool]] | None = None,
         process_event_recorder: Callable[[ProcessNotificationEvent], None] | None = None,
+        inbound_emails: InboundOfferEmailRepository | None = None,
     ):
         self._requests = requests
         self._offers = offers
@@ -56,6 +60,7 @@ class OfferService:
         self._company_contacts = company_contacts
         self._users = users
         self._units = units
+        self._inbound_emails = inbound_emails
         self._file_service = file_service or FileService(files)
         self._notifications = notifications
         self._after_commit_hook_registrar = after_commit_hook_registrar
@@ -119,6 +124,9 @@ class OfferService:
             raise Forbidden(
                 "Контрагент не имеет доступа к данной заявке и не может быть выбран для коммерческого предложения"
             )
+
+    async def ensure_contractor_eligible_for_request(self, *, contractor_user_id: str, request) -> None:
+        await self._ensure_contractor_can_create_offer_for_request(contractor_user_id=contractor_user_id, request=request)
 
     @staticmethod
     def _ensure_request_is_open_for_offer_mutation(*, request_status: str) -> None:
@@ -349,6 +357,10 @@ class OfferService:
         if request.status != "open":
             return []
 
+        return await self._list_eligible_contractors(request=request)
+
+    async def _list_eligible_contractors(self, *, request, allow_existing=False) -> list[ManualOfferEligibleContractor]:
+
         rows = await self._users.list_contractors(contractor_role_id=settings.contractor_role_id)
         eligible: list[ManualOfferEligibleContractor] = []
         for contractor, profile, company, _tg_user, _legacy_account_id in rows:
@@ -376,14 +388,65 @@ class OfferService:
                     company_name=company.company_name if company else None,
                     mail=profile.mail if profile else None,
                     company_mail=company.mail if company else None,
-                    can_select=not has_existing_offer,
+                    can_select=allow_existing or not has_existing_offer,
                     disabled_reason=(
                         "Данный контрагент уже приложил КП к текущей заявке"
-                        if has_existing_offer else None
+                        if has_existing_offer and not allow_existing else None
                     ),
                 )
             )
         return eligible
+
+    async def list_contractor_assignment_options(self, *, current_user: CurrentUser, offer_id: int):
+        offer, request = await self._load_offer_and_request(offer_id=offer_id)
+        if not OfferPolicy.can_assign_contractor(current_user, request_owner_user_id=request.id_user):
+            raise Forbidden("Указать контрагента может только ответственный по заявке с правом изменения КП")
+        self._ensure_request_is_open_for_offer_mutation(request_status=request.status)
+        self._ensure_offer_is_not_deleted(offer=offer)
+        if offer.id_user is not None:
+            return []
+        return await self._list_eligible_contractors(request=request, allow_existing=True)
+
+    async def assign_contractor(self, *, current_user: CurrentUser, offer_id: int, contractor_user_id: str) -> tuple[int, bool]:
+        offer, request = await self._load_offer_and_request(offer_id=offer_id)
+        if not OfferPolicy.can_assign_contractor(current_user, request_owner_user_id=request.id_user):
+            raise Forbidden("Указать контрагента может только ответственный по заявке с правом изменения КП")
+        await self._users.lock_status_change(user_id=contractor_user_id)
+        await self._requests.lock_offer_lifecycle(request_id=request.id)
+        offer, request = await self._load_offer_and_request(offer_id=offer_id)
+        self._ensure_request_is_open_for_offer_mutation(request_status=request.status)
+        # Recheck ownership after waiting: the request may have been reassigned.
+        if not OfferPolicy.can_assign_contractor(current_user, request_owner_user_id=request.id_user):
+            raise Forbidden("Ответственный по заявке изменился")
+        await self.ensure_contractor_eligible_for_request(contractor_user_id=contractor_user_id, request=request)
+        existing = await self._offers.get_current_contractor_offer(request_id=request.id, contractor_user_id=contractor_user_id)
+        if offer.id_user is not None:
+            if offer.id_user == contractor_user_id:
+                return (existing.id if existing is not None else offer.id), bool(existing and existing.id != offer.id)
+            raise Conflict("Контрагент этого КП уже определён")
+        self._ensure_offer_is_not_deleted(offer=offer)
+        if self._inbound_emails is None:
+            raise RuntimeError("Inbound mail repository is required for contractor assignment")
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        merged = existing is not None and existing.id != offer.id
+        if merged:
+            await self._offers.move_file_links(source_offer_id=offer.id, target_offer_id=existing.id)
+            await self._inbound_emails.move_offer_links(source_offer_id=offer.id, target_offer_id=existing.id)
+            # Keep the old record and amount as history; never overwrite the target's amount/status.
+            offer.id_user, offer.status, offer.updated_at = contractor_user_id, "deleted", now
+            target = existing
+        else:
+            offer.id_user = contractor_user_id
+            target = offer
+        await self._inbound_emails.clear_contractor_resolution_reason(offer_id=target.id)
+        target.updated_at = now
+        self._schedule_process_notification_event(build_process_notification_event(
+            event_type="offer.updated", actor_user_id=current_user.user_id, entity_type="offer", entity_id=target.id,
+            request_id=request.id, offer_id=target.id,
+            dedupe_key=f"offer:{offer_id}:contractor:{contractor_user_id}",
+            payload={"recipient_user_id": request.id_user, "offer_author_user_id": contractor_user_id},
+        ))
+        return target.id, merged
 
     async def list_manual_offer_contractor_duplicates(
         self,
@@ -420,13 +483,14 @@ class OfferService:
             request_owner_user_id=request.id_user,
         )
 
-        profile = await self._profiles.get_by_id(offer.id_user)
-        company = await self._company_contacts.get_by_id(offer.id_user)
+        profile = await self._profiles.get_by_id(offer.id_user) if offer.id_user is not None else None
+        company = await self._company_contacts.get_by_id(offer.id_user) if offer.id_user is not None else None
         request_profile = await self._profiles.get_by_id(request.id_user)
         request_files = await self._requests.list_files(request_id=request.id)
         request_file_items = [RequestFileItem(id=f.id, path=f.path, name=f.name) for f in request_files]
         request_offers = await self._offers.list_by_request(request_id=request.id)
-        request_offers = [request_offer for request_offer in request_offers if request_offer.id_user == offer.id_user]
+        request_offers = [request_offer for request_offer in request_offers if (
+            request_offer.id_user == offer.id_user if offer.id_user is not None else request_offer.id == offer.id)]
         offer_ids = [request_offer.id for request_offer in request_offers]
         offer_files_rows = await self._offers.list_offer_files_by_offer_ids(offer_ids=offer_ids)
         offer_files_by_offer_id: dict[int, list[RequestFileItem]] = {request_offer_id: [] for request_offer_id in offer_ids}
@@ -488,7 +552,7 @@ class OfferService:
                 company_mail=company.mail if company else None,
                 address=company.address if company else None,
                 note=company.note if company else None,
-            ),
+            ) if offer.id_user is not None else None,
         )
 
     async def get_contractor_info(self, *, current_user: CurrentUser, contractor_user_id: str) -> ContractorInfo:
@@ -512,6 +576,30 @@ class OfferService:
             address=company.address if company else None,
             note=company.note if company else None,
         )
+
+    async def _ensure_email_access(self, *, current_user: CurrentUser, offer_id: int):
+        offer, request = await self._load_offer_and_request(offer_id=offer_id)
+        await self._ensure_can_access_offer_workspace(current_user=current_user,
+            offer_owner_user_id=offer.id_user, request_owner_user_id=request.id_user)
+        if self._inbound_emails is None:
+            raise RuntimeError("Inbound mail repository is required")
+
+    async def list_emails(self, *, current_user: CurrentUser, offer_id: int, after_id: int = 0):
+        await self._ensure_email_access(current_user=current_user, offer_id=offer_id)
+        rows = await self._inbound_emails.list_for_offer(offer_id, after_id=after_id)
+        return [OfferEmailSummary(item.id, item.sender_email, item.subject, item.received_at) for item in rows[:50]], len(rows) > 50
+
+    async def get_email(self, *, current_user: CurrentUser, offer_id: int, email_id: int):
+        await self._ensure_email_access(current_user=current_user, offer_id=offer_id)
+        item = await self._inbound_emails.get(email_id)
+        if item is None or item.offer_id != offer_id:
+            raise NotFound("Письмо не найдено в этом КП")
+        files = []
+        for file_id in await self._inbound_emails.list_file_ids(email_id):
+            file = await self._files.get_by_id(file_id)
+            if file is not None:
+                files.append(RequestFileItem(id=file.id, path=file.path, name=file.name))
+        return item.body, files
 
     async def add_file(
         self,
@@ -596,7 +684,9 @@ class OfferService:
         if not detached:
             raise NotFound("File is not attached to offer")
 
-        await self._file_service.delete_file(file_id=file_id)
+        # Removing a file from the offer must not erase an original email attachment.
+        if self._inbound_emails is None or not await self._inbound_emails.has_file_link(file_id):
+            await self._file_service.delete_file(file_id=file_id)
         self._schedule_process_notification_event(
             build_process_notification_event(
                 event_type="offer.updated",
@@ -620,6 +710,8 @@ class OfferService:
     async def update_status(self, *, current_user: CurrentUser, offer_id: int, status: str) -> str:
         offer, request = await self._load_offer_and_request(offer_id=offer_id, current_user=current_user)
         if status == "accepted":
+            if offer.id_user is None:
+                raise Conflict("Перед принятием КП необходимо указать контрагента")
             # Take the user lock before the request lock, as profile blocking does.
             await self._users.lock_status_change(user_id=offer.id_user)
         await self._requests.lock_offer_lifecycle(request_id=request.id)
@@ -644,6 +736,8 @@ class OfferService:
         status_changed = offer.status != status
         previous_status = offer.status
         if status == "accepted":
+            if offer.id_user is None:
+                raise Conflict("Перед принятием КП необходимо указать контрагента")
             contractor_status = (await self._users.map_statuses(user_ids=[offer.id_user])).get(offer.id_user)
             if contractor_status != "active":
                 raise Conflict("Нельзя принять КП неактивного контрагента или контрагента в чёрном списке")
@@ -727,7 +821,7 @@ class OfferService:
         self,
         *,
         current_user: CurrentUser,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
     ) -> None:
         if has_permission(current_user, PermissionCodes.OFFERS_WORKSPACE_READ):
@@ -858,7 +952,7 @@ class OfferService:
         *,
         current_user: CurrentUser,
         request_owner_user_id: str,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
     ) -> None:
         if current_user.role_id in {
             settings.project_manager_role_id,

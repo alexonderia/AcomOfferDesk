@@ -67,6 +67,18 @@ class RequestRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def list_mail_assignment_options(self, *, owner_ids: list[str] | None, search: str) -> list[Request]:
+        from app.core.config import settings
+        stmt = select(Request).join(User, User.id == Request.id_user).where(
+            Request.status.in_(["open", "review"]), User.id_role != settings.operator_role_id,
+        )
+        if owner_ids is not None:
+            stmt = stmt.where(Request.id_user.in_(owner_ids))
+        if search.strip():
+            stmt = stmt.where(or_(Request.id.icontains(search.strip(), autoescape=True),
+                Request.description.icontains(search.strip(), autoescape=True)))
+        return list(await self._session.scalars(stmt.order_by(Request.created_at.desc(), Request.id).limit(50)))
+
     async def economy_plan_exists(self, *, plan_id: int) -> bool:
         stmt = text("SELECT 1 FROM economy_plans WHERE id = :plan_id LIMIT 1")
         result = await self._session.execute(stmt, {"plan_id": plan_id})

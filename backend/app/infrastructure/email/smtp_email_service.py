@@ -11,5 +11,5 @@ class SMTPEmailService(QueuedEmailSender):
     ) -> None:
         super().__init__(
             from_address=from_address, from_name=from_name,
-            enabled=lambda: settings.email_enabled, publisher=publish_notification,
+            enabled=lambda: settings.business_mail_enabled, publisher=publish_notification,
         )

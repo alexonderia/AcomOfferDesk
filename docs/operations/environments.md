@@ -24,9 +24,17 @@ docker compose --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.y
 
 Production-like использует `.env.prod-like` и `docker-compose.prod-like.yml`; production — соответствующий private env и `docker-compose.prod.yml`. PostgreSQL доступен через внешнюю сеть `project_net`.
 
-Перед сборкой выберите runtime env через `APP_RUNTIME_ENV_FILE` и явно задайте `EMAIL_ENABLED=false` или `EMAIL_ENABLED=true` в файле для `--env-file`. Шаблоны `.env.example`, `.env.dev.example` и `.env.prod-like.example` начинают с режима без почты. Compose отклоняет отсутствующее или пустое значение и передаёт один флаг в backend и notifications_worker; интерфейс получает режим через API, пересборка web для его смены не нужна. Вне Compose программное значение по умолчанию остаётся `true`.
+Перед сборкой выберите runtime env через `APP_RUNTIME_ENV_FILE` и явно задайте `EMAIL_ENABLED` в файле `--env-file`. Для бизнес-писем независимо задайте `BUSINESS_EMAIL_ENABLED`; без него сохраняется fallback на первый флаг. Шаблоны окружений отключают оба. Compose отклоняет пустой `EMAIL_ENABLED` и явно передаёт оба флага в backend и mail-sender. Интерфейс получает их через session API без пересборки. Вне Compose старое значение по умолчанию остаётся `true`.
 
-`EMAIL_ENABLED=false` включает создание аккаунтов с паролем из UI, отключает SMTP/IMAP и потребление почтовой очереди. Почтовые настройки необязательны. Для включения почты нужны `true` и корректные SMTP/почтовые секреты. Порядок применения и перехода между режимами — [работа без почты](no-mail-accounts.md).
+`EMAIL_ENABLED=false` включает создание аккаунтов с паролем из UI и отключает парольные письма. Бизнес-рассылка определяется `BUSINESS_EMAIL_ENABLED`, приём — `MAIL_RECEIVER_ENABLED`. При полностью выключенной почте почтовые настройки необязательны. Для бизнес-отправки нужны SMTP credentials, для приёма — IMAP credentials и служебный токен; для автоматической привязки также `REPLY_EMAIL_TOKEN_SECRET`. Порядок применения — [работа без почты](no-mail-accounts.md).
+
+Исключение нового входящего потока: Compose profile `mail` добавляет отдельный
+`mail-receiver` с минимальным environment без DB/IAM/MinIO credentials и без публичных
+портов. Он включается через `MAIL_RECEIVER_ENABLED=true` независимо от `EMAIL_ENABLED`;
+в этом режиме backend отключает старый polling. Параметры receiver и backend,
+включая общий `MAIL_RECEIVER_SERVICE_TOKEN`, передаются из одного `--env-file`.
+Приём сохраняет письма, готовит файлы, распределяет в КП и поддерживает ручной отстойник.
+[Контракт и ограничения этапа](../development/inbound-mail-processing.md#отдельный-приём-реализация-второго-этапа).
 
 Образы собираются из корня проекта через основной Compose и overlay окружения; runtime env не является build argument. Проверка `config --quiet` выполняется до сборки/пересоздания. CI-развёртывание также валидирует конфигурацию до миграций. Для существующих окружений перед обновлением добавьте явный `EMAIL_ENABLED` в их private env.
 
@@ -38,6 +46,13 @@ Gateway допускает multipart до 21 МиБ на маршрутах со
 миграцию закрытых исходников; [контракт](../development/request-specification.md).
 
 ## Безопасность образов и локальных портов
+
+`mail-sender` заменяет прежний `notifications_worker` и получает только mail/RabbitMQ
+настройки из Compose `--env-file`, без общего runtime env с DB/IAM/MinIO secrets.
+Перед переключением остановить старый worker через `sh scripts/stop-legacy-mail-worker.sh`;
+скрипт проверяет его service/project labels и ничего не удаляет. Не запускать оба
+отправителя одновременно. Шаг уже включён в workflow и installer для будущего rollout;
+само изменение кода не переключает работающие контейнеры.
 
 Dev-порты RabbitMQ (5672/15672), MinIO (9000/9001) и панели tunnel (4040)
 публикуются только на `127.0.0.1`. Публичный вход приложения остаётся через gateway.

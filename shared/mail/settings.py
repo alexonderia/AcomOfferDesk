@@ -67,7 +67,7 @@ class MailSettings:
             from_name=text("EMAIL_FROM_NAME", "AcomOfferDesk"),
             smtp=SmtpSettings(
                 host=text("SMTP_HOST"), port=int(text("SMTP_PORT", "465")),
-                security=text("SMTP_SECURITY", "auto"), username=address, password=password,
+                security=text("SMTP_SECURITY", "auto"), username=text("SMTP_USERNAME") or address, password=password,
             ),
             imap=ImapSettings(
                 host=text("IMAP_HOST"), port=int(text("IMAP_PORT", "993")),

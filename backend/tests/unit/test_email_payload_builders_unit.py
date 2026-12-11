@@ -48,8 +48,8 @@ def test_request_notification_payload_contains_reply_instructions_token_and_warn
         assert "Перейти в систему" not in content
         assert "/login" not in content
         assert "презентаци" not in content
-    assert "reply.token" in payload.text_content
-    assert "reply.token" in payload.html_content
+    assert "reply.token" not in payload.text_content
+    assert "reply.token" not in payload.html_content
     assert "Внимание: Вложения не добавлены: размер превышает лимит" in payload.text_content
     assert "Вложения не добавлены: размер превышает лимит" in payload.html_content
     assert "None" not in payload.text_content

@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models.orm_models import FeedbackFile, File, NormativeFile, OfferFile, RequestFile, RequestHiddenFile, StorageObject, Unit
+from app.models.orm_models import FeedbackFile, File, InboundEmailFile, NormativeFile, OfferFile, RequestFile, RequestHiddenFile, StorageObject, Unit
 from app.models.background_work import StorageDeletionTask
 
 
@@ -394,7 +394,8 @@ class FileRepository:
         hidden_count = await self._scalar_count(select(func.count(RequestHiddenFile.id)).where(RequestHiddenFile.id == file_id))
         offer_count = await self._scalar_count(select(func.count(OfferFile.id)).where(OfferFile.id == file_id))
         normative_count = await self._scalar_count(select(func.count(NormativeFile.id)).where(NormativeFile.id_file == file_id))
-        return request_count + hidden_count + offer_count + normative_count + feedback_count
+        mail_count = await self._scalar_count(select(func.count(InboundEmailFile.file_id)).where(InboundEmailFile.file_id == file_id))
+        return request_count + hidden_count + offer_count + normative_count + feedback_count + mail_count
 
     async def is_feedback_file(self, *, file_id: int) -> bool:
         result = await self._session.execute(select(FeedbackFile.id).where(FeedbackFile.id == file_id))

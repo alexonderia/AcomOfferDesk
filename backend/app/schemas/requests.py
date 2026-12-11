@@ -44,7 +44,7 @@ class RequestStatsSchema(BaseModel):
 
 class OfferItemSchema(BaseModel):
     offer_id: int
-    contractor_user_id: str
+    contractor_user_id: str | None
     status: str
     status_label: str
     offer_amount: float | None

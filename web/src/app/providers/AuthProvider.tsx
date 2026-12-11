@@ -25,6 +25,7 @@ export type AuthSession = {
   onboardingState: string | null;
   permissions: string[];
   emailEnabled?: boolean;
+  businessEmailEnabled?: boolean;
 };
 
 type AuthContextValue = {
@@ -49,6 +50,7 @@ const mapSession = (response: AuthSessionResponse): AuthSession => ({
   onboardingState: response.data.onboarding_state ?? null,
   permissions: response.data.permissions ?? [],
   emailEnabled: response.data.email_enabled ?? true,
+  businessEmailEnabled: response.data.business_email_enabled ?? response.data.email_enabled ?? true,
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {

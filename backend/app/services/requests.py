@@ -907,7 +907,7 @@ class RequestService:
                 current_user_id=current_user.user_id,
             )
         offers_by_id: dict[int, OfferItem] = {}
-        status_user_ids = {row[0].id_user for row in offer_rows}
+        status_user_ids = {row[0].id_user for row in offer_rows if row[0].id_user is not None}
         if can_view_offers:
             status_user_ids.add(request.id_user)
         user_statuses = await self._users.map_statuses(user_ids=list(status_user_ids)) if status_user_ids else {}

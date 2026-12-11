@@ -7,7 +7,7 @@ AcomOfferDesk — monorepo приложения для заявок, предл�
 - `backend` — FastAPI API и business/domain authorization;
 - `web` — React клиент;
 - `iam` — аутентификация, role permissions и individual grants;
-- `notifications_worker` — асинхронная доставка email;
+- `mail-sender` — асинхронная доставка email;
 - `file_guard` — проверка загружаемых файлов;
 - `shared` — общие межсервисные контракты;
 - `infra` — gateway и runtime infrastructure.

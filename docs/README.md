@@ -43,6 +43,7 @@
 - [Матрица событий и получателей уведомлений](operations/notifications-matrix.md)
 - [Технический контракт доставки уведомлений](development/notification-service.md)
 - [Технические работы и fallback gateway](operations/maintenance.md)
+- [Переход с ноябрьского dev на v3 для DevOps](operations/dev-november-to-v3.md)
 - [Основная БД и Flyway на VPS](operations/order-database-vps.md)
 - [VPS troubleshooting](operations/vps-troubleshooting.md)
 - [Продвижение веток](operations/branch-merge-policy.md)

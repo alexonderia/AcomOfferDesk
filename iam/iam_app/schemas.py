@@ -108,9 +108,11 @@ class AdminPasswordResetRequest(BaseModel):
     actor_account_id: uuid.UUID
     actor_session_id: uuid.UUID
     department_scope_verified: bool = False
+    subordinate_scope_verified: bool = False
 
 
 class AccountPermissionGrantsPutRequest(BaseModel):
+    managed_permissions: list[Annotated[str, Field(min_length=2, max_length=128)]] | None = Field(default=None, max_length=10_000)
     permissions: list[Annotated[str, Field(min_length=2, max_length=128)]] = Field(
         max_length=10_000
     )

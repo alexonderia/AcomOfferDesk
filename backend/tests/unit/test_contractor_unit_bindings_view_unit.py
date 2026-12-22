@@ -44,7 +44,7 @@ async def test_admin_without_profile_read_can_view_bindings():
         system_role="admin",
         role_id=settings.admin_role_id,
         status="active",
-        permissions=frozenset({PermissionCodes.USERS_STATUS_UPDATE}),
+        permissions=frozenset({PermissionCodes.CONTRACTORS_UNITS_MANAGE}),
     )
 
     state = await service.list_bindings(current_user=admin, contractor_user_id="contractor-1")
@@ -52,8 +52,8 @@ async def test_admin_without_profile_read_can_view_bindings():
     assert state.can_manage is True
     bound_by_unit = {item.unit_id: item.is_bound for item in state.items}
     manage_by_unit = {item.unit_id: item.can_manage for item in state.items}
-    assert bound_by_unit == {101: True, 202: False}
-    assert manage_by_unit == {101: True, 202: False}
+    assert bound_by_unit == {101: True}
+    assert manage_by_unit == {101: True}
 
 
 @pytest.mark.asyncio

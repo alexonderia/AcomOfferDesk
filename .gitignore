@@ -20,6 +20,8 @@ build/
 *.log
 *.sqlite3
 *.tsbuildinfo
+/web/vite.config.js
+/web/vite.config.d.ts
 .DS_Store
 artifacts/
 /backups/

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import re
 
@@ -6,7 +6,6 @@ NOTIFICATION_TYPES = {
     "offer.created",
     "offer.updated",
     "offer.status_changed",
-    "message.created",
     "email.sent",
     "email.failed",
     "request.created",

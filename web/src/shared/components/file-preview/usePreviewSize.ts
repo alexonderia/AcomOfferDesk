@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-export const usePreviewSize = (ref: RefObject<HTMLElement>) => {
+export const usePreviewSize = (ref: RefObject<HTMLElement | null>) => {
   const [size, setSize] = useState({ width: 1, height: 1 });
   useEffect(() => {
     const element = ref.current;

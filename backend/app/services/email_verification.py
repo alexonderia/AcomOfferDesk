@@ -9,7 +9,8 @@ from app.core.config import settings
 from app.core.email_mode import ensure_email_enabled
 from app.domain.exceptions import Conflict, NotFound, Unauthorized
 from app.infrastructure.email.email_templates.verification_email import build_verification_email_payload
-from app.infrastructure.email.smtp_email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 from app.infrastructure.iam_client import IamClient
 from app.repositories.profiles import ProfileRepository
 from app.repositories.user_auth_accounts import UserAuthAccountRepository
@@ -42,19 +43,13 @@ class EmailVerificationService:
         *,
         user_auth_accounts: UserAuthAccountRepository | None = None,
         iam_client: IamClient | None = None,
+        email_service: QueuedEmailSender | None = None,
     ) -> None:
         self._profiles = profiles
         self._user_contact_channels = user_contact_channels
         self._user_auth_accounts = user_auth_accounts
         self._iam_client = iam_client or IamClient()
-        self._email_service = SMTPEmailService(
-            smtp_host=settings.smtp_host,
-            smtp_port=settings.smtp_port,
-            username=settings.email_address,
-            password=settings.email_app_password,
-            from_address=settings.email_address,
-            from_name=settings.email_from_name,
-        )
+        self._email_service = email_service if email_service is not None else build_queued_email_sender()
 
     async def request_profile_verification(
         self,

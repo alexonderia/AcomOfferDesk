@@ -41,24 +41,38 @@ export const RoleGuideDialog = ({ guide, open, onClose }: { guide: GuideRole; op
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg" aria-labelledby="role-guide-title"
-      PaperProps={{ sx: (theme) => ({
-        ...dialogPaperSx(theme),
-        height: 760,
-        maxHeight: 'calc(100dvh - 64px)',
-      }) }}>
+      slotProps={{
+        paper: { sx: (theme) => ({
+          ...dialogPaperSx(theme),
+          height: 760,
+          maxHeight: 'calc(100dvh - 64px)',
+        }) }
+      }}>
       <DialogTitle id="role-guide-titlebar" component="div" sx={{ p: 0, pb: 2 }}>
-        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 1
+          }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography id="role-guide-title" component="h1" variant="h5" fontWeight={700}>{guide.title}</Typography>
-            <Typography variant="caption" color="text.secondary">Документация и инструкции</Typography>
+            <Typography id="role-guide-title" component="h1" variant="h5" sx={{
+              fontWeight: 700
+            }}>{guide.title}</Typography>
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>Документация и инструкции</Typography>
           </Box>
           <IconButton onClick={onClose} aria-label="Закрыть руководство" sx={{ minWidth: 44, minHeight: 44 }}><CloseRounded /></IconButton>
         </Stack>
       </DialogTitle>
       <TextField label="Поиск по руководству" value={query} onChange={(event) => updateQuery(event.target.value)} size="small" fullWidth
-        InputProps={{
-          startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>,
-          endAdornment: query ? <InputAdornment position="end"><IconButton aria-label="Очистить поиск" onClick={() => updateQuery('')} edge="end" sx={{ minWidth: 44, minHeight: 44 }}><CloseRounded fontSize="small" /></IconButton></InputAdornment> : undefined,
+        slotProps={{
+          input: {
+            startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment>,
+            endAdornment: query ? <InputAdornment position="end"><IconButton aria-label="Очистить поиск" onClick={() => updateQuery('')} edge="end" sx={{ minWidth: 44, minHeight: 44 }}><CloseRounded fontSize="small" /></IconButton></InputAdornment> : undefined,
+          }
         }} />
       <DialogContent ref={contentRef} sx={{ ...dialogContentSx, mt: 2, minHeight: 0, overflowY: { xs: 'auto', md: 'hidden' } }}>
         <Box sx={{
@@ -70,8 +84,17 @@ export const RoleGuideDialog = ({ guide, open, onClose }: { guide: GuideRole; op
         }}>
           <Box component="nav" aria-label="Оглавление руководства"
             sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1, flexShrink: 0 }}>
-              <Typography fontWeight={700}>Оглавление</Typography>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                mb: 1,
+                flexShrink: 0
+              }}>
+              <Typography sx={{
+                fontWeight: 700
+              }}>Оглавление</Typography>
               <Chip size="small" label={chapters.length} aria-label={`Найдено глав: ${chapters.length}`} />
             </Stack>
             <List disablePadding sx={(theme) => {
@@ -93,7 +116,9 @@ export const RoleGuideDialog = ({ guide, open, onClose }: { guide: GuideRole; op
                 <ListItemButton key={chapter.id} component="button" type="button" selected={active?.id === chapter.id}
                   aria-current={active?.id === chapter.id ? 'page' : undefined} aria-controls="role-guide-chapter"
                   onClick={() => selectChapter(chapter.id)} sx={{ width: '100%', minHeight: 44, textAlign: 'left', borderRadius: 1, mb: 0.5 }}>
-                  <ListItemText primary={chapter.title} primaryTypographyProps={{ variant: 'body2' }} />
+                  <ListItemText primary={chapter.title} slotProps={{
+                    primary: { variant: 'body2' }
+                  }} />
                 </ListItemButton>
               ))}
             </List>
@@ -103,12 +128,18 @@ export const RoleGuideDialog = ({ guide, open, onClose }: { guide: GuideRole; op
               overflowX: { xs: 'visible', md: 'hidden' }, overflowWrap: 'break-word', pb: 1, outline: 0,
               '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2, borderRadius: 1 } }}>
             {active ? <Stack spacing={2}>
-              <Typography component="h2" variant="h6" fontWeight={700}>{active.title}</Typography>
+              <Typography component="h2" variant="h6" sx={{
+                fontWeight: 700
+              }}>{active.title}</Typography>
               {!query && active.id === guide.sections[0]?.id ? <GuideSummaryBody summary={guide.summary} /> : null}
               <GuideSectionBody blocks={active.blocks} />
             </Stack> : <Box role="status" sx={{ p: 2 }}>
-              <Typography fontWeight={700}>Ничего не найдено</Typography>
-              <Typography variant="body2" color="text.secondary">Попробуйте другое слово или очистите поиск. Поиск работает только по вашему руководству.</Typography>
+              <Typography sx={{
+                fontWeight: 700
+              }}>Ничего не найдено</Typography>
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>Попробуйте другое слово или очистите поиск. Поиск работает только по вашему руководству.</Typography>
             </Box>}
           </Box>
         </Box>

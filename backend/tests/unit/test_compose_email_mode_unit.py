@@ -76,8 +76,15 @@ def test_compose_passes_one_explicit_mail_mode_to_backend_and_worker(compose_env
     result = render_compose(compose_environment, overlays, mode)
     assert result.returncode == 0, result.stderr
     services = json.loads(result.stdout)["services"]
-    for name in ("backend", "notifications_worker"):
+    for name in ("backend", "mail-sender"):
         assert services[name]["environment"]["EMAIL_ENABLED"] == mode
+        assert services[name]["environment"]["BUSINESS_EMAIL_ENABLED"] == mode
+    sender = services["mail-sender"]
+    assert "notifications_worker" not in services
+    assert sender["build"]["dockerfile"] == "mail_sender/Dockerfile"
+    assert not sender.get("ports")
+    assert not {"DATABASE_URL", "IAM_INTERNAL_SERVICE_TOKEN", "S3_SECRET_KEY", "IMAP_PASSWORD",
+                "MAIL_RECEIVER_SERVICE_TOKEN"}.intersection(sender["environment"])
     assert "EMAIL_ENABLED" not in services["web"].get("environment", {})
     guard_environment = services["file_guard"].get("environment", {})
     assert not {"EMAIL_ENABLED", "DATABASE_URL", "IAM_INTERNAL_SERVICE_TOKEN"}.intersection(guard_environment)

@@ -23,9 +23,10 @@ export const UserHierarchyTree = ({
 
   if (displayUnits.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        Подходящих подразделений для отображения не найдено.
-      </Typography>
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>Подходящих подразделений для отображения не найдено.
+              </Typography>
     );
   }
 
@@ -88,7 +89,14 @@ export const UserHierarchyTree = ({
                     {departmentName}
                   </Typography>
                 ) : null}
-                <Stack direction="row" spacing={0.7} flexWrap="wrap" useFlexGap sx={{ mt: 0.75 }}>
+                <Stack
+                  direction="row"
+                  spacing={0.7}
+                  useFlexGap
+                  sx={{
+                    flexWrap: "wrap",
+                    mt: 0.75
+                  }}>
                   <Chip
                     label={`${collectUniqueStaff(unit).length} Сотрудники`}
                     size="small"

@@ -45,6 +45,7 @@ class _Uow:
     ("lead", 5, "econ"),
     ("econ", 6, "pm"),  # A visible ancestor is readable without management rights.
     ("econ", 6, "econ"),
+    ("sa", 1, "sa"),
 ])
 def test_profile_view_allows_visible_staff_and_returns_only_profile_fields(
     test_client, set_current_user, make_current_user, set_uow, actor, role, target,
@@ -55,7 +56,8 @@ def test_profile_view_allows_visible_staff_and_returns_only_profile_fields(
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     data = response.json()["data"]
-    assert set(data) == {"user_id", "role_id", "status", "full_name", "phone", "mail"}
+    assert set(data) == {"user_id", "role_id", "status", "full_name", "phone", "mail", "actions"}
+    assert data["actions"]["can_manage_access"] is (role == 1 and actor != target)
     assert data["user_id"] == target
     assert data["phone"] == "+79991234567"
 

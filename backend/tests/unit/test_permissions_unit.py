@@ -6,7 +6,7 @@ def test_get_known_permissions_contains_atomic_codes_only():
 
     assert PermissionCodes.USERS_READ in known_permissions
     assert PermissionCodes.REQUESTS_READ in known_permissions
-    assert PermissionCodes.OFFERS_CREATE in known_permissions
+    assert PermissionCodes.OFFERS_MANUAL_CREATE in known_permissions
     assert "app.superadmin" not in known_permissions
     assert "delegation.request-reader" not in known_permissions
 

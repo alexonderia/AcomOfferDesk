@@ -16,12 +16,6 @@ class EmailContactInfo:
         return bool(self.name or self.email or self.phone)
 
 
-DEFAULT_INVITATION_CONTACT = EmailContactInfo(
-    name="Владислав Хлистун",
-    email="VKhlistun@alabuga.ru",
-    phone="+7 927 455-80-89",
-)
-
 
 def build_contact_text_block(*, contact: EmailContactInfo, intro: str | None = None) -> list[str]:
     if not contact.has_any:
@@ -103,22 +97,3 @@ def _phone_href(phone: str) -> str:
 def _normalize_contact_field(value: str | None) -> str | None:
     normalized = (value or "").strip()
     return normalized or None
-
-
-def contact_info_from_invitation_settings(
-    *,
-    contact_name: str | None,
-    contact_email: str | None,
-    contact_phone: str | None,
-) -> EmailContactInfo:
-    """Build contact block for invitation/registration emails.
-
-    Uses INVITATION_CONTACT_* from settings when set; otherwise falls back to the
-    default contact person so unregistered recipients always see support details.
-    """
-    return EmailContactInfo(
-        name=_normalize_contact_field(contact_name) or DEFAULT_INVITATION_CONTACT.name,
-        email=_normalize_contact_field(contact_email) or DEFAULT_INVITATION_CONTACT.email,
-        phone=_normalize_contact_field(contact_phone) or DEFAULT_INVITATION_CONTACT.phone,
-        phone_label=DEFAULT_INVITATION_CONTACT.phone_label,
-    )

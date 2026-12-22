@@ -61,8 +61,8 @@ export const ToggleSection = ({
       label={
         <Typography
           variant="subtitle1"
-          fontWeight={600}
-          lineHeight={1.2}
+          sx={{ fontWeight: 600, lineHeight: 1.2 }}
+
           color={disabled ? 'text.disabled' : 'text.primary'}
         >
           {title}
@@ -72,7 +72,7 @@ export const ToggleSection = ({
 
     <Collapse in={checked} unmountOnExit>
       <Stack spacing={1.25}>
-        <Typography variant="body1" lineHeight={1.35} color={disabled ? 'text.disabled' : 'text.primary'}>
+        <Typography variant="body1" sx={{ lineHeight: 1.35 }}  color={disabled ? 'text.disabled' : 'text.primary'}>
           {description}
         </Typography>
         {children}

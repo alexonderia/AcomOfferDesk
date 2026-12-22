@@ -14,73 +14,15 @@ from app.domain.iam_roles import technical_role_name
 from app.domain.policies import CurrentUser
 from app.domain.iam_status import iam_auth_status_for_user_status
 from app.infrastructure.iam_client import IamClient
-from app.schemas.users import (
-    DepartmentDelegationAccessSchema,
-    EconomistListData,
-    EconomistListItemSchema,
-    EconomistListResponse,
-    HierarchyRelationBriefSchema,
-    HierarchyUnitBriefSchema,
-    HierarchyUserBriefSchema,
-    LegacyHierarchyData,
-    NotificationPreferencesData,
-    NotificationPreferencesResponse,
-    ManualContractorCreateRequest,
-    ManualContractorCreateResponse,
-    ManualContractorDuplicateItemSchema,
-    ManualContractorDuplicateListData,
-    ManualContractorDuplicateListResponse,
-    ManualContractorUpdateRequest,
-    ManualContractorUpdateResponse,
-    MeData,
-    MeResponse,
-    RequestContractorItemSchema,
-    RequestContractorListData,
-    RequestContractorListResponse,
-    SetMyUnavailabilityPeriodRequest,
-    SetMyUnavailabilityPeriodResponse,
-    SetSubordinateUnavailabilityPeriodRequest,
-    SetSubordinateUnavailabilityPeriodResponse,
-    SubordinateProfileData,
-    SubordinateProfileResponse,
-    UpdateMyCompanyContactsRequest,
-    UpdateMyProfileRequest,
-    UserHierarchyData,
-    UserHierarchyResponse,
-    UserListData,
-    UserListItemSchema,
-    UserManagerUpdateData,
-    UserManagerUpdateRequest,
-    UserManagerUpdateResponse,
-    UserListResponse,
-    UserRoleUpdateData,
-    UserRoleUpdateRequest,
-    UserRoleUpdateResponse,
-    UserStatusUpdateData,
-    UserStatusUpdateRequest,
-    UserStatusUpdateResponse,
-    UserDepartmentDelegationsResponse,
-    UserDepartmentDelegationsData,
-    UserDepartmentDelegationsUpdateRequest,
-    ContractorDelegationAccessSchema,
-    UserContractorDelegationsResponse,
-    UserContractorDelegationsData,
-    UserContractorDelegationsUpdateRequest,
-    UpdateNotificationPreferencesRequest,
-)
+from app.schemas.users import DepartmentDelegationAccessSchema, EconomistListData, EconomistListItemSchema, EconomistListResponse, HierarchyRelationBriefSchema, HierarchyUnitBriefSchema, HierarchyUserBriefSchema, LegacyHierarchyData, NotificationPreferencesData, NotificationPreferencesResponse, ManualContractorCreateRequest, ManualContractorCreateResponse, ManualContractorDuplicateItemSchema, ManualContractorDuplicateListData, ManualContractorDuplicateListResponse, ManualContractorUpdateRequest, ManualContractorUpdateResponse, MeData, MeResponse, RequestContractorItemSchema, RequestContractorListData, RequestContractorListResponse, SetMyUnavailabilityPeriodRequest, SetMyUnavailabilityPeriodResponse, SetSubordinateUnavailabilityPeriodRequest, SetSubordinateUnavailabilityPeriodResponse, SubordinateProfileData, SubordinateProfileResponse, UpdateMyProfileRequest, UserHierarchyData, UserHierarchyResponse, UserListData, UserListItemSchema, UserManagerUpdateData, UserManagerUpdateRequest, UserManagerUpdateResponse, UserListResponse, UserRoleUpdateData, UserRoleUpdateRequest, UserRoleUpdateResponse, UserStatusUpdateData, UserStatusUpdateRequest, UserStatusUpdateResponse, UserDepartmentDelegationsResponse, UserDepartmentDelegationsData, UserDepartmentDelegationsUpdateRequest, ContractorDelegationAccessSchema, UserContractorDelegationsResponse, UserContractorDelegationsData, UserContractorDelegationsUpdateRequest, UpdateNotificationPreferencesRequest
 from app.api.v1.units import _unit_node_schema
 from app.schemas.units import UnitTreeData, UnitTreeResponse
-from app.services.users import (
-    ManualContractorCreateInput,
-    ManualContractorService,
-    ManualContractorUpdateInput,
-    UserManagerService,
-    UserQueryService,
-    UserRoleService,
-    UserSelfService,
-    UserStatusService,
-)
-from app.services.account_recovery import AccountRecoveryService
+from app.domain.user_models import ManualContractorCreateInput, ManualContractorUpdateInput
+from app.services.manual_contractors import ManualContractorService
+from app.services.user_queries import UserQueryService
+from app.services.user_roles import UserRoleService
+from app.services.user_self import UserSelfService
+from app.services.user_factory import build_user_status_service
 from app.schemas.users import UserPasswordResetRequest, UserProfileViewData, UserProfileViewResponse
 from app.services.user_profile_view import get_user_profile_view
 from app.services.user_password_reset import reset_user_password, resolve_password_reset_scope
@@ -88,6 +30,8 @@ from app.services.unit_hierarchy import UnitHierarchyService, UserHierarchyProfi
 from app.services.units import UnitService
 from app.services.user_contractor_delegations import UserContractorDelegationsService
 from app.services.user_department_delegations import UserDepartmentDelegationsService
+from app.services.user_access import UserAccessService
+from app.schemas.users import UserAccessData, UserAccessResponse, UserAccessUpdateRequest
 from app.services.user_notification_preferences import UserNotificationPreferencesService
 
 router = APIRouter()
@@ -127,7 +71,6 @@ def _user_list_schema(
 ) -> UserListItemSchema:
     data = asdict(item)
     data["status"] = _ru_user_status(data["status"])
-    is_manual = data.pop("is_manual", False)
     is_hierarchy_subordinate = None
     if subordinate_ids is not None:
         is_hierarchy_subordinate = item.user_id in subordinate_ids
@@ -135,7 +78,6 @@ def _user_list_schema(
         current_user,
         target_user_id=item.user_id,
         target_role_id=item.role_id,
-        is_manual=is_manual,
         is_hierarchy_subordinate=is_hierarchy_subordinate,
         is_in_password_reset_scope=item.user_id in (password_reset_scope or set()),
     )
@@ -292,34 +234,6 @@ async def list_users(
     return UserListResponse(
         data=UserListData(
             items=[_user_list_schema(current_user, item, subordinate_ids, password_reset_scope) for item in users],
-        ),
-    )
-
-
-@router.get(
-    "/users/manager-candidates",
-    response_model=UserListResponse,
-    deprecated=True,
-    summary="[Legacy] Кандидаты в руководители по users.id_parent",
-)
-@router.get("/users/manager-candidates/", response_model=UserListResponse, include_in_schema=False, deprecated=True)
-async def list_manager_candidates(
-    target_role_id: int = Query(..., ge=1),
-    target_user_id: str | None = Query(default=None, min_length=1),
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> UserListResponse:
-    async with uow:
-        service = UserQueryService(uow.users, uow.user_status_periods)
-        users = await service.list_manager_candidates(
-            current_user=current_user,
-            target_role_id=target_role_id,
-            target_user_id=target_user_id,
-        )
-
-    return UserListResponse(
-        data=UserListData(
-            items=[_user_list_schema(current_user, item) for item in users],
         ),
     )
 
@@ -527,72 +441,6 @@ async def update_my_registration_profile(
     )
 
 
-@router.patch("/users/me/company-contacts", response_model=MeResponse)
-async def update_my_company_contacts(
-    payload: UpdateMyCompanyContactsRequest,
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> MeResponse:
-    async with uow:
-        self_service = UserSelfService(
-            uow.users,
-            uow.profiles,
-            uow.company_contacts,
-            uow.user_status_periods,
-            uow.user_auth_accounts,
-            uow.user_contact_channels,
-        )
-        await self_service.update_my_company_contacts(
-            current_user,
-            company_name=payload.company_name,
-            inn=payload.inn,
-            company_phone=payload.company_phone,
-            company_mail=payload.company_mail,
-            address=payload.address,
-            note=payload.note,
-        )
-
-        query_service = UserQueryService(uow.users, uow.user_status_periods)
-        me = await query_service.get_me(current_user)
-
-    return MeResponse(
-        data=_me_data(current_user, me),
-    )
-
-
-@router.patch("/users/me/registration-company-contacts", response_model=MeResponse)
-async def update_my_registration_company_contacts(
-    payload: UpdateMyCompanyContactsRequest,
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> MeResponse:
-    async with uow:
-        self_service = UserSelfService(
-            uow.users,
-            uow.profiles,
-            uow.company_contacts,
-            uow.user_status_periods,
-            uow.user_auth_accounts,
-            uow.user_contact_channels,
-        )
-        await self_service.update_my_company_contacts_for_review_onboarding(
-            current_user,
-            company_name=payload.company_name,
-            inn=payload.inn,
-            company_phone=payload.company_phone,
-            company_mail=payload.company_mail,
-            address=payload.address,
-            note=payload.note,
-        )
-
-        query_service = UserQueryService(uow.users, uow.user_status_periods)
-        me = await query_service.get_me_for_review_onboarding(current_user)
-
-    return MeResponse(
-        data=_registration_onboarding_me_data(current_user, me),
-    )
-
-
 @router.post("/users/me/unavailability-period", response_model=SetMyUnavailabilityPeriodResponse)
 async def set_my_unavailability_period(
     payload: SetMyUnavailabilityPeriodRequest,
@@ -645,7 +493,12 @@ async def get_user_details(
     async with uow:
         profile = await get_user_profile_view(users=uow.users, current_user=current_user, user_id=user_id)
     response.headers["Cache-Control"] = "no-store"
-    return UserProfileViewResponse(data=UserProfileViewData(**asdict(profile)))
+    return UserProfileViewResponse(data=UserProfileViewData(
+        **asdict(profile),
+        actions=UserActionBuilder.build_list_item(
+            current_user, target_user_id=profile.user_id, target_role_id=profile.role_id,
+        ),
+    ))
 
 
 @router.get("/users/{user_id}/profile", response_model=SubordinateProfileResponse)
@@ -706,6 +559,36 @@ async def get_user_hierarchy_units_tree(
         )
 
     return UnitTreeResponse(data=UnitTreeData(items=[_unit_node_schema(item) for item in items]))
+
+
+@router.get("/users/{user_id}/access", response_model=UserAccessResponse)
+async def get_user_access(
+    user_id: str = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
+    uow: UnitOfWork = Depends(get_uow),
+) -> UserAccessResponse:
+    async with uow:
+        state = await UserAccessService(
+            users=uow.users, user_auth_accounts=uow.user_auth_accounts,
+        ).get_state(current_user=current_user, target_user_id=user_id)
+    return UserAccessResponse(data=UserAccessData(**asdict(state)))
+
+
+@router.put("/users/{user_id}/access", response_model=UserAccessResponse)
+async def update_user_access(
+    payload: UserAccessUpdateRequest,
+    user_id: str = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
+    uow: UnitOfWork = Depends(get_uow),
+) -> UserAccessResponse:
+    async with uow:
+        state = await UserAccessService(
+            users=uow.users, user_auth_accounts=uow.user_auth_accounts,
+        ).update_state(
+            current_user=current_user, target_user_id=user_id,
+            requested_permissions=payload.permissions,
+        )
+    return UserAccessResponse(data=UserAccessData(**asdict(state)))
 
 
 @router.get("/users/{user_id}/delegations/department", response_model=UserDepartmentDelegationsResponse)
@@ -860,15 +743,12 @@ async def create_manual_contractor(
             uow.users,
             uow.profiles,
             uow.company_contacts,
-            uow.user_auth_accounts,
             uow.units,
             user_contact_channels=uow.user_contact_channels,
-            after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
-            iam_client=IamClient(),
+
         )
         result = await service.create_manual_contractor(
             current_user=current_user,
-            initial_password=payload.password.get_secret_value() if payload.password is not None else None,
             data=ManualContractorCreateInput(
                 company_name=payload.company_name,
                 inn=payload.inn,
@@ -876,12 +756,9 @@ async def create_manual_contractor(
                 company_mail=payload.company_mail,
                 address=payload.address,
                 note=payload.note,
-                login=payload.login,
                 existing_user_id=payload.existing_user_id,
             ),
         )
-        if result.created and payload.company_mail and settings.email_enabled:
-            await AccountRecoveryService(uow).request_recovery(identifier=result.user_id)
     return ManualContractorCreateResponse(
         data={
             "user_id": result.user_id,
@@ -908,7 +785,6 @@ async def list_manual_contractor_duplicates(
             uow.users,
             uow.profiles,
             uow.company_contacts,
-            uow.user_auth_accounts,
             uow.units,
             user_contact_channels=uow.user_contact_channels,
         )
@@ -933,7 +809,7 @@ async def update_manual_contractor(
     uow: UnitOfWork = Depends(get_uow),
 ) -> ManualContractorUpdateResponse:
     async with uow:
-        service = ManualContractorService(uow.users, uow.profiles, uow.company_contacts, uow.user_auth_accounts, uow.units)
+        service = ManualContractorService(uow.users, uow.profiles, uow.company_contacts, uow.units)
         updated_user_id = await service.update_manual_contractor(
             current_user=current_user,
             user_id=user_id,
@@ -966,21 +842,7 @@ async def update_user_status(
         target_user = await uow.users.get_by_id(user_id)
         if target_user is not None and target_user.id_role == settings.contractor_role_id:
             raise Forbidden("Статус контрагента изменяется только через /contractors/{contractor_id}/status")
-        service = UserStatusService(
-            uow.users,
-            uow.profiles,
-            uow.user_auth_accounts,
-            units=uow.units,
-            requests=uow.requests,
-            offers=uow.offers,
-            user_contact_channels=uow.user_contact_channels,
-            notification_preferences=UserNotificationPreferencesService(
-                uow.user_contact_channels,
-                uow.user_notification_preferences,
-                profiles=uow.profiles,
-            ),
-            after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
-        )
+        service = build_user_status_service(uow)
         result = await service.update_statuses(
             current_user=current_user,
             user_id=user_id,
@@ -1041,29 +903,3 @@ async def update_user_role(
     return UserRoleUpdateResponse(
         data=UserRoleUpdateData(user_id=result.user_id, role_id=result.role_id),
     )
-
-
-@router.patch(
-    "/users/{user_id}/manager",
-    response_model=UserManagerUpdateResponse,
-    deprecated=True,
-    summary="[Legacy] Смена руководителя через users.id_parent",
-)
-async def update_user_manager(
-    payload: UserManagerUpdateRequest,
-    user_id: str = Path(...),
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> UserManagerUpdateResponse:
-    async with uow:
-        service = UserManagerService(uow.users)
-        result = await service.update_manager(
-            current_user=current_user,
-            user_id=user_id,
-            manager_user_id=payload.manager_user_id,
-        )
-
-    return UserManagerUpdateResponse(
-        data=UserManagerUpdateData(user_id=result.user_id, manager_user_id=result.manager_user_id),
-    )
-

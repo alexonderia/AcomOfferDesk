@@ -88,7 +88,13 @@ const DuplicateCard = ({ item, onSelect, disabled, compact }: {
   return (
     <Card variant="outlined" sx={{ borderRadius: 2, boxShadow: 'none' }}>
       <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-        <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            justifyContent: "space-between"
+          }}>
           <Typography noWrap sx={{ minWidth: 0, fontWeight: 700 }} title={valueOrPlaceholder(item.companyName)}>
             {valueOrPlaceholder(item.companyName)}
           </Typography>
@@ -110,7 +116,9 @@ const DuplicateCard = ({ item, onSelect, disabled, compact }: {
             </span>
           </Tooltip>
         ) : null}
-        {item.disabledReason ? <Typography variant="caption" color="text.secondary">{item.disabledReason}</Typography> : null}
+        {item.disabledReason ? <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>{item.disabledReason}</Typography> : null}
         <Divider sx={{ my: 1 }} />
         <SectionToggle label="ДЛЯ СВЯЗИ" expanded={contactExpanded} onClick={() => setContactExpanded((value) => !value)} />
         {contactExpanded ? (

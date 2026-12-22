@@ -25,16 +25,15 @@ export const BreadcrumbsNav = ({ items, trailing }: BreadcrumbsNavProps) => {
   return (
     <Stack
       direction="row"
-      alignItems="center"
-      justifyContent="space-between"
       spacing={1.5}
-      flexWrap="wrap"
       sx={{
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
         px: 0,
         py: 0.75,
-        gap: 1,
-      }}
-    >
+        gap: 1
+      }}>
       {items.length > 0 ? (
         <Breadcrumbs separator={<NavigateNextRounded sx={{ fontSize: 20 }} />} aria-label="breadcrumb">
         {items.map((item, index) => {
@@ -89,7 +88,16 @@ export const BreadcrumbsNav = ({ items, trailing }: BreadcrumbsNavProps) => {
         <span />
       )}
       {trailing ? (
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ ml: 'auto', minWidth: 0, maxWidth: '100%' }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            ml: 'auto',
+            minWidth: 0,
+            maxWidth: '100%'
+          }}>
           {trailing}
         </Stack>
       ) : null}

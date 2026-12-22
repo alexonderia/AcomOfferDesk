@@ -6,7 +6,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.repositories.users import UserRepository
-from app.repositories.chats import ChatRepository
 from app.repositories.feedback import FeedBackRepository
 
 
@@ -17,7 +16,7 @@ async def qa_session():
         'CREATE TABLE users (id TEXT PRIMARY KEY, id_role INTEGER, created_at TIMESTAMP)',
         'CREATE TABLE profiles (id TEXT PRIMARY KEY, mail TEXT, full_name TEXT)',
         'CREATE TABLE company_contacts (id TEXT PRIMARY KEY, inn TEXT, company_name TEXT, mail TEXT)',
-        'CREATE TABLE feed_back (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, author_user_id TEXT, created_at TIMESTAMP)',
+        'CREATE TABLE feed_back (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, author_user_id TEXT, author_name_snapshot TEXT, created_at TIMESTAMP)',
         'CREATE TABLE chats (id INTEGER PRIMARY KEY)',
         'CREATE TABLE chat_participants (id_chat INTEGER, id_user TEXT, joined_at TIMESTAMP, left_at TIMESTAMP, last_read_message_id INTEGER, last_read_at TIMESTAMP, is_muted BOOLEAN, is_archived BOOLEAN, PRIMARY KEY(id_chat,id_user))',
     ]
@@ -59,16 +58,20 @@ async def test_feedback_roundtrip_author_search_and_pagination_preserve_legacy_u
 
 
 @pytest.mark.asyncio
-async def test_chat_reconciliation_adds_new_manager_and_revokes_previous_manager(qa_session):
+async def test_feedback_author_snapshot_survives_profile_rename_and_user_removal(qa_session):
     s = qa_session
-    await s.execute(text('INSERT INTO chats VALUES (10)'))
-    repo = ChatRepository(s)
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'old-lead'}, primary_user_ids={'owner', 'contractor'})
-    assert set(await repo.list_active_participant_user_ids(chat_id=10)) == {'owner', 'contractor', 'old-lead'}
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'new-lead'}, primary_user_ids={'owner', 'contractor'})
-    assert set(await repo.list_active_participant_user_ids(chat_id=10)) == {'owner', 'contractor', 'new-lead'}
-    old = await repo.get_active_participant(chat_id=10, user_id='old-lead')
-    assert old is None
-    await repo.reconcile_participants(chat_id=10, user_ids={'owner', 'contractor', 'new-lead'}, primary_user_ids={'owner', 'contractor'})
-    count = (await s.execute(text('SELECT count(*) FROM chat_participants'))).scalar_one()
-    assert count == 4
+    await s.execute(text("INSERT INTO profiles VALUES ('author','a@example.com','Исходное имя')"))
+    repo = FeedBackRepository(s)
+    item = await repo.create(text='Ситуация', author_user_id='author')
+    item_id = item.id
+    await s.commit()
+    await s.execute(text("UPDATE profiles SET full_name='Новое имя' WHERE id='author'"))
+    s.expunge_all()
+    saved = await repo.get_by_id(item_id)
+    assert saved.author_name == 'Исходное имя'
+    await s.execute(text("DELETE FROM profiles WHERE id='author'"))
+    await s.execute(text("UPDATE feed_back SET author_user_id=NULL WHERE id=:id"), {"id": item_id})
+    s.expunge_all()
+    page, total = await repo.list_page(search='Исходное имя', author_user_id=None, sort_by='author', sort_order='asc', limit=20, offset=0)
+    assert total == 1 and page[0].author_name == 'Исходное имя'
+    assert page[0].author_user_id is None

@@ -14,7 +14,6 @@ import { EmailWithVerifiedMark } from '@features/admin/components/UserCardPrimit
 import { ContractorStatusPill, formatPhoneForView } from './contractorUi';
 
 type ContractorMobileCardProps = {
-  loginAccess?: ReactNode;
   row: UserListItem;
   canViewEmailVerification?: boolean;
   isContactExpanded: boolean;
@@ -25,7 +24,6 @@ type ContractorMobileCardProps = {
 };
 
 export const ContractorMobileCard = ({
-  loginAccess,
   row,
   canViewEmailVerification = false,
   isContactExpanded,
@@ -89,7 +87,13 @@ export const ContractorMobileCard = ({
       }}
     >
       <Stack spacing={1.05}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 1
+          }}>
           <Typography
             sx={{
               minWidth: 0,
@@ -103,9 +107,15 @@ export const ContractorMobileCard = ({
           >
             {title}
           </Typography>
-          <Stack direction="row" alignItems="center" gap={0.5} sx={{ flexShrink: 0 }}>
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: "center",
+              gap: 0.5,
+              flexShrink: 0
+            }}>
             <ContractorStatusPill value={row.status} />
-            {loginAccess}
+
           </Stack>
         </Stack>
 
@@ -127,7 +137,13 @@ export const ContractorMobileCard = ({
               },
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -155,7 +171,13 @@ export const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {contactRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -210,7 +232,13 @@ export const ContractorMobileCard = ({
               },
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -238,7 +266,13 @@ export const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {companyRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,

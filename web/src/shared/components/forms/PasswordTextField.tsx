@@ -5,7 +5,7 @@ import { forwardRef, isValidElement, useState } from 'react';
 import { RequiredFieldLabel } from './RequiredFieldLabel';
 
 export const PasswordTextField = forwardRef<HTMLDivElement, Omit<TextFieldProps, 'type'>>(
-  function PasswordTextField({ InputProps, label, disabled, ...props }, ref) {
+  function PasswordTextField({ slotProps, label, disabled, ...props }, ref) {
     const [visible, setVisible] = useState(false);
     const labelText = typeof label === 'string'
       ? label
@@ -20,29 +20,35 @@ export const PasswordTextField = forwardRef<HTMLDivElement, Omit<TextFieldProps,
         label={label}
         disabled={disabled}
         type={visible ? 'text' : 'password'}
-        InputProps={{
-          ...InputProps,
-          endAdornment: (
-            <>
-              {InputProps?.endAdornment}
-              <InputAdornment position="end">
-                <Tooltip title={actionLabel}>
-                  <IconButton
-                    type="button"
-                    color="primary"
-                    edge="end"
-                    aria-label={actionLabel}
-                    aria-pressed={visible}
-                    disabled={disabled}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => setVisible((current) => !current)}
-                  >
-                    {visible ? <VisibilityOffOutlined /> : <VisibilityOutlined />}
-                  </IconButton>
-                </Tooltip>
-              </InputAdornment>
-            </>
-          ),
+        slotProps={{
+          ...slotProps,
+          input: (state) => {
+            const input = typeof slotProps?.input === 'function' ? slotProps.input(state) : slotProps?.input;
+            return {
+            ...input,
+            endAdornment: (
+              <>
+                {input?.endAdornment}
+                <InputAdornment position="end">
+                  <Tooltip title={actionLabel}>
+                    <IconButton
+                      type="button"
+                      color="primary"
+                      edge="end"
+                      aria-label={actionLabel}
+                      aria-pressed={visible}
+                      disabled={disabled}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => setVisible((current) => !current)}
+                    >
+                      {visible ? <VisibilityOffOutlined /> : <VisibilityOutlined />}
+                    </IconButton>
+                  </Tooltip>
+                </InputAdornment>
+              </>
+            ),
+          };
+          },
         }}
       />
     );

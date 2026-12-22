@@ -17,8 +17,8 @@ from app.api.v1 import requests as requests_api
 from app.core.config import settings
 from app.domain.exceptions import Forbidden
 from app.domain.permissions import PermissionCodes
-from app.schemas.actions import ChatActionsSchema, OfferActionsSchema, RequestActionsSchema
-from app.services.requests import OfferedRequestOfferItem, OfferItem, OpenRequestListItem, RequestDetailItem, RequestFileItem, RequestListItem
+from app.schemas.actions import OfferActionsSchema, RequestActionsSchema
+from app.services.requests import OfferItem, RequestDetailItem, RequestFileItem, RequestListItem
 
 
 def _dt() -> datetime:
@@ -60,7 +60,6 @@ def test_requests_list_contract_has_item_actions_without_top_level_permissions(
                 count_deleted_alert=0,
                 count_accepted_total=0,
                 count_rejected_total=0,
-                unread_messages_count=0,
                 files=[RequestFileItem(id=101, path="uploads/f1.pdf", name="f1.pdf")],
             )
         ]
@@ -80,50 +79,6 @@ def test_requests_list_contract_has_item_actions_without_top_level_permissions(
     )
 
 
-def test_open_requests_contract_has_item_actions_without_top_level_permissions(
-    test_client,
-    monkeypatch,
-    set_current_user,
-    make_current_user,
-):
-    user = make_current_user(
-        role_id=settings.contractor_role_id,
-        permissions={PermissionCodes.REQUESTS_OPEN_READ, PermissionCodes.OFFERS_WORKSPACE_READ},
-    )
-    set_current_user(user)
-
-    async def _fake_list_open_requests_for_contractor(self, *, current_user):
-        _ = current_user
-        return [
-            OpenRequestListItem(
-                request_id=2,
-                description="Open request",
-                status="open",
-                status_label="open",
-                deadline_at=_dt(),
-                created_at=_dt(),
-                updated_at=_dt(),
-                closed_at=None,
-                owner_user_id="owner-2",
-                owner_full_name="Owner 2",
-                chosen_offer_id=None,
-                id_plan=None,
-                files=[],
-                offers=[OfferedRequestOfferItem(offer_id=50, status="submitted", unread_messages_count=0)],
-                latest_offer_id=50,
-                latest_offer_status="submitted",
-            )
-        ]
-
-    monkeypatch.setattr(requests_api.RequestService, "list_open_requests_for_contractor", _fake_list_open_requests_for_contractor)
-
-    response = test_client.get("/api/v1/requests/open")
-
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert "permissions" not in data
-    assert len(data["items"]) == 1
-    assert "actions" in data["items"][0]
 
 
 def test_request_details_contract_contains_actions_and_hides_amounts_without_permission(
@@ -162,7 +117,6 @@ def test_request_details_contract_contains_actions_and_hides_amounts_without_per
             count_deleted_alert=0,
             count_accepted_total=0,
             count_rejected_total=0,
-            unread_messages_count=0,
             files=[],
             offers=[
                 OfferItem(
@@ -184,7 +138,6 @@ def test_request_details_contract_contains_actions_and_hides_amounts_without_per
                     contractor_contact_phone=None,
                     contractor_contact_mail=None,
                     files=[],
-                    unread_messages_count=0,
                 )
             ],
         )
@@ -216,104 +169,6 @@ def test_request_details_contract_contains_actions_and_hides_amounts_without_per
     assert "actions" in item["offers"][0]
 
 
-def test_offer_workspace_contract_contains_request_offer_chat_actions(
-    test_client,
-    monkeypatch,
-    set_current_user,
-    make_current_user,
-):
-    user = make_current_user(
-        role_id=settings.lead_economist_role_id,
-        permissions={PermissionCodes.OFFERS_WORKSPACE_READ},
-    )
-    set_current_user(user)
-
-    class _FakeOfferService:
-        async def get_workspace(self, *, current_user, offer_id):
-            _ = (current_user, offer_id)
-            return SimpleNamespace(
-                request=SimpleNamespace(
-                    request_id=11,
-                    description="Request",
-                    status="open",
-                    status_label="open",
-                    initial_amount=500.0,
-                    final_amount=400.0,
-                    deadline_at=_dt(),
-                    owner_user_id="owner-11",
-                    owner_full_name="Owner",
-                    owner_phone="+7 900 444-55-66",
-                    owner_mail="owner11@example.com",
-                    created_at=_dt(),
-                    updated_at=_dt(),
-                    closed_at=None,
-                    files=[],
-                ),
-                offer=SimpleNamespace(
-                    offer_id=88,
-                    status="submitted",
-                    status_label="submitted",
-                    offer_amount=390.0,
-                    created_at=_dt(),
-                    updated_at=_dt(),
-                    files=[],
-                ),
-                offers=[],
-                contractor=SimpleNamespace(
-                    status="active",
-                    user_id="contractor-1",
-                    full_name="Contractor",
-                    phone=None,
-                    mail=None,
-                    company_name=None,
-                    inn=None,
-                    company_phone=None,
-                    company_mail=None,
-                    address=None,
-                    note=None,
-                ),
-            )
-
-    class _FakeResolver:
-        async def resolve_workspace_context(self, *, current_user, offer_id):
-            _ = (current_user, offer_id)
-            return SimpleNamespace(
-                offer_owner_user_id="contractor-1",
-                request_owner_user_id="owner-11",
-                request_id=11,
-                offer_is_manual=False,
-                can_create_new_offer=False,
-                can_acknowledge_messages=True,
-                can_manage_request_in_scope=False,
-                offer_actions=OfferActionsSchema(can_open_workspace=True),
-                chat_actions=ChatActionsSchema(can_view_messages=True),
-            )
-
-    monkeypatch.setattr(offers_api, "build_offer_service", lambda uow: _FakeOfferService())
-    monkeypatch.setattr(offers_api, "_offer_action_resolver", lambda uow: _FakeResolver())
-    monkeypatch.setattr(
-        offers_api.RequestActionBuilder,
-        "build",
-        staticmethod(lambda *args, **kwargs: RequestActionsSchema(can_view_details=True, can_view_amounts=False)),
-    )
-    monkeypatch.setattr(
-        offers_api.OfferActionBuilder,
-        "build",
-        staticmethod(lambda *args, **kwargs: OfferActionsSchema(can_open_workspace=True)),
-    )
-
-    response = test_client.get("/api/v1/offers/88/workspace")
-
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert "permissions" not in data
-    assert "actions" in data["request"]
-    assert "actions" in data["offer"]
-    assert "chat_actions" in data
-    assert data["request"]["owner_phone"] == "+7 900 444-55-66"
-    assert data["request"]["owner_mail"] == "owner11@example.com"
-
-
 def test_negative_authorization_file_download_forbidden_without_access(
     test_client,
     set_current_user,
@@ -321,7 +176,7 @@ def test_negative_authorization_file_download_forbidden_without_access(
 ):
     user = make_current_user(
         role_id=settings.contractor_role_id,
-        permissions={PermissionCodes.REQUESTS_OPEN_READ},
+        permissions={PermissionCodes.REQUESTS_READ},
     )
     set_current_user(user)
 

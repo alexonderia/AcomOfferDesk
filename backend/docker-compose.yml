@@ -1,6 +1,8 @@
 services:
   backend:
-    build: .
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
     container_name: backend
     env_file: .env
     volumes:
@@ -9,14 +11,16 @@ services:
       - project_net
 
   gateway:
-    image: nginx:1.27-alpine
+    image: acomofferdesk-proxy:1.30.8
+    build:
+      context: ../infra/reverse-proxy
     container_name: gateway
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
     ports:
-      - "8080:80"   # локально проверять можно через http://localhost:8080
+      - "127.0.0.1:8080:80"   # локально проверять можно через http://localhost:8080
     networks:
       - project_net
 

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 import logging
@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Awaitable, Callable
 
 from app.domain.exceptions import NotFound
+from app.core import notification_delivery
 from app.domain.notifications import (
     NOTIFICATION_SEVERITIES,
     NOTIFICATION_TYPES,
@@ -16,14 +17,7 @@ from app.models.orm_models import UserNotification
 from app.realtime.contracts import OutboundEnvelope
 from app.repositories.notifications import NotificationRepository
 from shared.normalization import as_optional_int as _as_optional_int
-from shared.notification_copy import (
-    message_created_body,
-    message_created_title,
-    offer_created_body,
-    offer_created_title,
-    request_status_changed_body,
-    request_status_changed_title,
-)
+from shared.notification_copy import offer_created_body, offer_created_title, request_status_changed_body, request_status_changed_title
 
 logger = logging.getLogger(__name__)
 _SYSTEM_TOAST_CHANNEL = "system"
@@ -37,9 +31,12 @@ class NotificationService:
         self,
         notifications: NotificationRepository,
         realtime_sender: RealtimeNotificationSender | None = None,
+        *,
+        after_commit_hook_registrar: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
     ):
         self._notifications = notifications
         self._realtime_sender = realtime_sender
+        self._after_commit_hook_registrar = after_commit_hook_registrar
 
     async def create_for_user(
         self,
@@ -72,7 +69,7 @@ class NotificationService:
             payload=payload,
         )
         created = await self._notifications.create(notification)
-        await self._send_created_event_best_effort(created)
+        await self._schedule_created_event(created)
         return created
 
     async def create_many_for_users(
@@ -123,7 +120,7 @@ class NotificationService:
                 created.append(await self._notifications.create(notification))
 
         await asyncio.gather(
-            *(self._send_created_event_best_effort(notification) for notification in created),
+            *(self._schedule_created_event(notification) for notification in created),
             return_exceptions=True,
         )
         return created
@@ -176,34 +173,6 @@ class NotificationService:
             },
         )
 
-    async def notify_message_created(
-        self,
-        *,
-        author_user_id: str,
-        recipient_user_ids: Sequence[str],
-        request_id: str,
-        offer_id: int,
-        chat_id: int,
-        message_id: int,
-    ) -> list[UserNotification]:
-        recipients = [user_id for user_id in recipient_user_ids if user_id != author_user_id]
-        return await self.create_many_for_users(
-            user_ids=recipients,
-            notification_type="message.created",
-            severity="info",
-            title=message_created_title(),
-            body=message_created_body(request_id=request_id),
-            entity_type="message",
-            entity_id=message_id,
-            link_url=f"/offers/{offer_id}/workspace",
-            payload={
-                "request_id": request_id,
-                "offer_id": offer_id,
-                "chat_id": chat_id,
-                "message_id": message_id,
-                "author_user_id": author_user_id,
-            },
-        )
 
     async def notify_email_sent(
         self,
@@ -306,7 +275,13 @@ class NotificationService:
         )
 
     async def emit_created_event(self, notification: UserNotification) -> None:
-        await self._send_created_event_best_effort(notification)
+        await self._schedule_created_event(notification)
+
+    async def _schedule_created_event(self, notification: UserNotification) -> None:
+        if self._after_commit_hook_registrar is not None:
+            self._after_commit_hook_registrar(lambda: self._send_created_event_best_effort(notification))
+        else:
+            await self._send_created_event_best_effort(notification)
 
     def _ensure_supported_type(self, value: str) -> None:
         if value not in NOTIFICATION_TYPES:
@@ -335,8 +310,7 @@ class NotificationService:
                     "has_unread": True,
                 },
             }
-            if normalized_event_id:
-                envelope_kwargs["event_id"] = normalized_event_id
+            envelope_kwargs["event_id"] = normalized_event_id or f"notification:{notification.id}"
             envelope = OutboundEnvelope(**envelope_kwargs)
             delivered = await sender(user_id=notification.user_id, event=envelope)
             if not delivered:
@@ -370,15 +344,7 @@ class NotificationService:
     async def _resolve_realtime_sender(self) -> RealtimeNotificationSender | None:
         if self._realtime_sender is not None:
             return self._realtime_sender
-        try:
-            # Local import prevents circular dependency between realtime runtime and notification service.
-            from app.realtime.runtime import get_unified_realtime_runtime
-
-            runtime = get_unified_realtime_runtime()
-            return runtime.send_to_user
-        except Exception:
-            logger.exception("Realtime runtime is unavailable for notification delivery")
-            return None
+        return notification_delivery.get_notification_sender()
 
     @staticmethod
     def _resolve_toast_channel(payload: dict | None) -> str | None:

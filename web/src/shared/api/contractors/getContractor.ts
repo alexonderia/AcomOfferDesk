@@ -59,10 +59,10 @@ const mapProfile = (payload: ContractorProfilePayload): ContractorProfile => ({
   actions: normalizeUserActions(payload.actions),
 });
 
-export const getContractor = async (contractorId: string): Promise<ContractorProfile> => {
+export const getContractor = async (contractorId: string, signal?: AbortSignal): Promise<ContractorProfile> => {
   const response = await fetchJson<ContractorProfileResponse>(
     `/api/v1/contractors/${encodeURIComponent(contractorId)}`,
-    { method: 'GET' },
+    { method: 'GET', signal },
     'Не удалось загрузить данные контрагента'
   );
   return mapProfile(response.data);

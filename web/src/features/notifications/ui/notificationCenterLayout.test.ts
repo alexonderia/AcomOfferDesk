@@ -54,14 +54,14 @@ describe('notificationCenterLayout', () => {
   it('anchors panel to viewport bottom-left near the sidebar control', () => {
     const anchorEl = document.createElement('button');
     anchorEl.getBoundingClientRect = () =>
-      ({
+      (({
         left: 12,
         bottom: 640,
         top: 600,
         right: 220,
         width: 208,
-        height: 40,
-      }) as DOMRect;
+        height: 40
+      }) as DOMRect);
 
     expect(captureNotificationCenterAnchor(anchorEl)).toEqual({
       left: 12,

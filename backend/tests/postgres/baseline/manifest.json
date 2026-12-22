@@ -1,0 +1,8 @@
+{
+  "repository": "alexonderia/order_database",
+  "commit": "ec28499296c8b363bc867124371459c3053b4ab6",
+  "files": {
+    "01-schema.sql": "b6f89e9a7300a65fe0dae0920bc2f458dc5d5ae87b00b54acdac4a0aab18cc68",
+    "02-triggers.sql": "2ef35dacf654f69fad953042cd53ff6fe4a695ea6c90c0d38d97203c6b9b4e85"
+  }
+}

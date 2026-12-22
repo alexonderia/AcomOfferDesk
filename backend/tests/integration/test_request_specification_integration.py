@@ -121,6 +121,9 @@ def test_preview_and_creation_preserve_source_separately_and_reject_tampering(
     uow.requests.attach_hidden_file = AsyncMock()
     uow.requests.hide_from_contractors = AsyncMock()
     uow.files.get_normative_file_status = AsyncMock(return_value="actual")
+    uow.files.get_normative_file_row = AsyncMock(return_value=SimpleNamespace(id=1, file_id=1, status="actual", unit_id=1))
+    uow.users.list_active_units = AsyncMock(return_value=[(1, None)])
+    uow.users.list_active_unit_memberships = AsyncMock(return_value=[("user-1", 1)])
     uow.files.get_normative_file = AsyncMock(return_value=SimpleNamespace(id_storage_object=1, original_name="Норматив.pdf"))
     uow.files.create = AsyncMock(return_value=SimpleNamespace(id=1))
     stored = []
@@ -173,7 +176,6 @@ def test_additional_source_is_private_and_requires_upload_permission_and_scope(
     store = AsyncMock(return_value=SimpleNamespace(id=12))
     monkeypatch.setattr(FileService, "_store", store)
     public_event = AsyncMock()
-    monkeypatch.setattr(RequestService, "_schedule_contractor_request_outbound", public_event)
     parse = Mock(side_effect=AssertionError("Additional hidden uploads must not run extraction"))
     monkeypatch.setattr(requests_api.RequestSpecificationService, "_parse", parse)
     document = Document()

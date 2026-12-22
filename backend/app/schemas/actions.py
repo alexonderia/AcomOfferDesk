@@ -4,7 +4,6 @@ from pydantic import BaseModel
 class RequestActionsSchema(BaseModel):
     can_view_details: bool = False
     can_view_amounts: bool = False
-    can_open_contractor_view: bool = False
     can_edit: bool = False
     can_update_status: bool = False
     can_change_owner: bool = False
@@ -16,6 +15,8 @@ class RequestActionsSchema(BaseModel):
 
 
 class OfferActionsSchema(BaseModel):
+    can_view_emails: bool = False
+    can_assign_contractor: bool = False
     can_open_workspace: bool = False
     can_view_contractor_info: bool = False
     can_edit_amount: bool = False
@@ -26,15 +27,8 @@ class OfferActionsSchema(BaseModel):
     can_delete_files: bool = False
 
 
-class ChatActionsSchema(BaseModel):
-    can_view_messages: bool = False
-    can_send_message: bool = False
-    can_attach_files: bool = False
-    can_mark_messages_received: bool = False
-    can_mark_messages_read: bool = False
-
-
 class UserActionsSchema(BaseModel):
+    can_manage_access: bool = False
     can_reset_password: bool = False
     can_view_profile: bool = False
     can_update_status: bool = False
@@ -50,6 +44,7 @@ class UserActionsSchema(BaseModel):
 
 
 class UnitActionsSchema(BaseModel):
+    can_manage_contractors: bool = False
     can_create_child: bool = False
     can_update: bool = False
     can_delete: bool = False

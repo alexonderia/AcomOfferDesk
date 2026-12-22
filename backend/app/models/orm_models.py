@@ -10,7 +10,9 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
+    LargeBinary,
     JSON,
     Numeric,
     SmallInteger,
@@ -20,6 +22,8 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+
 
 from app.models.base import Base
 
@@ -294,6 +298,7 @@ class RequestHiddenContractor(Base):
 class Offer(Base):
     __tablename__ = "offers"
     __table_args__ = (
+        UniqueConstraint("id", "id_request", name="offers_id_request_unique"),
         CheckConstraint(
             "status IN ('submitted','deleted','accepted','rejected')",
             name="offers_status_check",
@@ -305,7 +310,7 @@ class Offer(Base):
         Text,
         ForeignKey("requests.id", ondelete="CASCADE"),
     )
-    id_user: Mapped[str] = mapped_column(Text, ForeignKey("users.id"))
+    id_user: Mapped[str | None] = mapped_column(Text, ForeignKey("users.id"), nullable=True)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="submitted")
     offer_amount: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
@@ -316,7 +321,6 @@ class Offer(Base):
         back_populates="offers",
         foreign_keys=[id_request],
     )
-    chat: Mapped[Optional[Chat]] = relationship("Chat", back_populates="offer", uselist=False)
 
 
 class RequestOfferStats(Base):
@@ -334,109 +338,6 @@ class RequestOfferStats(Base):
     updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
 
 
-class Chat(Base):
-    __tablename__ = "chats"
-
-    id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("offers.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    last_message_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    last_message_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-
-    offer: Mapped[Offer] = relationship("Offer", back_populates="chat")
-    messages: Mapped[list["Message"]] = relationship(
-        "Message",
-        back_populates="chat",
-        foreign_keys="Message.id_chat",
-        cascade="all, delete-orphan",
-        order_by="Message.created_at",
-    )
-
-    last_message: Mapped[Optional["Message"]] = relationship(
-        "Message",
-        foreign_keys=[last_message_id],
-        post_update=True,
-        uselist=False,
-    )
-
-
-class Message(Base):
-    __tablename__ = "messages"
-    __table_args__ = (
-        CheckConstraint(
-            "type IN ('text', 'system', 'file', 'mixed', 'email')",
-            name="messages_type_check",
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    id_chat: Mapped[int] = mapped_column(BigInteger, ForeignKey("chats.id", ondelete="CASCADE"))
-    id_user: Mapped[str] = mapped_column(Text, ForeignKey("users.id"))
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    type: Mapped[str] = mapped_column(Text, nullable=False, default="text")
-    reply_to_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    created_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-
-    chat: Mapped["Chat"] = relationship(
-        "Chat",
-        back_populates="messages",
-        foreign_keys=[id_chat],
-    )
-
-
-class ChatParticipant(Base):
-    __tablename__ = "chat_participants"
-
-    id_chat: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("chats.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    id_user: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    joined_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    left_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-    last_read_message_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    last_read_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
-    is_muted: Mapped[bool] = mapped_column(nullable=False, server_default="false")
-    is_archived: Mapped[bool] = mapped_column(nullable=False, server_default="false")
-
-
-class MessageReceipt(Base):
-    __tablename__ = "message_receipts"
-
-    id_message: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("messages.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    id_user: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    delivered_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-    read_at: Mapped[Optional[str]] = mapped_column(TIMESTAMP, nullable=True)
-
-
 class UserNotification(Base):
     __tablename__ = "user_notifications"
     __table_args__ = (
@@ -445,7 +346,6 @@ class UserNotification(Base):
             "'offer.created',"
             "'offer.updated',"
             "'offer.status_changed',"
-            "'message.created',"
             "'email.sent',"
             "'email.failed',"
             "'request.created',"
@@ -503,13 +403,6 @@ class OfferFile(Base):
     id_offer: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.id", ondelete="CASCADE"))
 
 
-class MessageFile(Base):
-    __tablename__ = "message_files"
-
-    id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
-    id_message: Mapped[int] = mapped_column(BigInteger, ForeignKey("messages.id", ondelete="CASCADE"))
-
-
 class NormativeFile(Base):
     __tablename__ = "normative_files"
     __table_args__ = (
@@ -521,6 +414,7 @@ class NormativeFile(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     id_file: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), nullable=False)
+    unit_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("units.id", ondelete="RESTRICT"), nullable=True)
     status: Mapped[str] = mapped_column("document_status", Text, nullable=False, server_default="actual")
 
 
@@ -529,9 +423,17 @@ class FeedBack(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    author_name_snapshot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     author_user_id: Mapped[Optional[str]] = mapped_column(Text, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     author_name: Mapped[Optional[str]] = query_expression()
+
+
+class FeedbackFile(Base):
+    __tablename__ = "feedback_files"
+
+    id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("feed_back.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 class UserStatusPeriod(Base):
@@ -576,3 +478,97 @@ class EconomyPlan(Base):
     fact_amount: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
     created_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
     updated_at: Mapped[str] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
+
+
+class InboundOfferEmail(Base):
+    __tablename__ = "inbound_offer_emails"
+    __table_args__ = (
+        UniqueConstraint("mailbox_key", "folder", "uidvalidity", "imap_uid", name="inbound_email_delivery_unique"),
+        ForeignKeyConstraint(["offer_id", "request_id"], ["offers.id", "offers.id_request"],
+                             name="inbound_email_request_offer_fk", ondelete="RESTRICT"),
+        CheckConstraint("(routing_status='assigned' AND offer_id IS NOT NULL AND request_id IS NOT NULL) "
+                        "OR (routing_status IN ('unassigned','spam') AND offer_id IS NULL)", name="inbound_email_routing_check"),
+        CheckConstraint("processing_status IN ('pending','processing','processed','retry','failed')", name="inbound_email_processing_check"),
+        CheckConstraint("attempts >= 0", name="inbound_email_attempts_check"),
+        CheckConstraint("(mailbox_key IS NULL AND folder IS NULL AND uidvalidity IS NULL AND imap_uid IS NULL) "
+                        "OR (mailbox_key IS NOT NULL AND btrim(mailbox_key) <> '' AND folder IS NOT NULL "
+                        "AND btrim(folder) <> '' AND uidvalidity IS NOT NULL AND uidvalidity > 0 "
+                        "AND imap_uid IS NOT NULL AND imap_uid > 0)", name="inbound_email_imap_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    message_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    offer_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("offers.id", ondelete="RESTRICT"), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(Text, ForeignKey("requests.id", ondelete="RESTRICT"), nullable=True)
+    sender_email: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False, server_default=func.now())
+    mailbox_key: Mapped[str | None] = mapped_column(Text)
+    folder: Mapped[str | None] = mapped_column(Text)
+    uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    imap_uid: Mapped[int | None] = mapped_column(BigInteger)
+    content_sha256: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    routing_status: Mapped[str] = mapped_column(Text, nullable=False, server_default="unassigned")
+    routing_reason: Mapped[str | None] = mapped_column(Text)
+    processing_status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    assignment_method: Mapped[str | None] = mapped_column(Text)
+    assigned_by: Mapped[str | None] = mapped_column(Text, ForeignKey("users.id", ondelete="RESTRICT"))
+    assigned_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    imported_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    last_error_code: Mapped[str | None] = mapped_column(Text)
+
+
+class InboundEmailContent(Base):
+    __tablename__ = "inbound_email_content"
+
+    email_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("inbound_offer_emails.id", ondelete="CASCADE"), primary_key=True)
+    raw_mime: Mapped[bytes | None] = mapped_column(LargeBinary)
+    headers: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    body_text: Mapped[str | None] = mapped_column(Text)
+    body_html: Mapped[str | None] = mapped_column(Text)
+
+
+class InboundEmailFile(Base):
+    __tablename__ = "inbound_email_files"
+
+    email_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("inbound_offer_emails.id", ondelete="CASCADE"), primary_key=True)
+    file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id", ondelete="RESTRICT"), primary_key=True)
+
+
+class InboundEmailReviewRecipient(Base):
+    __tablename__ = "inbound_email_review_recipients"
+    __table_args__ = (
+        CheckConstraint("decision IN ('pending','spam')"),
+        CheckConstraint("(decision='pending' AND decided_at IS NULL) OR (decision='spam' AND decided_at IS NOT NULL)",
+                        name="inbound_email_decision_time_check"),
+    )
+
+    email_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("inbound_offer_emails.id", ondelete="CASCADE"), primary_key=True)
+    reviewer_user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
+    reviewer_scope_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    decision: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+
+
+class MailboxSyncState(Base):
+    __tablename__ = "mailbox_sync_state"
+    __table_args__ = (
+        CheckConstraint("btrim(mailbox_key) <> ''"),
+        CheckConstraint("btrim(folder) <> ''"),
+        CheckConstraint("uidvalidity > 0"),
+        CheckConstraint("last_registered_uid >= 0"),
+    )
+
+    mailbox_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    folder: Mapped[str] = mapped_column(Text, primary_key=True)
+    uidvalidity: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_registered_uid: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    last_success_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_until: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))

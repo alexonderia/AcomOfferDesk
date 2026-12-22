@@ -5,23 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, with_expression
 
 from app.models.auth_models import UserAuthAccount, UserContactChannel
-from app.models.orm_models import (
-    ChatParticipant,
-    CompanyContact,
-    Message,
-    MessageReceipt,
-    Offer,
-    Profile,
-    Request,
-    RequestHiddenContractor,
-    Role,
-    TgUser,
-    EconomyPlan,
-    Unit,
-    UnitMember,
-    User,
-    UserStatusPeriod,
-)
+from app.models.orm_models import CompanyContact, Offer, Profile, Request, RequestHiddenContractor, Role, TgUser, EconomyPlan, Unit, UnitMember, User, UserStatusPeriod
 from app.repositories.max_compat import max_subject_value
 from app.repositories.telegram_compat import build_tg_user, telegram_subject_value
 

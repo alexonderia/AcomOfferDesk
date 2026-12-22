@@ -7,17 +7,17 @@ from app.core.uow import UnitOfWork
 from app.domain.notifications import sanitize_notification_error_message
 from app.models.orm_models import UserNotification
 from app.services.notifications import NotificationService
+from app.services.notification_factory import build_notification_service
 from shared.broker import RK_EMAIL_DELIVERY_FAILED, RK_EMAIL_DELIVERY_SUCCEEDED
 from shared.normalization import as_optional_int as _as_optional_int
 from shared.normalization import normalize_optional_str as _normalize_optional_str
+from shared.reliable_consumer import PermanentMessageError
 
 logger = logging.getLogger(__name__)
 
 BATCH_OPERATION_KIND_REQUEST_ADDITIONAL = "request.additional_email"
-BATCH_OPERATION_KIND_CONTRACTOR_INVITE = "contractor.invite"
 _BATCH_OPERATION_KINDS = {
     BATCH_OPERATION_KIND_REQUEST_ADDITIONAL,
-    BATCH_OPERATION_KIND_CONTRACTOR_INVITE,
 }
 _TRACKING_NOTIFICATION_TYPE = "system.warning"
 _TRACKING_FLAG_TRUE = "true"
@@ -62,8 +62,6 @@ def _operation_context(
     request_id: str | None,
     offer_id: int | None,
 ) -> tuple[str | None, int | None, str | None]:
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        return None, None, "/contractors"
     if request_id is not None:
         request_entity_id = _as_optional_int(request_id)
         return "request", request_entity_id, f"/requests/{request_id}"
@@ -127,14 +125,9 @@ def _summary_notification_content(
     failure_count: int,
     first_error_message: str | None,
 ) -> tuple[str, str, str]:
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        base_success_title = "Приглашения контрагентам отправлены"
-        base_partial_title = "Приглашения контрагентам отправлены частично"
-        base_failure_title = "Приглашения контрагентам не отправлены"
-    else:
-        base_success_title = "Дополнительная рассылка завершена"
-        base_partial_title = "Дополнительная рассылка завершена частично"
-        base_failure_title = "Дополнительная рассылка не выполнена"
+    base_success_title = "Дополнительная рассылка завершена"
+    base_partial_title = "Дополнительная рассылка завершена частично"
+    base_failure_title = "Дополнительная рассылка не выполнена"
 
     if failure_count == 0:
         return (
@@ -242,10 +235,7 @@ async def _finalize_tracker_if_ready(
         failure_count=immediate_failure_count + delivery_failure_count,
         first_error_message=first_error_message,
     )
-    if operation_kind == BATCH_OPERATION_KIND_CONTRACTOR_INVITE:
-        title = "Результат отправки приглашений"
-    else:
-        title = "Результат дополнительной рассылки"
+    title = "Результат дополнительной рассылки"
 
     payload["tracking_only"] = _TRACKING_FLAG_FALSE
     payload["toast_channel"] = _TOAST_CHANNEL_SYSTEM
@@ -292,11 +282,12 @@ async def record_email_batch_operation_state(
         return
 
     async with UnitOfWork() as uow:
+        await uow.background_work.lock_key(f"email.operation:{normalized_recipient}:{normalized_operation_id}")
         notifications_repo = uow.notifications
         if notifications_repo is None:
             logger.warning("Notifications repository is unavailable in UnitOfWork")
             return
-        service = NotificationService(notifications_repo)
+        service = build_notification_service(uow)
         tracker = await _get_or_create_operation_tracker(
             notifications_repo=notifications_repo,
             recipient_user_id=normalized_recipient,
@@ -328,13 +319,11 @@ class EmailDeliveryEventHandler:
     async def handle(self, *, routing_key: str, payload: dict) -> None:
         correlation_id = str(payload.get("correlation_id") or "").strip()
         if not correlation_id:
-            logger.warning("Skip email delivery event without correlation_id")
-            return
+            raise PermanentMessageError("missing correlation_id")
 
         recipient_user_id = str(payload.get("recipient_user_id") or "").strip()
         if not recipient_user_id:
-            logger.warning("Skip email delivery event without recipient_user_id")
-            return
+            raise PermanentMessageError("missing recipient_user_id")
 
         request_id = _normalize_optional_str(payload.get("request_id"))
         offer_id = _as_optional_int(payload.get("offer_id"))
@@ -355,11 +344,19 @@ class EmailDeliveryEventHandler:
             return
 
         async with UnitOfWork() as uow:
+            if routing_key not in {RK_EMAIL_DELIVERY_SUCCEEDED, RK_EMAIL_DELIVERY_FAILED}:
+                raise PermanentMessageError("unsupported email delivery route")
+            if not await uow.background_work.claim_event(
+                consumer="email.delivery", event_key=f"{routing_key}:{recipient_user_id}:{correlation_id}",
+            ):
+                return
+            if operation_id:
+                await uow.background_work.lock_key(f"email.operation:{recipient_user_id}:{operation_id}")
             notifications_repo = uow.notifications
             if notifications_repo is None:
                 logger.warning("Notifications repository is unavailable in UnitOfWork")
                 return
-            service = NotificationService(notifications_repo)
+            service = build_notification_service(uow)
 
             if operation_id and operation_kind and operation_expected_total:
                 await self._handle_aggregated_operation_event(

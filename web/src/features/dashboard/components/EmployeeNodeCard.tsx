@@ -62,10 +62,10 @@ export const EmployeeNodeCard = ({
     >
       <CardContent sx={{ pb: '16px !important' }}>
         <Stack spacing={1.2}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={1}>
+          <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: "space-between" }}  spacing={1}>
             <Stack spacing={0.5}>
-              <Typography fontWeight={700}>{node.full_name || node.user_id}</Typography>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Typography sx={{ fontWeight: 700 }} >{node.full_name || node.user_id}</Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}  >
                 {activeUnavailability ? (
                   <Chip
                     size="small"
@@ -83,7 +83,7 @@ export const EmployeeNodeCard = ({
                   />
                 ) : null}
               </Stack>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}  >
                 <Chip size="small" label={node.role_name} />
                 <Typography variant="caption" color="text.secondary">
                   В работе: {sumTotals(ownTotals)}
@@ -117,7 +117,7 @@ export const EmployeeNodeCard = ({
           </Stack>
 
           <Stack spacing={1}>
-            <Typography variant="body2" fontWeight={600}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }} >
               Личная загрузка
             </Typography>
             <SegmentedProgressBar totals={ownTotals} statusColors={statusColors} />
@@ -136,7 +136,7 @@ export const EmployeeNodeCard = ({
 
           {hasSubordinates ? (
             <Stack spacing={1}>
-              <Typography variant="body2" fontWeight={600}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }} >
                 Загрузка подчинённых (суммарно)
               </Typography>
               <SegmentedProgressBar totals={subordinatesTotals} statusColors={statusColors} />

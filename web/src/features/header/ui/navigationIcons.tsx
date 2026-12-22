@@ -5,15 +5,15 @@ import FeedbackOutlined from '@mui/icons-material/FeedbackOutlined';
 import FilePresentOutlinedIcon from '@mui/icons-material/FilePresentOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined';
-import HelpOutline from '@mui/icons-material/HelpOutline';
+import HelpOutline from '@mui/icons-material/HelpOutlined';
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import InsertInvitationOutlined from '@mui/icons-material/InsertInvitationOutlined';
 import LanOutlinedIcon from '@mui/icons-material/LanOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import MonetizationOnOutlined from '@mui/icons-material/MonetizationOnOutlined';
 import MoreHorizOutlined from '@mui/icons-material/MoreHorizOutlined';
-import ModeEditOutline from '@mui/icons-material/ModeEditOutline';
-import PersonOutline from '@mui/icons-material/PersonOutline';
+import ModeEditOutline from '@mui/icons-material/ModeEditOutlined';
+import PersonOutline from '@mui/icons-material/PersonOutlined';
 import SpaceDashboardOutlined from '@mui/icons-material/SpaceDashboardOutlined';
 import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined';
 
@@ -23,6 +23,7 @@ const iconByKey: Record<string, ReactNode> = {
   hierarchy: <LanOutlinedIcon fontSize="small" />,
   requests: <InsertDriveFileOutlined fontSize="small" />,
   feedback: <FeedbackOutlined fontSize="small" />,
+  'feedback-inbox': <FeedbackOutlined fontSize="small" />,
   offers: <FilePresentOutlinedIcon fontSize="small" />,
   roles: <GroupOutlined fontSize="small" />,
   contact: <ModeEditOutline fontSize="small" />,

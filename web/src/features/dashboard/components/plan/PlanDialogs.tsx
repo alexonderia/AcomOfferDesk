@@ -100,45 +100,49 @@ export const PlanDialogs = ({
             <TextField
               label={requiredLabel('Название плана', 'name', rootValidation)}
               required
-              InputLabelProps={{ required: false }}
               size="small"
               error={Boolean(rootPlanForm.formState.errors.name)}
               helperText={rootPlanForm.formState.errors.name?.message}
               {...textFieldAutocompleteProps('name')}
               {...rootPlanForm.register('name')}
-            />
+              slotProps={{
+                inputLabel: { required: false }
+              }} />
             <TextField
               type="date"
               label={requiredLabel('Дата начала', 'periodStart', rootValidation)}
               required
               size="small"
-              InputLabelProps={{ shrink: true, required: false }}
               error={Boolean(rootPlanForm.formState.errors.periodStart)}
               helperText={rootPlanForm.formState.errors.periodStart?.message}
               {...textFieldAutocompleteProps('periodStart')}
               {...rootPlanForm.register('periodStart')}
-            />
+              slotProps={{
+                inputLabel: { shrink: true, required: false }
+              }} />
             <TextField
               type="date"
               label={requiredLabel('Дата окончания', 'periodEnd', rootValidation)}
               required
               size="small"
-              InputLabelProps={{ shrink: true, required: false }}
               error={Boolean(rootPlanForm.formState.errors.periodEnd)}
               helperText={rootPlanForm.formState.errors.periodEnd?.message}
               {...textFieldAutocompleteProps('periodEnd')}
               {...rootPlanForm.register('periodEnd')}
-            />
+              slotProps={{
+                inputLabel: { shrink: true, required: false }
+              }} />
             <TextField
               label={requiredLabel('Сумма плана', 'planAmount', rootValidation)}
               required
-              InputLabelProps={{ required: false }}
               size="small"
               error={Boolean(rootPlanForm.formState.errors.planAmount)}
               helperText={rootPlanForm.formState.errors.planAmount?.message}
               {...textFieldAutocompleteProps('planAmount')}
               {...rootPlanForm.register('planAmount')}
-            />
+              slotProps={{
+                inputLabel: { required: false }
+              }} />
             <Alert severity="info">
               Рекомендуем декомпозировать глобальные планы на более мелкие, например помесячно.
             </Alert>
@@ -156,19 +160,22 @@ export const PlanDialogs = ({
         <DialogTitle>Создать подплан</DialogTitle>
         <DialogContent>
           <Stack spacing={1.2} sx={{ mt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               Родитель: {subplanNode?.plan_name}
             </Typography>
             <TextField
               label={requiredLabel('Название подплана', 'name', subplanValidation)}
               required
-              InputLabelProps={{ required: false }}
               size="small"
               error={Boolean(subplanForm.formState.errors.name)}
               helperText={subplanForm.formState.errors.name?.message}
               {...textFieldAutocompleteProps('name')}
               {...subplanForm.register('name')}
-            />
+              slotProps={{
+                inputLabel: { required: false }
+              }} />
             <FormControl fullWidth size="small" error={Boolean(subplanForm.formState.errors.childUserId)}>
               <InputLabel id="subplan-child-user-label">{requiredLabel('Исполнитель', 'childUserId', subplanValidation)}</InputLabel>
               <Select
@@ -200,41 +207,46 @@ export const PlanDialogs = ({
               label={requiredLabel('Дата начала подплана', 'periodStart', subplanValidation)}
               required
               size="small"
-              InputLabelProps={{ shrink: true, required: false }}
-              inputProps={{
-                min: subplanNode?.period_start,
-                max: subplanNode?.period_end,
-                autoComplete: 'off',
-              }}
               error={Boolean(subplanForm.formState.errors.periodStart)}
               helperText={subplanForm.formState.errors.periodStart?.message}
               {...subplanForm.register('periodStart')}
-            />
+              slotProps={{
+                htmlInput: {
+                  min: subplanNode?.period_start,
+                  max: subplanNode?.period_end,
+                  autoComplete: 'off',
+                },
+
+                inputLabel: { shrink: true, required: false }
+              }} />
             <TextField
               type="date"
               label={requiredLabel('Дата окончания подплана', 'periodEnd', subplanValidation)}
               required
               size="small"
-              InputLabelProps={{ shrink: true, required: false }}
-              inputProps={{
-                min: subplanNode?.period_start,
-                max: subplanNode?.period_end,
-                autoComplete: 'off',
-              }}
               error={Boolean(subplanForm.formState.errors.periodEnd)}
               helperText={subplanForm.formState.errors.periodEnd?.message}
               {...subplanForm.register('periodEnd')}
-            />
+              slotProps={{
+                htmlInput: {
+                  min: subplanNode?.period_start,
+                  max: subplanNode?.period_end,
+                  autoComplete: 'off',
+                },
+
+                inputLabel: { shrink: true, required: false }
+              }} />
             <TextField
               label={requiredLabel('Сумма подплана', 'amount', subplanValidation)}
               required
-              InputLabelProps={{ required: false }}
               size="small"
               error={Boolean(subplanForm.formState.errors.amount)}
               helperText={subplanForm.formState.errors.amount?.message}
               {...textFieldAutocompleteProps('amount')}
               {...subplanForm.register('amount')}
-            />
+              slotProps={{
+                inputLabel: { required: false }
+              }} />
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -250,7 +262,9 @@ export const PlanDialogs = ({
         <DialogContent>
           <Stack spacing={1.2} sx={{ mt: 0.5 }}>
             {isCandidatesLoading ? <Alert severity="info">Загрузка подчиненных...</Alert> : null}
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               План: {delegateNode?.plan_name}
             </Typography>
             <FormControl fullWidth size="small" error={Boolean(delegateForm.formState.errors.childUserId)}>
@@ -281,26 +295,29 @@ export const PlanDialogs = ({
               label={requiredLabel('Дата начала делегирования', 'childPeriodStart', delegateValidation)}
               required
               size="small"
-              InputLabelProps={{ shrink: true, required: false }}
-              inputProps={{
-                min: delegateNode?.period_start,
-                max: delegateNode?.period_end,
-                autoComplete: 'off',
-              }}
               error={Boolean(delegateForm.formState.errors.childPeriodStart)}
               helperText={delegateForm.formState.errors.childPeriodStart?.message}
               {...delegateForm.register('childPeriodStart')}
-            />
+              slotProps={{
+                htmlInput: {
+                  min: delegateNode?.period_start,
+                  max: delegateNode?.period_end,
+                  autoComplete: 'off',
+                },
+
+                inputLabel: { shrink: true, required: false }
+              }} />
             <TextField
               label={requiredLabel('Сумма делегирования', 'childPlanAmount', delegateValidation)}
               required
-              InputLabelProps={{ required: false }}
               size="small"
               error={Boolean(delegateForm.formState.errors.childPlanAmount)}
               helperText={delegateForm.formState.errors.childPlanAmount?.message}
               {...textFieldAutocompleteProps('childPlanAmount')}
               {...delegateForm.register('childPlanAmount')}
-            />
+              slotProps={{
+                inputLabel: { required: false }
+              }} />
             {!isCandidatesLoading && delegateCandidates.length === 0 ? (
               <Alert severity="info">Нет доступных прямых подчиненных для делегирования.</Alert>
             ) : null}
@@ -318,7 +335,9 @@ export const PlanDialogs = ({
         <DialogTitle>Редактирование плана</DialogTitle>
         <DialogContent>
           <Stack spacing={1.2} sx={{ mt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {editNode?.user_name}
             </Typography>
             <TextField
@@ -341,12 +360,13 @@ export const PlanDialogs = ({
               type="date"
               label="Дата окончания"
               size="small"
-              InputLabelProps={{ shrink: true }}
               error={Boolean(editForm.formState.errors.periodEnd)}
               helperText={editForm.formState.errors.periodEnd?.message}
               {...textFieldAutocompleteProps('periodEnd')}
               {...editForm.register('periodEnd')}
-            />
+              slotProps={{
+                inputLabel: { shrink: true }
+              }} />
           </Stack>
         </DialogContent>
         <DialogActions>

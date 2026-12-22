@@ -57,7 +57,7 @@ P1 требует исправления до релиза; P2 — наруше�
 [OfferService](../../backend/app/services/offers.py),
 [RequestService](../../backend/app/services/requests.py),
 [amounts](../../backend/app/domain/amounts.py),
-[ChatRealtimeService](../../backend/app/services/chat_realtime.py),
+`ChatRealtimeService` (впоследствии удалён; [паспорт удаления](2026-12-02-contractor-access-and-chat-removal.md)),
 [WebSocket API](../../backend/app/api/v1/ws.py),
 [Office validation](../../file_guard/app/office_security.py),
 [RBAC gate](../../backend/app/scripts/seed_iam_rbac.py),

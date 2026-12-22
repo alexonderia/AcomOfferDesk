@@ -96,15 +96,7 @@ async def test_peer_economist_can_view_but_cannot_manage_adjacent_module_request
         current_user=current_user,
         request_owner_user_id="eco-2",
     )
-    assert await service.can_view_chat_for_request(
-        current_user=current_user,
-        request_owner_user_id="eco-2",
-    )
     assert not await service.is_hierarchy_manager_of(
-        current_user=current_user,
-        request_owner_user_id="eco-2",
-    )
-    assert not await service.can_send_chat_for_request(
         current_user=current_user,
         request_owner_user_id="eco-2",
     )
@@ -116,10 +108,6 @@ async def test_lead_economist_manages_own_module_request_owner():
     current_user = _current_user(user_id="lead-1", role_id=settings.lead_economist_role_id)
 
     assert await service.is_hierarchy_manager_of(
-        current_user=current_user,
-        request_owner_user_id="eco-1",
-    )
-    assert await service.can_send_chat_for_request(
         current_user=current_user,
         request_owner_user_id="eco-1",
     )

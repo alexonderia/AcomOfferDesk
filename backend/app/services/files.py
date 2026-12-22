@@ -1,9 +1,11 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import logging
 import unicodedata
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import UploadFile
 
@@ -132,15 +134,26 @@ class FileService:
         _ = offer_id
         return await self._store(upload=upload)
 
-    async def create_chat_temp_file(self, *, offer_id: int, upload: PreparedUpload) -> File:
-        _ = offer_id
+    def prepare_prechecked_mail_bytes(self, *, original_name: str, content_bytes: bytes,
+                                     mime_type: str) -> PreparedUpload:
+        """Trusted mail ingress only. HTTP uploads continue to use prepare_upload."""
+        if not settings.mail_attachments_prechecked:
+            raise Conflict("Предварительная проверка почтовых файлов не настроена")
+        name = self._sanitize_filename(original_name)
+        if "\\" in name or any(unicodedata.category(c).startswith("C") for c in name) or len(name) > 255:
+            raise Conflict("Недопустимое имя почтового файла")
+        if not content_bytes or len(content_bytes) > settings.max_upload_size_bytes:
+            raise Conflict("Недопустимый размер почтового файла")
+        return PreparedUpload(name, content_bytes, mime_type, hashlib.sha256(content_bytes).hexdigest())
+
+    async def create_inbound_email_file(self, *, upload: PreparedUpload) -> File:
         return await self._store(upload=upload)
 
-    async def create_chat_message_file(self, *, offer_id: int, upload: PreparedUpload) -> File:
-        _ = offer_id
-        return await self._store(upload=upload)
 
     async def create_normative_file(self, *, upload: PreparedUpload) -> File:
+        return await self._store(upload=upload)
+
+    async def create_feedback_file(self, *, upload: PreparedUpload) -> File:
         return await self._store(upload=upload)
 
     async def build_download_url(self, *, db_file: File) -> str:
@@ -187,6 +200,7 @@ class FileService:
             raise NotFound("File not found")
 
         storage_object = self._require_storage_object(db_file)
+        await self._files.acquire_storage_object_lock(content_sha256=storage_object.content_sha256)
         deleted = await self._files.delete_by_id(file_id=file_id)
         if not deleted:
             raise NotFound("File not found")
@@ -195,16 +209,7 @@ class FileService:
         if remaining_refs > 0:
             return
 
-        try:
-            await self._storage.remove_object(
-                bucket=storage_object.storage_bucket,
-                key=storage_object.storage_key,
-            )
-        except S3Error as exc:
-            if not self._is_missing_object_error(exc):
-                raise
-
-        await self._files.delete_storage_object_by_id(storage_object_id=storage_object.id)
+        await self._files.schedule_storage_deletion(storage_object_id=storage_object.id)
 
     async def cleanup_tracked_objects(self) -> None:
         while self._tracked_objects:
@@ -243,6 +248,14 @@ class FileService:
             )
             storage_object = await self._create_storage_object(upload=upload)
         else:
+            if await self._files.is_storage_deletion_scheduled(blob=storage_object):
+                # A timed-out or crashed delete may still reach MinIO. Reuse the
+                # metadata identity, but publish new content under a fresh generation.
+                new_key = f"objects/{upload.content_sha256}/{uuid4().hex}"
+                await self._storage.upload_object(bucket=storage_object.storage_bucket, key=new_key,
+                    content_bytes=upload.content_bytes, content_type=upload.mime_type)
+                self._tracked_objects.append((storage_object.storage_bucket, new_key))
+                storage_object.storage_key = new_key
             logger.info(
                 "Reusing existing storage object: storage_object_id=%s sha256_prefix=%s",
                 storage_object.id,
@@ -260,7 +273,9 @@ class FileService:
             raise RuntimeError("File repository is not configured")
 
         storage_bucket = settings.s3_bucket
-        storage_key = f"objects/{upload.content_sha256}"
+        # A rolled-back upload may be cleaned up after another transaction retries
+        # the same content. A generation suffix prevents that cleanup deleting its blob.
+        storage_key = f"objects/{upload.content_sha256}/{uuid4().hex}"
         logger.info(
             "Uploading new storage object: bucket=%s key=%s size_bytes=%s mime_type=%s sha256_prefix=%s",
             storage_bucket,

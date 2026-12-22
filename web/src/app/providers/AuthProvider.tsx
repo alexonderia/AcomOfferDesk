@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { setAuthRuntime, type AuthRefreshResult } from '@shared/api/client';
+import { clearRequestEmailReviews } from '@shared/lib/requestEmailReviewStorage';
 import {
   clearIamBrowserSession,
   getWebSession,
@@ -24,6 +25,7 @@ export type AuthSession = {
   onboardingState: string | null;
   permissions: string[];
   emailEnabled?: boolean;
+  businessEmailEnabled?: boolean;
 };
 
 type AuthContextValue = {
@@ -48,6 +50,7 @@ const mapSession = (response: AuthSessionResponse): AuthSession => ({
   onboardingState: response.data.onboarding_state ?? null,
   permissions: response.data.permissions ?? [],
   emailEnabled: response.data.email_enabled ?? true,
+  businessEmailEnabled: response.data.business_email_enabled ?? response.data.email_enabled ?? true,
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -119,6 +122,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setStatus('signing_out');
     const task = (async () => {
       try {
+        if (session?.userId) await clearRequestEmailReviews(session.userId).catch(() => undefined);
         // Refresh rotates the cookie; revoke its result before leaving the page.
         await refreshPromiseRef.current;
         await issueCsrfToken();
@@ -138,7 +142,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         logoutPromiseRef.current = null;
       }
     });
-  }, []);
+  }, [session?.userId]);
 
   useEffect(() => {
     let cancelled = false;

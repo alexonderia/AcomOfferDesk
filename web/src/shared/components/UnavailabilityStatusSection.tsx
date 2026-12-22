@@ -1,6 +1,6 @@
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
-import { Accordion, AccordionDetails, AccordionSummary, Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
+import { DisclosureSection } from './DisclosureSection';
 import type { ReactNode } from 'react';
 import { UNAVAILABILITY_REASON_OPTIONS } from './UnavailabilityPeriodEditor';
 
@@ -120,10 +120,10 @@ export const UnavailabilityStatusSection = ({
         <Stack spacing={1}>
           <Typography
             sx={{
-              fontSize: 18,
-              lineHeight: '22px',
-              fontWeight: 400,
-              color: '#44597b'
+              fontSize: 14,
+              lineHeight: 1.5,
+              fontWeight: 600,
+              color: 'text.primary'
             }}
           >
             Статус: недоступен
@@ -132,7 +132,7 @@ export const UnavailabilityStatusSection = ({
           <Box
             sx={{
               border: '1px solid #c7d2e3',
-              borderRadius: '22px',
+              borderRadius: 1,
               backgroundColor: '#f8f9fb',
               px: 1.5,
               py: 1.5
@@ -142,9 +142,10 @@ export const UnavailabilityStatusSection = ({
               <Stack
                 direction="row"
                 spacing={0.75}
+                useFlexGap
                 sx={{
                   alignItems: 'center',
-                  flexWrap: 'nowrap'
+                  flexWrap: 'wrap'
                 }}
               >
                 <StatusChip width={152}>
@@ -224,55 +225,7 @@ export const UnavailabilityStatusSection = ({
         </Stack>
       ) : null}
 
-      <Accordion
-        disableGutters
-        elevation={0}
-        sx={{
-          border: '1px solid #d5ddea',
-          borderRadius: '22px',
-          backgroundColor: '#f8f9fb',
-          overflow: 'hidden',
-          '&::before': {
-            display: 'none'
-          }
-        }}
-      >
-        <AccordionSummary
-          expandIcon={<ExpandMoreRoundedIcon sx={{ color: '#6d82a8' }} />}
-          sx={{
-            px: 1.75,
-            minHeight: 56,
-            '& .MuiAccordionSummary-content': {
-              my: 1
-            }
-          }}
-        >
-          <Stack spacing={0.25}>
-            <Typography
-              sx={{
-                fontSize: 18,
-                lineHeight: '22px',
-                fontWeight: 400,
-                color: '#44597b'
-              }}
-            >
-              История отгулов
-            </Typography>
-            <Typography
-              sx={{
-                fontSize: 12,
-                lineHeight: '18px',
-                color: '#7a8caa'
-              }}
-            >
-              {historyPeriods.length > 0
-                ? `Количество: ${historyPeriods.length}`
-                : 'Отгулов не найдено.'}
-            </Typography>
-          </Stack>
-        </AccordionSummary>
-
-        <AccordionDetails sx={{ px: 1.5, pb: 1.5, pt: 0 }}>
+      <DisclosureSection title="История отгулов" summary={historyPeriods.length > 0 ? `Количество: ${historyPeriods.length}` : 'Отгулов не найдено.'}>
           {historyPeriods.length > 0 ? (
             <Stack
               spacing={1}
@@ -321,8 +274,7 @@ export const UnavailabilityStatusSection = ({
               Отгулов не найдено.
             </Typography>
           )}
-        </AccordionDetails>
-      </Accordion>
+      </DisclosureSection>
     </Stack>
   );
 };

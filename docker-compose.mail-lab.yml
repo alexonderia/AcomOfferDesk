@@ -1,0 +1,43 @@
+# Local test mail only. Use with .env.mail-lab; never with production credentials.
+services:
+  mail-test:
+    image: greenmail/standalone:2.1.17
+    environment:
+      GREENMAIL_OPTS: "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=desk:${MAIL_LAB_PASSWORD}@lab.test,supplier:${MAIL_LAB_PASSWORD}@lab.test,responsible:${MAIL_LAB_PASSWORD}@lab.test -Dgreenmail.tls.keystore.file=/lab/mail.p12 -Dgreenmail.tls.keystore.password=${MAIL_LAB_KEYSTORE_PASSWORD}"
+    volumes:
+      - ./artifacts/mail-lab/tls:/lab:ro
+    networks:
+      mail_lab:
+        aliases: [mail-test]
+  mail-console:
+    image: python:3.12-slim
+    command: [python, /lab/console.py]
+    environment:
+      MAIL_LAB_PASSWORD: ${MAIL_LAB_PASSWORD:?Use .env.mail-lab}
+      SSL_CERT_FILE: /tls/mail.crt
+    volumes:
+      - ./infra/mail-lab/console.py:/lab/console.py:ro
+      - ./artifacts/mail-lab/tls:/tls:ro
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [mail_lab, project_net]
+  backend:
+    environment:
+      SSL_CERT_FILE: /mail-lab/mail.crt
+    volumes:
+      - ./artifacts/mail-lab/tls:/mail-lab:ro
+    networks: [project_net, mail_lab]
+  mail-sender:
+    environment:
+      SSL_CERT_FILE: /mail-lab/mail.crt
+    volumes:
+      - ./artifacts/mail-lab/tls:/mail-lab:ro
+    networks: [project_net, mail_lab]
+  mail-receiver:
+    environment:
+      SSL_CERT_FILE: /mail-lab/mail.crt
+    volumes:
+      - ./artifacts/mail-lab/tls:/mail-lab:ro
+    networks: [project_net, mail_lab]
+networks:
+  mail_lab:
+    internal: true

@@ -6,7 +6,7 @@ import pytest
 
 from app.core.config import settings
 from app.domain.exceptions import Conflict, Forbidden
-from app.models.orm_models import Profile, Role, Unit, UnitMember, User
+from app.models.orm_models import CompanyContact, Profile, Role, Unit, UnitMember, User
 from app.services.units import UnitService
 
 
@@ -523,6 +523,58 @@ async def test_get_tree_returns_units_with_members(service_context, make_current
     assert tree[0].children[0].name == "Проект"
     assert tree[0].children[0].members[0].user_id == "econ-1"
     assert tree[0].children[0].members[0].id_parent_user is None
+
+
+@pytest.mark.asyncio
+async def test_tree_and_member_api_preserve_contractor_company_name(service_context, make_current_user) -> None:
+    from app.api.v1.units import _unit_node_schema, _unit_member_schema
+
+    contractor = service_context.users.users["contractor-1"]
+    contractor.company_contact = CompanyContact(id=contractor.id, company_name="ООО Ромашка", inn="1234567890")
+    service_context.units.members[(1, contractor.id)] = UnitMember(
+        id_unit=1, id_user=contractor.id, id_assigned_by_user="superadmin-1", is_active=True,
+    )
+    viewer = make_current_user(user_id="superadmin-1", role_id=settings.superadmin_role_id, permissions={"units.read"})
+    tree = await service_context.service.get_tree(current_user=viewer)
+    tree_member = next(item for item in _unit_node_schema(tree[0]).members if item.user_id == contractor.id)
+    assert tree_member.company_name == "ООО Ромашка"
+    assert tree_member.full_name == "Контрагент 1"
+    members = await service_context.service.list_members(current_user=viewer, unit_id=1)
+    assert next(_unit_member_schema(item).company_name for item in members if item.user_id == contractor.id) == "ООО Ромашка"
+    assert all(item.company_name is None for item in members if item.role_id != settings.contractor_role_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("batch", [False, True])
+async def test_repository_loads_company_with_scoped_members_without_lazy_io(batch) -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from app.repositories.units import UnitRepository
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(lambda conn: User.metadata.create_all(conn, tables=[
+                Role.__table__, User.__table__, Profile.__table__, CompanyContact.__table__, Unit.__table__, UnitMember.__table__,
+            ]))
+            await connection.execute(Role.__table__.insert(), [{"id": settings.contractor_role_id, "role": "Контрагент"}])
+            await connection.execute(User.__table__.insert(), [
+                {"id": user_id, "id_role": settings.contractor_role_id} for user_id in ["inside", "outside"]
+            ])
+            await connection.execute(CompanyContact.__table__.insert(), [
+                {"id": user_id, "company_name": f"Компания {user_id}", "inn": "1234567890"} for user_id in ["inside", "outside"]
+            ])
+            await connection.execute(Unit.__table__.insert(), [{"id": 1, "name": "Первый"}, {"id": 2, "name": "Второй"}])
+            await connection.execute(UnitMember.__table__.insert(), [
+                {"id_unit": 1, "id_user": "inside", "is_active": True}, {"id_unit": 2, "id_user": "outside", "is_active": True},
+            ])
+        async with AsyncSession(engine) as session:
+            repo = UnitRepository(session)
+            rows = await repo.list_members_for_units(unit_ids=[1]) if batch else await repo.list_members(unit_id=1)
+        assert len(rows) == 1
+        assert rows[0][1].id == "inside"
+        assert rows[0][1].company_contact.company_name == "Компания inside"
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio

@@ -10,7 +10,7 @@ from app.infrastructure.email.email_templates.email_typography import build_emai
 REQUEST_REPLY_INSTRUCTIONS = (
     'Нажмите «Ответить» на это письмо и направьте ваше коммерческое предложение.\n'
     'Укажите стоимость, сроки поставки и условия оплаты. Прикрепите файл КП и другие необходимые документы.\n'
-    'Сохраните тему письма с номером заявки и исходное письмо в цитате, чтобы ответ можно было связать с заявкой.'
+    'Используйте кнопку «Ответить», чтобы сохранить связь письма с заявкой.'
 )
 
 
@@ -30,8 +30,6 @@ def build_request_notification_email_payload(
         f'<p style="color:#b45309"><strong>Внимание:</strong> {escape(attachment_warning)}</p>'
         if attachment_warning else ""
     )
-    footer_text = _reply_token_mail_footer_text(reply_token=reply_token) if reply_token else ""
-    footer_html = _reply_token_mail_footer_html(reply_token=reply_token) if reply_token else ""
     instructions_html = escape(REQUEST_REPLY_INSTRUCTIONS).replace("\n", "<br/>")
     html = f'''<!DOCTYPE html>
 <html lang="ru">
@@ -48,7 +46,6 @@ def build_request_notification_email_payload(
           <p><strong>Как отправить ответ:</strong><br/>{instructions_html}</p>
           {warning_html}
         </td></tr>
-        {footer_html}
       </table>
     </td></tr>
   </table>
@@ -62,7 +59,7 @@ def build_request_notification_email_payload(
             f"Описание: {request_description}\n"
             f"Сбор откликов до: {deadline_label}\n\n"
             f"Как отправить ответ:\n{REQUEST_REPLY_INSTRUCTIONS}"
-            f"{warning_text}{footer_text}\n"
+            f"{warning_text}\n"
         ),
         html_content=html,
         reply_token=reply_token,

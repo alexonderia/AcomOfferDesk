@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
   Button,
@@ -15,23 +15,20 @@ import {
   Typography
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { useMediaQuery } from '@mui/material';
 import { useIsMobileViewport } from '@shared/lib/responsive';
 import { formatDate, formatAmount } from '@shared/lib/formatters';
 import { getFileKey } from '@shared/lib/files';
 import { downloadFile } from '@shared/api/fileDownload';
 import { FilePreviewTrigger } from '@shared/components/file-preview/FilePreviewTrigger';
+import { createFilePreviewGallery } from '@shared/components/file-preview/gallery';
 import { useSystemToasts } from '@shared/ui/toasts';
-import { OfferWorkspaceChatPanel } from './OfferWorkspaceChatPanel';
-import { OFFER_WORKSPACE_CHAT_WIDTH_PX, OfferWorkspaceChatDock } from './OfferWorkspaceChatDock';
 import { useOfferWorkspace } from '../model/useOfferWorkspace';
 import { RequestDetailsMainCard } from '@features/request-details/ui/RequestDetailsMainCard';
 import { statusOptions, type RequestStatus } from '@features/request-details/model/requestDetailsUtils';
-import { ContractorLoginAccessBadge } from '@features/contractors/components/ContractorLoginAccessBadge';
-import { ContractorStatusPill } from '@features/contractors/components/contractorUi';
 import { StatusPill, type StatusPillTone } from '@shared/ui/StatusPill';
 import { themeTokens } from '@shared/theme/tokens';
 import { ConfirmationDialog } from '@shared/components/ConfirmationDialog';
+import { AssignOfferContractor, OfferEmails } from './OfferMailSection';
 
 const offerDecisionOptions = [
   { value: 'accepted', label: 'Принято' },
@@ -72,7 +69,6 @@ const getOfferStatusLabel = (status: string | null) => {
 
 export const OfferWorkspaceView = () => {
   const theme = useTheme();
-  const isDesktopWithSidebar = useMediaQuery(theme.breakpoints.up('lg'));
   const isMobileViewport = useIsMobileViewport();
   const { showErrorToast, showSystemToast } = useSystemToasts();
   const descriptionTextRef = useRef<HTMLParagraphElement | null>(null);
@@ -80,13 +76,12 @@ export const OfferWorkspaceView = () => {
   const lastShownSaveSuccessRef = useRef<number | null>(null);
   const [isOfferEditMode, setIsOfferEditMode] = useState(false);
   const {
+    handleContractorAssigned,
     confirmation,
     closeConfirmation,
     session,
     workspace,
     contractorInfo,
-    contractorLoginAccess,
-    isContractorAccessLoading,
     selectedOffer,
     sortedOffers,
     setSelectedOfferId,
@@ -94,27 +89,15 @@ export const OfferWorkspaceView = () => {
     isLoading,
     isUploading,
     errorMessage,
-    isChatOpen,
-    setIsChatOpen,
     offerDecisionStatus,
     isUpdatingOfferStatus,
     isUpdatingOfferAmount,
     lastOfferSaveSuccessAt,
-    messages,
-    typingUserIds,
-    isSending,
     canUpload,
     canDeleteFile,
-    canSendMessage,
-    canViewMessages,
-    retryChat,
-    canSendMessageWithAttachments,
-    canSetReadMessages,
-    canSetReceivedMessages,
     canEditOfferStatus,
     canEditOfferAmount,
     canDeleteOffer,
-    isContractor,
     acceptedOfferId,
     offerAmountInput,
     setOfferAmountInput,
@@ -129,20 +112,10 @@ export const OfferWorkspaceView = () => {
     handleStatusChange,
     handleOfferAmountSave,
     handleDeleteOffer,
-    handleCreateNewOffer,
-    onSendMessage,
-    onMessageInputClick,
-    onMessageDraftChange
   } = useOfferWorkspace();
 
   const canViewRequestAmounts = Boolean(workspace?.request.actions.view_amounts);
   const canViewContractorInfo = Boolean(selectedOffer?.actions.view_contractor_info);
-  const contractorStatus = contractorInfo?.status ?? workspace?.profile?.status;
-  const accessState = contractorLoginAccess?.state;
-  const hasEquivalentAccessStatus = (contractorStatus === 'active' && accessState === 'available')
-    || (['inactive', 'blacklist'].includes(contractorStatus ?? '') && accessState === 'blocked')
-    || (contractorStatus === 'review' && accessState === 'pending');
-  const showLoginAccess = isContractorAccessLoading || !hasEquivalentAccessStatus;
   const hasOfferUpdatePermission = Boolean(session?.permissions.includes('offers.update'));
   const hasDepartmentOfferUpdateDelegation = Boolean(session?.permissions.includes('department.offers.update'));
   const requestStatus = (workspace?.request.status ?? 'open') as RequestStatus;
@@ -153,11 +126,7 @@ export const OfferWorkspaceView = () => {
       && (canEditOfferAmount || canUpload || canDeleteFile))
   );
   const canEditOfferDecision = canModifyOffer && canEditOfferStatus;
-  const normalizedErrorMessage = (errorMessage ?? '').toLowerCase();
-  const isChatAccessError = normalizedErrorMessage.includes('просмотра чата') || normalizedErrorMessage.includes('доступ') && normalizedErrorMessage.includes('чат');
-  const visibleErrorMessage = !canViewMessages && isChatAccessError ? null : errorMessage;
-
-  const canCreateNewOffer = Boolean(workspace?.request.actions.create_offer);
+  const visibleErrorMessage = errorMessage;
 
   const statusTone = requestStatus === 'open'
     ? 'success'
@@ -170,24 +139,11 @@ export const OfferWorkspaceView = () => {
       ? theme.palette.warning.main
       : theme.palette.text.secondary;
 
-  useEffect(() => {
-    const chatOffset = isDesktopWithSidebar && isChatOpen ? `${OFFER_WORKSPACE_CHAT_WIDTH_PX}px` : '0px';
-    document.documentElement.style.setProperty('--offer-workspace-chat-offset', chatOffset);
-
-    return () => {
-      document.documentElement.style.setProperty('--offer-workspace-chat-offset', '0px');
-    };
-  }, [isChatOpen, isDesktopWithSidebar]);
 
   useEffect(() => {
     setIsOfferEditMode(false);
   }, [selectedOffer?.offer_id]);
 
-  useEffect(() => {
-    if (!canViewMessages && isChatOpen) {
-      setIsChatOpen(false);
-    }
-  }, [canViewMessages, isChatOpen, setIsChatOpen]);
 
   useEffect(() => {
     if (isOfferEditMode && !canEnterOfferEditMode) {
@@ -229,7 +185,11 @@ export const OfferWorkspaceView = () => {
   }
 
   if (!workspace || !selectedOffer) {
-    return <Typography color="text.secondary">Рабочее пространство КП недоступно.</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.secondary"
+      }}>Рабочее пространство КП недоступно.</Typography>
+    );
   }
 
   return (
@@ -247,8 +207,6 @@ export const OfferWorkspaceView = () => {
         sx={{
           flex: 1,
           minWidth: 0,
-          width: { lg: isChatOpen ? `calc(100% - ${OFFER_WORKSPACE_CHAT_WIDTH_PX}px)` : '100%' },
-          maxWidth: { lg: isChatOpen ? `calc(100% - ${OFFER_WORKSPACE_CHAT_WIDTH_PX}px)` : '100%' },
           p: 0,
           pr: 0,
           overflowY: { xs: 'visible', lg: 'auto' },
@@ -277,7 +235,9 @@ export const OfferWorkspaceView = () => {
               size="small"
               value={workspace.request.owner_full_name ?? '-'}
               fullWidth
-              InputProps={{ readOnly: true }}
+              slotProps={{
+                input: { readOnly: true }
+              }}
             />
           }
           responsibleContact={{
@@ -319,6 +279,17 @@ export const OfferWorkspaceView = () => {
           hideActions
         />
 
+        {!selectedOffer?.contractor_user_id ? <Paper variant="outlined" sx={(themeValue) => ({
+          mt: 2.5, p: { xs: 2, md: 3 }, borderColor: 'error.main', borderWidth: 1,
+          borderRadius: `${themeValue.acomShape.panelRadius}px`, minWidth: 0,
+        })}>
+          <Stack spacing={1.5}>
+            <Typography variant="h6">Контрагент не определён</Typography>
+            <Typography variant="body2">Укажите контрагента, чтобы продолжить.</Typography>
+            {selectedOffer?.actions.assign_contractor ? <AssignOfferContractor key={selectedOffer.offer_id}
+              offerId={selectedOffer.offer_id} onAssigned={handleContractorAssigned} /> : null}
+          </Stack>
+        </Paper> : null}
         {canViewContractorInfo ? (
         <Paper
           sx={(themeValue) => ({
@@ -332,11 +303,6 @@ export const OfferWorkspaceView = () => {
           <Typography variant="h6" sx={{ mb: 1 }}>
             Информация о контрагенте
           </Typography>
-          <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
-            {contractorStatus ? <ContractorStatusPill value={contractorStatus} /> : null}
-            {showLoginAccess ? <ContractorLoginAccessBadge access={contractorLoginAccess}
-              loading={isContractorAccessLoading} iconOnly={Boolean(contractorStatus)} /> : null}
-          </Stack>
           <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'stretch',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
             <Paper
@@ -347,26 +313,66 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.75}>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">ИНН</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>ИНН</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.inn ?? workspace.company_contacts?.inn ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Компания</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Компания</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.company_name ?? workspace.company_contacts?.company_name ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Телефон</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Телефон</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.company_phone ?? workspace.company_contacts?.phone ?? '-'}</Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">E-mail</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>E-mail</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.company_mail ?? workspace.company_contacts?.mail ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Адрес</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Адрес</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{contractorInfo?.address ?? workspace.company_contacts?.address ?? '-'}</Typography>
                 </Stack>
               </Stack>
@@ -379,7 +385,9 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.5}>
-                <Typography variant="body2" color="text.secondary">Дополнительная информация</Typography>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>Дополнительная информация</Typography>
                 <Typography variant="body2">
                   {contractorInfo?.note ?? workspace.company_contacts?.note ?? '-'}
                 </Typography>
@@ -393,20 +401,44 @@ export const OfferWorkspaceView = () => {
               }}
             >
               <Stack spacing={0.75}>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">ФИО</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>ФИО</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.full_name ?? workspace.profile?.full_name ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">Телефон</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>Телефон</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.phone ?? workspace.profile?.phone ?? '-'}
                   </Typography>
                 </Stack>
-                <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="center">
-                  <Typography variant="body2" color="text.secondary">E-mail</Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>E-mail</Typography>
                   <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>
                     {contractorInfo?.mail ?? workspace.profile?.mail ?? '-'}
                   </Typography>
@@ -417,18 +449,6 @@ export const OfferWorkspaceView = () => {
         </Paper>
         ) : null}
 
-        {isContractor && canCreateNewOffer ? (
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent={{ xs: 'stretch', sm: 'flex-end' }} sx={{ mt: 2.5 }}>
-            <Button
-              variant="contained"
-              disabled={isUpdatingOfferStatus}
-              onClick={() => void handleCreateNewOffer()}
-              sx={{ width: { xs: '100%', sm: 'auto' } }}
-            >
-              Новый отклик
-            </Button>
-          </Stack>
-        ) : null}
 
         {sortedOffers.map((offerItem) => {
           const isCurrent = offerItem.offer_id === selectedOffer.offer_id;
@@ -438,6 +458,10 @@ export const OfferWorkspaceView = () => {
           const canSaveOfferChanges = hasOfferAmountChanges || hasOfferFileChanges;
           const offerStatusLabel = getOfferStatusLabel(offerItem.status ?? null);
           const filesToRender = isCurrent ? existingOfferFiles : offerItem.files;
+          const previewItems = [
+            ...filesToRender.map((file) => ({ source: { name: file.name, downloadUrl: file.download_url } })),
+            ...(isCurrentInEditMode ? newOfferFiles.map((file) => ({ source: { name: file.name, file } })) : []),
+          ];
           return (
             <Paper
               key={offerItem.offer_id}
@@ -452,21 +476,36 @@ export const OfferWorkspaceView = () => {
             >
               <Stack
                 direction={{ xs: 'column', lg: 'row' }}
-                alignItems={{ xs: 'flex-start', lg: 'center' }}
-                justifyContent="space-between"
                 spacing={1.5}
                 useFlexGap
-                flexWrap="wrap"
-                sx={{ mb: 1.5 }}
-              >
-                <Stack direction="row" spacing={1.2} alignItems="center" useFlexGap flexWrap="wrap">
+                sx={{
+                  alignItems: { xs: 'flex-start', lg: 'center' },
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  mb: 1.5
+                }}>
+                <Stack
+                  direction="row"
+                  spacing={1.2}
+                  useFlexGap
+                  sx={{
+                    alignItems: "center",
+                    flexWrap: "wrap"
+                  }}>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
                     КП №{offerItem.offer_id}
                   </Typography>
                   <StatusPill label={offerStatusLabel} tone={offerStatusTone[offerItem.status] ?? 'neutral'} />
                 </Stack>
 
-                <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{
+                    alignItems: "center",
+                    flexWrap: "wrap"
+                  }}>
                   {isCurrentInEditMode && canDeleteOffer ? (
                     <Button
                       variant="contained"
@@ -488,7 +527,7 @@ export const OfferWorkspaceView = () => {
                         }
                       })}
                     >
-                      {isContractor ? 'Удалить отклик' : 'Удалить КП'}
+                      Удалить КП
                     </Button>
                   ) : null}
                   {canEditOfferDecision && isCurrent ? (
@@ -506,7 +545,9 @@ export const OfferWorkspaceView = () => {
                       }}
                     >
                       <MenuItem value="">
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           Выберите статус
                         </Typography>
                       </MenuItem>
@@ -541,11 +582,17 @@ export const OfferWorkspaceView = () => {
                 >
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    alignItems={{ xs: 'flex-start', sm: 'center' }}
-                    justifyContent="space-between"
                     spacing={1}
-                  >
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    sx={{
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: "space-between"
+                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        fontWeight: 500
+                      }}>
                       Создана
                     </Typography>
                     <Typography sx={{ fontWeight: 500, textAlign: { xs: 'left', sm: 'right' } }}>
@@ -554,11 +601,17 @@ export const OfferWorkspaceView = () => {
                   </Stack>
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    alignItems={{ xs: 'flex-start', sm: 'center' }}
-                    justifyContent="space-between"
                     spacing={1}
-                  >
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    sx={{
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: "space-between"
+                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        fontWeight: 500
+                      }}>
                       Сумма КП, руб.
                     </Typography>
                     {isCurrent && canEditOfferAmount && isCurrentInEditMode ? (
@@ -567,8 +620,10 @@ export const OfferWorkspaceView = () => {
                         value={offerAmountInput}
                         onChange={(event) => setOfferAmountInput(event.target.value)}
                         disabled={isUpdatingOfferAmount}
-                        inputProps={{ min: 0, step: '0.01', inputMode: 'decimal', 'aria-label': 'Сумма КП, руб.' }}
                         sx={{ width: { xs: '100%', sm: 160 }, '& .MuiOutlinedInput-root': workspaceControlSx }}
+                        slotProps={{
+                          htmlInput: { min: 0, step: '0.01', inputMode: 'decimal', 'aria-label': 'Сумма КП, руб.' }
+                        }}
                       />
                     ) : (
                       <Typography sx={{ fontWeight: 500, textAlign: { xs: 'left', sm: 'right' } }}>
@@ -578,15 +633,28 @@ export const OfferWorkspaceView = () => {
                   </Stack>
                 </Box>
               </Stack>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.8 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 0.8
+                }}>
                 Файлы КП
               </Typography>
-              <Stack direction="row" flexWrap="wrap" useFlexGap gap={1}>
+              <Stack
+                direction="row"
+                useFlexGap
+                sx={{
+                  flexWrap: "wrap",
+                  gap: 1
+                }}>
                 {filesToRender.length === 0 ? (
-                  <Typography color="text.secondary">Файлы КП не прикреплены.</Typography>
+                  <Typography sx={{
+                    color: "text.secondary"
+                  }}>Файлы КП не прикреплены.</Typography>
                 ) : (
                   filesToRender.map((file) => (
-                    <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }}>
+                    <FilePreviewTrigger key={file.id} source={{ name: file.name, downloadUrl: file.download_url }} gallery={createFilePreviewGallery(previewItems, { name: file.name, downloadUrl: file.download_url })}>
                       {(openPreview) => (
                         <Chip
                           label={file.name}
@@ -601,7 +669,7 @@ export const OfferWorkspaceView = () => {
                 )}
                 {isCurrentInEditMode
                   ? newOfferFiles.map((file) => (
-                    <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }}>
+                    <FilePreviewTrigger key={getFileKey(file)} source={{ name: file.name, file }} gallery={createFilePreviewGallery(previewItems, { name: file.name, file })}>
                       {(openPreview) => (
                         <Chip
                           label={file.name}
@@ -637,19 +705,25 @@ export const OfferWorkspaceView = () => {
               </Stack>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                justifyContent="space-between"
                 spacing={1}
-                flexWrap="nowrap"
-                sx={{ mt: 1.2 }}
-              >
-                <Typography variant="body2" color="text.secondary">Обновлено {formatDate(offerItem.updated_at, true)}</Typography>
+                sx={{
+                  alignItems: { xs: 'stretch', sm: 'center' },
+                  justifyContent: "space-between",
+                  flexWrap: "nowrap",
+                  mt: 1.2
+                }}>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>Обновлено {formatDate(offerItem.updated_at, true)}</Typography>
                 <Stack
                   direction="row"
                   spacing={1}
-                  alignItems="center"
-                  sx={{ justifyContent: 'flex-end', flexShrink: 0, '& > .MuiButton-root': workspaceControlSx }}
-                >
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: 'flex-end',
+                    flexShrink: 0,
+                    '& > .MuiButton-root': workspaceControlSx
+                  }}>
                   {isCurrentInEditMode ? (
                     <Button
                       variant="outlined"
@@ -717,38 +791,14 @@ export const OfferWorkspaceView = () => {
             </Paper>
           );
         })}
+        {selectedOffer ? <OfferEmails key={selectedOffer.offer_id} offerId={selectedOffer.offer_id}
+          enabled={Boolean(selectedOffer.actions.view_emails)} revision={selectedOffer.updated_at} /> : null}
       </Box>
 
       {confirmation ? (
         <ConfirmationDialog {...confirmation} open isPending={isUpdatingOfferStatus} onCancel={closeConfirmation} />
       ) : null}
 
-      {canViewMessages ? (
-        <OfferWorkspaceChatDock isOpen={isChatOpen} onOpen={() => setIsChatOpen(true)}>
-          {visibleErrorMessage ? <Button onClick={() => void retryChat()}>Повторить загрузку чата</Button> : null}
-          <OfferWorkspaceChatPanel
-            offerId={selectedOffer.offer_id}
-            readOnlyNotice={!canSendMessage && !canSendMessageWithAttachments && !canSetReadMessages && !canSetReceivedMessages ? '\u0414\u043b\u044f \u0432\u0430\u0441 \u0447\u0430\u0442 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0430.' : null}
-            isOpen
-            onToggleOpen={setIsChatOpen}
-            messages={messages}
-            typingUserIds={typingUserIds}
-            sessionLogin={session?.login}
-            canSendMessage={canSendMessage}
-            canSendMessageWithAttachments={canSendMessageWithAttachments}
-            isSending={isSending}
-            onSendMessage={onSendMessage}
-            onMessageInputClick={onMessageInputClick}
-            onMessageDraftChange={onMessageDraftChange}
-            onDownloadAttachment={(downloadUrl, name) => {
-              return downloadFile(downloadUrl, name);
-            }}
-            contractorUserId={selectedOffer.contractor_user_id}
-            contractorLoginAccess={canViewContractorInfo && !isContractor ? contractorLoginAccess : undefined}
-            isContractorAccessLoading={isContractorAccessLoading}
-          />
-        </OfferWorkspaceChatDock>
-      ) : null}
     </Stack>
   );
 };

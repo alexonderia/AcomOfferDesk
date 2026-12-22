@@ -26,7 +26,7 @@ def context():
 
 async def synchronize(ctx, **kwargs):
     return await ensure_user_iam_account(
-        user_auth_accounts=ctx.repo, user_id='contractor-1', role_id=settings.contractor_role_id,
+        user_auth_accounts=ctx.repo, user_id='contractor-1', role_id=settings.economist_role_id,
         user_status=kwargs.pop('user_status', 'active'), iam_client=ctx.client, **kwargs,
     )
 
@@ -36,7 +36,7 @@ async def synchronize(ctx, **kwargs):
 async def test_new_identity_and_binding_are_created_without_email_or_password(context, status, expected):
     binding = await synchronize(context, user_status=status)
     context.client.put_account.assert_awaited_once_with(
-        account_id=str(stable_iam_account_id('contractor-1')), login='contractor-1', role='contractor', auth_status=expected,
+        account_id=str(stable_iam_account_id('contractor-1')), login='contractor-1', role='economist', auth_status=expected,
     )
     assert binding.provider == 'iam' and binding.is_active
     assert binding.external_email is None
@@ -71,7 +71,7 @@ async def test_new_no_mail_creation_can_provision_direct_credentials_once(contex
 async def test_duplicate_creation_cannot_claim_existing_credentials(context, case):
     if case != 'missing_binding':
         context.repo.get_by_user_provider.return_value = SimpleNamespace(external_subject_id='existing', is_active=case != 'inactive_binding')
-    context.client.get_credential_state.return_value = SimpleNamespace(login='contractor-1', role='contractor', password_set=False)
+    context.client.get_credential_state.return_value = SimpleNamespace(login='contractor-1', role='economist', password_set=False)
     with pytest.raises(Conflict):
         await synchronize(context, initial_password='Initial test password 123', user_status='inactive' if case == 'inactive_user' else 'active')
     context.client.provision_direct_credentials.assert_not_awaited()
@@ -98,7 +98,7 @@ async def test_iam_failure_never_creates_local_auth_binding(context):
 @pytest.mark.asyncio
 async def test_mismatched_iam_response_does_not_bind_another_identity(context):
     context.client.put_account.side_effect = None
-    context.client.put_account.return_value = SimpleNamespace(id='wrong', login='another', role='contractor')
+    context.client.put_account.return_value = SimpleNamespace(id='wrong', login='another', role='economist')
     with pytest.raises(Conflict):
         await synchronize(context)
     context.repo.add.assert_not_awaited()

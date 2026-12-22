@@ -8,6 +8,8 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shared.mail.settings import MailSettings
+
 
 def _parse_int_list(value: str | list[int] | None) -> list[int]:
     if value is None:
@@ -31,6 +33,25 @@ def _parse_str_list(value: str | list[str] | None) -> list[str]:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+
+    @property
+    def mail(self) -> MailSettings:
+        """Mail-only view; no database or IAM credentials are passed to adapters."""
+        return MailSettings.from_mapping({
+            "EMAIL_ENABLED": self.email_enabled,
+            "EMAIL_ADDRESS": self.email_address,
+            "EMAIL_FROM_NAME": self.email_from_name,
+            "EMAIL_APP_PASSWORD": self.email_app_password,
+            "SMTP_HOST": self.smtp_host,
+            "SMTP_USERNAME": self.smtp_username,
+            "SMTP_PORT": self.smtp_port,
+            "SMTP_SECURITY": self.smtp_security,
+            "IMAP_HOST": self.imap_host,
+            "IMAP_PORT": self.imap_port,
+            "IMAP_USERNAME": self.imap_username,
+            "IMAP_PASSWORD": self.imap_password,
+            "IMAP_MAILBOX": self.imap_mailbox,
+        })
 
     app_env: str = Field(default="development", validation_alias=AliasChoices("APP_ENV", "ENVIRONMENT"))
     database_url: str = Field(..., validation_alias="DATABASE_URL")
@@ -85,19 +106,21 @@ class Settings(BaseSettings):
     public_backend_base_url: str | None = Field(default=None, validation_alias="PUBLIC_BACKEND_BASE_URL")
     web_base_url: str | None = Field(default=None, validation_alias="WEB_BASE_URL")
     email_enabled: bool = Field(default=True, validation_alias="EMAIL_ENABLED")
+    business_email_enabled: bool | None = Field(default=None, validation_alias="BUSINESS_EMAIL_ENABLED")
+
+    @property
+    def business_mail_enabled(self) -> bool:
+        return self.email_enabled if self.business_email_enabled is None else self.business_email_enabled
     email_address: str = Field(default="", validation_alias="EMAIL_ADDRESS")
     email_from_name: str = Field(default="AcomOfferDesk", validation_alias="EMAIL_FROM_NAME")
     email_app_password: str = Field(default="", validation_alias="EMAIL_APP_PASSWORD")
     smtp_host: str = Field(default="", validation_alias="SMTP_HOST")
+    smtp_username: str = Field(default="", validation_alias="SMTP_USERNAME")
     smtp_port: int = Field(default=465, validation_alias="SMTP_PORT")
     smtp_security: str = Field(default="auto", validation_alias="SMTP_SECURITY")
     rabbitmq_url: str = Field(default="amqp://guest:guest@rabbitmq:5672/", validation_alias="RABBITMQ_URL")
     email_verification_secret: str = Field(default="", validation_alias="EMAIL_VERIFICATION_SECRET")
     email_verification_ttl_seconds: int = Field(default=3600, validation_alias="EMAIL_VERIFICATION_TTL_SECONDS")
-    registration_invite_ttl_seconds: int = Field(
-        default=86400,
-        validation_alias="REGISTRATION_INVITE_TTL_SECONDS",
-    )
     reply_email_token_secret: str | None = Field(
         default=None,
         validation_alias=AliasChoices("REPLY_EMAIL_TOKEN_SECRET", "EMAIL_REPLY_SECRET"),
@@ -106,49 +129,26 @@ class Settings(BaseSettings):
         default=604800,
         validation_alias=AliasChoices("REPLY_EMAIL_TTL_SECONDS", "EMAIL_REPLY_TTL_SECONDS"),
     )
-    contractor_invite_max_emails_per_request: int = Field(
-        default=50,
-        validation_alias="CONTRACTOR_INVITE_MAX_EMAILS_PER_REQUEST",
-    )
-    invitation_portal_url: str | None = Field(
-        default=None,
-        validation_alias="INVITATION_PORTAL_URL",
-    )
-    invitation_contact_name: str | None = Field(
-        default="Владислав Хлистун",
-        validation_alias="INVITATION_CONTACT_NAME",
-    )
-    invitation_contact_email: str | None = Field(
-        default="VKhlistun@alabuga.ru",
-        validation_alias="INVITATION_CONTACT_EMAIL",
-    )
-    invitation_contact_phone: str | None = Field(
-        default="+7 927 455-80-89",
-        validation_alias="INVITATION_CONTACT_PHONE",
-    )
-    invitation_contact_text: str | None = Field(
-        default=None,
-        validation_alias="INVITATION_CONTACT_TEXT",
-    )
     imap_host: str | None = Field(default=None, validation_alias="IMAP_HOST")
     imap_port: int = Field(default=993, validation_alias="IMAP_PORT")
     imap_username: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("IMAP_USERNAME", "EMAIL_ADDRESS"),
+        validation_alias="IMAP_USERNAME",
     )
     imap_password: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("IMAP_PASSWORD", "EMAIL_APP_PASSWORD"),
+        validation_alias="IMAP_PASSWORD",
     )
     imap_mailbox: str = Field(default="INBOX", validation_alias="IMAP_MAILBOX")
+    mail_receiver_enabled: bool = Field(default=False, validation_alias="MAIL_RECEIVER_ENABLED")
+    mail_receiver_service_token: str = Field(default="", validation_alias="MAIL_RECEIVER_SERVICE_TOKEN", repr=False)
+    mailbox_key: str = Field(default="primary", validation_alias="MAILBOX_KEY")
+    mail_max_message_bytes: int = Field(default=20971520, ge=1, le=104857600, validation_alias="MAIL_MAX_MESSAGE_BYTES")
+    mail_attachments_prechecked: bool = Field(default=False, validation_alias="MAIL_ATTACHMENTS_PRECHECKED")
     request_mailbox_poll_limit: int = Field(default=20, validation_alias="REQUEST_MAILBOX_POLL_LIMIT")
     request_mailbox_poll_interval_seconds: int = Field(
         default=60,
         validation_alias="REQUEST_MAILBOX_POLL_INTERVAL_SECONDS",
-    )
-    chat_unread_email_delay_seconds: int = Field(
-        default=3600,
-        validation_alias="CHAT_UNREAD_EMAIL_DELAY_SECONDS",
     )
     s3_endpoint: str = Field(..., validation_alias="S3_ENDPOINT")
     s3_public_endpoint: str | None = Field(default=None, validation_alias="S3_PUBLIC_ENDPOINT")
@@ -207,8 +207,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _normalize(self) -> "Settings":
-        if self.email_enabled and not all((self.email_address, self.email_app_password, self.smtp_host, self.email_verification_secret)):
+        if self.email_enabled and not (self.mail.smtp.is_configured and self.email_verification_secret):
             raise ValueError("Email configuration is required when EMAIL_ENABLED=true")
+        if self.business_mail_enabled and not self.mail.smtp.is_configured:
+            raise ValueError("SMTP configuration is required when BUSINESS_EMAIL_ENABLED=true")
         self.app_env = self.app_env.strip().lower() or "development"
         self.superadmin_role_id = 1
         self.admin_role_id = 2
@@ -302,18 +304,6 @@ class Settings(BaseSettings):
         self.smtp_security = self.smtp_security.strip().lower() or "auto"
         if self.smtp_security not in {"auto", "ssl", "starttls", "plain"}:
             raise ValueError("SMTP_SECURITY must be one of: auto, ssl, starttls, plain")
-        if self.contractor_invite_max_emails_per_request <= 0:
-            self.contractor_invite_max_emails_per_request = 50
-        if self.invitation_portal_url is not None:
-            self.invitation_portal_url = self.invitation_portal_url.strip() or None
-        if self.invitation_contact_name is not None:
-            self.invitation_contact_name = self.invitation_contact_name.strip() or None
-        if self.invitation_contact_email is not None:
-            self.invitation_contact_email = self.invitation_contact_email.strip() or None
-        if self.invitation_contact_phone is not None:
-            self.invitation_contact_phone = self.invitation_contact_phone.strip() or None
-        if self.invitation_contact_text is not None:
-            self.invitation_contact_text = self.invitation_contact_text.strip() or None
         if self.ws_ticket_ttl_seconds < 30:
             self.ws_ticket_ttl_seconds = 30
         if self.ws_ticket_ttl_seconds > 60:

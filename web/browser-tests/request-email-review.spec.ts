@@ -122,6 +122,124 @@ const fixture = async (page: Page, options: { draft?: boolean; noMail?: boolean;
     failPreview: () => { failNextPreview = true; }, failSend: () => { failNextSend = true; } };
 };
 
+const preparePersistentDraft = async (page: Page) => {
+  await page.goto('/requests/create');
+  await page.getByRole('textbox', { name: 'Номер заявки', exact: true }).fill('17');
+  await page.getByPlaceholder('Кратко опишите содержание заявки').fill('Поставка оборудования');
+  await page.getByRole('textbox', { name: 'Сумма по ТЗ', exact: true }).fill('1000');
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'Договор.docx', mimeType: docxMime, buffer: specificationBytes },
+    { name: 'Приложение.docx', mimeType: docxMime, buffer: specificationBytes },
+  ]);
+  await page.getByRole('checkbox', { name: 'Скрыть от контрагентов: Приложение.docx', exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Проверить и создать заявку', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Проверка перед отправкой' })).toBeVisible();
+};
+
+test('review survives reload with recipient edits and clears on cancellation', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/requests/17');
+  await page.getByRole('checkbox', { name: 'Дополнительная рассылка на электронную почту' }).check();
+  await page.getByRole('textbox', { name: 'Дополнительные e-mail для рассылки' }).fill(emails.join(', '));
+  await page.getByRole('button', { name: 'Проверить и отправить', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Проверка перед отправкой' });
+  await dialog.getByRole('button', { name: `Предпросмотр письма для ${emails[0]}`, exact: true }).click();
+  await dialog.getByRole('button', { name: /Редактировать письмо/ }).click();
+  await dialog.getByRole('textbox', { name: 'Тема письма', exact: true }).fill('Тема после F5');
+  await dialog.getByRole('textbox', { name: 'Текст письма', exact: true }).fill('Правки сохранены\nВторая строка');
+  await dialog.getByRole('checkbox', { name: `Включить ${emails[1]} в рассылку`, exact: true }).uncheck();
+  await dialog.getByRole('textbox', { name: 'Добавить получателей', exact: true }).fill('pending@example.com');
+  await page.reload();
+  await expect(dialog).toContainText('Проверка восстановлена');
+  await expect(dialog.getByRole('checkbox', { name: `Включить ${emails[1]} в рассылку`, exact: true })).not.toBeChecked();
+  await expect(dialog.getByRole('textbox', { name: 'Добавить получателей', exact: true })).toHaveValue('pending@example.com');
+  const confirm = dialog.getByRole('button', { name: 'Отправить письма', exact: true });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('button', { name: /Редактировать письмо/ }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Тема письма', exact: true })).toHaveValue('Тема после F5');
+  await expect(dialog.getByRole('textbox', { name: 'Текст письма', exact: true })).toHaveValue('Правки сохранены\nВторая строка');
+  state.failPreview();
+  await dialog.getByRole('button', { name: 'Обновить письма', exact: true }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Не удалось подготовить проверку писем' })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Обновить письма', exact: true }).click();
+  await expect(confirm).toBeEnabled();
+  expect(state.submitted.at(-1)).toEqual({ requestId: '17', additional_emails: [...emails, 'pending@example.com'], email_options: {
+    excluded_emails: [emails[1]], overrides: [{ to_email: emails[0], subject: 'Тема после F5', body_text: 'Правки сохранены\nВторая строка' }],
+  } });
+  await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: 'Дополнительная рассылка на электронную почту' })).toBeVisible();
+  await expect(dialog).not.toBeVisible();
+  expect(state.sends()).toBe(0);
+});
+
+for (const noMail of [false, true]) {
+  test(`draft review survives reload with original File contents (no mail: ${noMail})`, async ({ page }) => {
+    const state = await fixture(page, { draft: true, noMail });
+    await preparePersistentDraft(page);
+    await page.reload();
+    const dialog = page.getByRole('dialog', { name: 'Проверка перед отправкой' });
+    await expect(dialog).toContainText('Проверка восстановлена');
+    await dialog.getByRole('button', { name: 'Предпросмотр файла: Приложение.docx', exact: true }).first().click();
+    await expect(page.frameLocator('iframe[title="Документ Приложение.docx"]').getByText('Preview document')).toBeVisible();
+    await page.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+    await dialog.getByRole('button', { name: 'Предпросмотр файла: Заявка на закупку 17.docx', exact: true }).first().click();
+    await expect(page.frameLocator('iframe[title="Документ Заявка на закупку 17.docx"]').getByText('Preview document')).toBeVisible();
+    await page.getByRole('button', { name: 'Закрыть предпросмотр' }).click();
+    const confirm = dialog.getByRole('button', { name: noMail ? 'Создать заявку' : 'Создать и отправить', exact: true });
+    if (!noMail) {
+      await expect(confirm).toBeDisabled();
+      await dialog.getByRole('button', { name: 'Обновить письма', exact: true }).click();
+    }
+    await expect(confirm).toBeEnabled();
+    expect(state.sends()).toBe(0);
+    expect(state.specifications()).toBe(1);
+    await confirm.click();
+    await expect.poll(state.sends).toBe(1);
+    const submitted = String(state.submitted.at(-1));
+    expect(submitted).toContain('filename="Договор.docx"');
+    expect(submitted).toContain('filename="Приложение.docx"');
+    expect(submitted).toContain('fixture-confirmation');
+    state.releaseSend();
+    await expect(page).toHaveURL(/\/requests$/);
+    await page.goto('/requests/create');
+    await expect(page.getByRole('textbox', { name: 'Номер заявки', exact: true })).toHaveValue('');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole('list', { name: 'Файлы заявки', exact: true })).not.toBeVisible();
+  });
+}
+
+test('old draft review renews its specification and can retry a failed renewal', async ({ page }) => {
+  const state = await fixture(page, { draft: true, noMail: true });
+  await preparePersistentDraft(page);
+  await page.evaluate(async () => {
+    const id = Object.keys(sessionStorage).filter(key => key.startsWith('acom.request-email-review.v1:') && !key.endsWith(':editor')).map(key => sessionStorage.getItem(key))[0]!;
+    await new Promise<void>((resolve, reject) => {
+      const opening = indexedDB.open('acom-request-email-reviews', 1);
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const tx = db.transaction('reviews', 'readwrite');
+        const store = tx.objectStore('reviews');
+        const request = store.get(id);
+        request.onsuccess = () => store.put({ ...request.result, snapshot: { ...request.result.snapshot, specificationPreparedAt: Date.now() - 46 * 60 * 1000 } }, id);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+  });
+  state.rejectSpecification();
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: 'Проверка перед отправкой' });
+  await expect(dialog).toContainText('Не удалось обновить спецификацию');
+  await expect(dialog.getByRole('button', { name: 'Создать заявку', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Создать заявку', exact: true })).toBeEnabled();
+  expect(state.specifications()).toBe(3);
+  expect(state.sends()).toBe(0);
+});
+
 test('additional mailing requires review, previews files, cancels safely and retries failed delivery', async ({ page }, testInfo) => {
   const state = await fixture(page);
   await page.goto('/requests/17');

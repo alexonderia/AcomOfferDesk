@@ -207,6 +207,8 @@ export const useUnitHierarchyPage = () => {
   const isSuperadmin = session?.roleId === ROLE.SUPERADMIN;
   const canCreateRootUnit = hasPermission(session, 'units.create') && isSuperadmin;
   const canManageUnitMembers = hasPermission(session, 'units.members.manage');
+  const canViewUnassignedUsers = canManageUnitMembers
+    && (isSuperadmin || session?.roleId === ROLE.ADMIN);
 
   const departments = useMemo(
     () => tree.filter((unit) => unit.id_parent === null),
@@ -283,8 +285,9 @@ export const useUnitHierarchyPage = () => {
   }, [tree, unitDialogState]);
 
   const loadUnassignedUsers = useCallback(async () => {
-    if (!canManageUnitMembers) {
+    if (!canViewUnassignedUsers) {
       setUnassignedUsers([]);
+      setUnassignedUsersError(null);
       setIsLoadingUnassignedUsers(false);
       return;
     }
@@ -299,7 +302,7 @@ export const useUnitHierarchyPage = () => {
     } finally {
       setIsLoadingUnassignedUsers(false);
     }
-  }, [canManageUnitMembers]);
+  }, [canViewUnassignedUsers]);
 
   const loadTree = useCallback(async (preserveSelection = true) => {
     // Keep the current chart mounted during updates to preserve its zoom and scroll.
@@ -626,6 +629,7 @@ export const useUnitHierarchyPage = () => {
     isSuperadmin,
     canCreateRootUnit,
     canManageUnitMembers,
+    canViewUnassignedUsers,
     activeUnitDetails,
     activeUnitParent,
     activeUnitPathLabel,

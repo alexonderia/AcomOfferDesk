@@ -17,7 +17,7 @@ from app.domain.exceptions import Unauthorized
 @dataclass(frozen=True)
 class ReplyTokenClaims:
     request_id: str
-    user_id: str
+    user_id: str | None
     exp: int
 
 
@@ -49,13 +49,35 @@ class ReplyTokenCodec:
             raise Unauthorized("Invalid reply token payload")
 
         user_id = str(payload.get("user_id", "")).strip()
-        if not user_id:
+        if not user_id and payload.get("scope") != "request":
             raise Unauthorized("Invalid reply token payload")
 
         exp = self._extract_exp(payload)
-        return ReplyTokenClaims(request_id=request_id, user_id=user_id, exp=exp)
+        return ReplyTokenClaims(request_id=request_id, user_id=user_id or None, exp=exp)
+
+    async def create_request_token(self, *, request_id: str, ttl_seconds: int) -> str:
+        exp = int((datetime.now(timezone.utc) + timedelta(seconds=max(1, ttl_seconds))).timestamp())
+        return self._encode({"purpose": self.PURPOSE, "scope": "request", "request_id": request_id, "exp": exp})
 
     async def extract_token_from_email(self, message: EmailMessage) -> str | None:
+        for candidate in self._token_candidates(message):
+            try:
+                await self.parse_token(candidate)
+            except Unauthorized:
+                continue
+            return candidate
+        return None
+
+    async def extract_request_ids(self, message: EmailMessage) -> set[str]:
+        request_ids = set()
+        for candidate in self._token_candidates(message):
+            try:
+                request_ids.add((await self.parse_token(candidate)).request_id)
+            except Unauthorized:
+                continue
+        return request_ids
+
+    def _token_candidates(self, message: EmailMessage) -> list[str]:
         candidates: list[str] = []
 
         for header_name in ("Reply-To", "Subject", "In-Reply-To", "References", "To", "Cc"):
@@ -66,13 +88,7 @@ class ReplyTokenCodec:
         for body_part in self._extract_message_text_parts(message):
             candidates.extend(self._extract_from_text(body_part))
 
-        for candidate in candidates:
-            try:
-                await self.parse_token(candidate)
-            except Unauthorized:
-                continue
-            return candidate
-        return None
+        return list(dict.fromkeys(candidates))
 
     def _extract_message_text_parts(self, message: EmailMessage) -> list[str]:
         chunks: list[str] = []
@@ -87,13 +103,19 @@ class ReplyTokenCodec:
                 if not payload:
                     continue
                 charset = part.get_content_charset() or "utf-8"
-                chunks.append(payload.decode(charset, errors="replace"))
+                try:
+                    chunks.append(payload.decode(charset, errors="replace"))
+                except LookupError:
+                    chunks.append(payload.decode("utf-8", errors="replace"))
             return chunks
 
         payload = message.get_payload(decode=True)
         if payload:
             charset = message.get_content_charset() or "utf-8"
-            chunks.append(payload.decode(charset, errors="replace"))
+            try:
+                chunks.append(payload.decode(charset, errors="replace"))
+            except LookupError:
+                chunks.append(payload.decode("utf-8", errors="replace"))
         return chunks
 
     def _extract_exp(self, payload: dict[str, object]) -> int:

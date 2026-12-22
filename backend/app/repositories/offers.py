@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from collections.abc import Sequence
 
@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.auth_models import UserAuthAccount, UserContactChannel
-from app.models.orm_models import Chat, File, Message, MessageFile, Offer, OfferFile, Request, User
+from app.models.orm_models import File, InboundOfferEmail, Offer, OfferFile, Request, User
 
 
 class OfferRepository:
     def __init__(self, session: AsyncSession):
         self._session = session
 
-    async def create(self, *, request_id: str, contractor_user_id: str, offer_amount: float | None = None) -> Offer:
+    async def create(self, *, request_id: str, contractor_user_id: str | None, offer_amount: float | None = None) -> Offer:
         offer = Offer(id_request=request_id, id_user=contractor_user_id, offer_amount=offer_amount)
         self._session.add(offer)
         await self._session.flush()
@@ -60,26 +60,6 @@ class OfferRepository:
         result = await self._session.execute(stmt)
         return result.scalars().first()
 
-    async def list_latest_contractor_offers_by_request_ids(
-        self,
-        *,
-        contractor_user_id: str,
-        request_ids: Sequence[str],
-    ) -> list[Offer]:
-        if not request_ids:
-            return []
-
-        stmt: Select[tuple[Offer]] = (
-            select(Offer)
-            .where(Offer.id_request.in_(request_ids), Offer.id_user == contractor_user_id)
-            .order_by(Offer.id_request.asc(), Offer.created_at.desc(), Offer.id.desc())
-        )
-        result = await self._session.execute(stmt)
-
-        latest_by_request_id: dict[str, Offer] = {}
-        for offer in result.scalars().all():
-            latest_by_request_id.setdefault(offer.id_request, offer)
-        return list(latest_by_request_id.values())
 
     async def list_by_request(self, *, request_id: str) -> list[Offer]:
         stmt: Select[tuple[Offer]] = (
@@ -89,6 +69,24 @@ class OfferRepository:
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
+
+    async def get_current_contractor_offer(self, *, request_id: str, contractor_user_id: str) -> Offer | None:
+        return await self._session.scalar(select(Offer).where(
+            Offer.id_request == request_id, Offer.id_user == contractor_user_id, Offer.status != "deleted",
+        ).order_by(Offer.created_at.desc(), Offer.id.desc()).limit(1))
+
+    async def get_sender_offer(self, *, request_id: str, sender_email: str) -> Offer | None:
+        if not sender_email:
+            return None
+        return await self._session.scalar(select(Offer).join(InboundOfferEmail, InboundOfferEmail.offer_id == Offer.id).where(
+            Offer.id_request == request_id, Offer.status != "deleted",
+            InboundOfferEmail.routing_status == "assigned",
+            InboundOfferEmail.sender_email == sender_email,
+        ).order_by(Offer.created_at.desc(), Offer.id.desc()).limit(1).execution_options(populate_existing=True))
+
+    async def move_file_links(self, *, source_offer_id: int, target_offer_id: int) -> None:
+        from sqlalchemy import update
+        await self._session.execute(update(OfferFile).where(OfferFile.id_offer == source_offer_id).values(id_offer=target_offer_id))
 
     async def list_offer_files(self, *, offer_id: int) -> list[File]:
         stmt: Select[tuple[File]] = (
@@ -123,10 +121,6 @@ class OfferRepository:
         result = await self._session.execute(stmt)
         return bool(result.rowcount)
 
-    async def get_chat(self, *, offer_id: int) -> Chat | None:
-        stmt = select(Chat).where(Chat.id == offer_id)
-        result = await self._session.execute(stmt)
-        return result.scalar_one_or_none()
 
     async def list_contractor_tg_ids_for_request(self, *, request_id: str, contractor_role_id: int) -> list[int]:
         stmt = (
@@ -271,17 +265,6 @@ class OfferRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none() is not None
     
-    async def is_message_file_linked_to_contractor(self, *, contractor_user_id: str, file_id: int) -> bool:
-        stmt = (
-            select(MessageFile.id)
-            .join(Message, Message.id == MessageFile.id_message)
-            .join(Chat, Chat.id == Message.id_chat)
-            .join(Offer, Offer.id == Chat.id)
-            .where(MessageFile.id == file_id, Offer.id_user == contractor_user_id)
-            .limit(1)
-        )
-        result = await self._session.execute(stmt)
-        return result.scalar_one_or_none() is not None
 
     async def get_request_owner_id_by_offer_file_id(self, *, file_id: int) -> str | None:
         from app.models.orm_models import Request
@@ -291,21 +274,6 @@ class OfferRepository:
             .join(Offer, Offer.id_request == Request.id)
             .join(OfferFile, OfferFile.id_offer == Offer.id)
             .where(OfferFile.id == file_id)
-            .limit(1)
-        )
-        result = await self._session.execute(stmt)
-        return result.scalar_one_or_none()
-
-    async def get_request_owner_id_by_message_file_id(self, *, file_id: int) -> str | None:
-        from app.models.orm_models import Request
-
-        stmt = (
-            select(Request.id_user)
-            .join(Offer, Offer.id_request == Request.id)
-            .join(Chat, Chat.id == Offer.id)
-            .join(Message, Message.id_chat == Chat.id)
-            .join(MessageFile, MessageFile.id_message == Message.id)
-            .where(MessageFile.id == file_id)
             .limit(1)
         )
         result = await self._session.execute(stmt)

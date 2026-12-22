@@ -192,6 +192,8 @@ export const useAdminPage = () => {
   const isLeadLike = isLeadEconomist || isProjectManager || isEconomist;
   const isAdmin = session?.roleId === ROLE.ADMIN;
   const canCreateManualContractor = hasPermission(session, 'contractors.manual.create');
+  const canManageContractorBindings = (hasPermission(session, 'contractors.units.manage') || hasPermission(session, 'company_contacts.manage_any'));
+  const [isBindingsDialogOpen, setIsBindingsDialogOpen] = useState(false);
   const canCreateUser = hasPermission(session, 'users.create');
   const canAssignUnitOnCreate = hasPermission(session, 'units.members.manage')
     && hasPermission(session, 'units.read');
@@ -257,7 +259,6 @@ export const useAdminPage = () => {
     if (canUpdateRoleAny && session?.roleId === ROLE.SUPERADMIN) {
       return [
         ROLE.ADMIN,
-        ROLE.CONTRACTOR,
         ROLE.SECURITY_OFFICER,
         ROLE.PROJECT_MANAGER,
         ROLE.LEAD_ECONOMIST,
@@ -394,7 +395,7 @@ export const useAdminPage = () => {
       if (isGlobalSearch) {
         const [response, contractorItems] = await Promise.all([
           getUsers(),
-          hasPermission(session, 'contractors.read')
+          (hasPermission(session, 'contractors.read') || hasPermission(session, 'company_contacts.manage_any'))
             ? listContractors()
             : !isLeadLike
               ? getUsers(roleByTab.contractors).then((result) => result.items.map(mapUserListItemToContractorListItem))
@@ -406,7 +407,7 @@ export const useAdminPage = () => {
         setUsers(response.items.filter((user) => user.role_id !== ROLE.CONTRACTOR));
         setContractors(contractorItems);
       } else if (!isLeadLike && activeTab === 'contractors') {
-        const items = hasPermission(session, 'contractors.read')
+        const items = (hasPermission(session, 'contractors.read') || hasPermission(session, 'company_contacts.manage_any'))
           ? await listContractors()
           : (await getUsers(roleByTab.contractors)).items.map(mapUserListItemToContractorListItem);
         if (loadUsersRequestIdRef.current !== requestId) {
@@ -517,7 +518,6 @@ export const useAdminPage = () => {
           company_mail: values.company_mail?.trim() || undefined,
           address: values.address?.trim() || undefined,
           note: values.note?.trim() || undefined,
-          ...(!emailEnabled && (values.login || values.password || values.password_confirmation) ? { login: values.login?.trim(), password: values.password, password_confirmation: values.password_confirmation } : {}),
         });
 
         if (response.outcome === 'duplicate_found' && response.duplicate) {
@@ -595,6 +595,10 @@ export const useAdminPage = () => {
     getRoleLabel,
     canCreateUser,
     canCreateManualContractor,
+    canManageContractorBindings,
+    isBindingsDialogOpen,
+    openBindingsDialog: () => { if (canManageContractorBindings) setIsBindingsDialogOpen(true); },
+    closeBindingsDialog: () => setIsBindingsDialogOpen(false),
     canAssignUnitOnCreate,
     canShowUnitOnCreate,
     canOpenCreateDialog,

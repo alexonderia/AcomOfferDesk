@@ -43,7 +43,16 @@ describe('system status panel', () => {
     expect(screen.getByText('Есть замечания')).toBeInTheDocument();
     expect(screen.getByText('Недоступен')).toBeInTheDocument();
     expect(screen.getByText('Требует внимания')).toBeInTheDocument();
-    expect(screen.getByText('Отключён')).toBeInTheDocument();
+    expect(screen.getAllByText('Отключён').length).toBeGreaterThan(0);
+  });
+
+  it('distinguishes business mail from password mail', () => {
+    status.mockReturnValue({ data: { ...systemStatusFixture,
+      settings: { ...systemStatusFixture.settings, email_enabled: false, business_email_enabled: true, mail_receiver_enabled: false },
+    }, error: null, loading: false, responseMs: 18, reload });
+    mount();
+    expect(screen.getByText('Бизнес-почта')).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Бизнес-почта без парольных писем' })).getByText('Активен', { exact: true })).toBeInTheDocument();
   });
 
   it('shows enabled mail as configuration without claiming delivery works', () => {

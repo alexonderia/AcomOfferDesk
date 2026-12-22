@@ -15,6 +15,8 @@ class ServiceStatusSchema(BaseModel):
 class RuntimeSettingsSchema(BaseModel):
     environment: str
     email_enabled: bool
+    business_email_enabled: bool = False
+    mail_receiver_enabled: bool = False
     smtp_configured: bool
     imap_configured: bool
     file_guard_enabled: bool

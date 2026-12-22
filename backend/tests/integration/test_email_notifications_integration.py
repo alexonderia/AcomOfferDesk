@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -73,6 +73,9 @@ class _FakeRequestRepoForCreate:
 
 
 class _FakeFilesRepo:
+    async def get_normative_file_row(self, *, normative_id):
+        return SimpleNamespace(id=normative_id, file_id=1, status="actual", unit_id=1)
+
     async def get_normative_file_status(self, *, normative_id: int):
         _ = normative_id
         return "actual"
@@ -100,6 +103,7 @@ class _FakeUsersRepo:
 
     async def list_active_unit_memberships(self):
         return [
+            ("user-1", 1),
             ("owner-33", 1),
             ("owner-44", 1),
             ("owner-45", 1),
@@ -237,7 +241,6 @@ class _FakeOutboxEmailService:
 
 class _FakeUsersRepoForSendUseCase(_FakeUsersRepo):
     pass
-
 
 
 @pytest.mark.asyncio
@@ -380,7 +383,6 @@ async def test_send_use_case_generates_informational_emails_for_all_recipients(m
     monkeypatch.setattr(settings, "reply_email_token_secret", "reply-secret")
     monkeypatch.setattr(settings, "reply_email_ttl_seconds", 1800)
     monkeypatch.setattr(settings, "public_backend_base_url", None)
-    monkeypatch.setattr(settings, "invitation_portal_url", None)
     monkeypatch.setattr(settings, "web_base_url", None)
 
     request_row = SimpleNamespace(
@@ -440,7 +442,6 @@ async def test_send_use_case_generates_informational_emails_for_all_recipients(m
     assert invite_item["operation_kind"] == BATCH_OPERATION_KIND_REQUEST_ADDITIONAL
     assert invite_item["operation_expected_total"] == 2
     assert verified_item["operation_id"] == invite_item["operation_id"]
-
 
 
 @pytest.mark.asyncio
@@ -570,6 +571,11 @@ async def test_preview_matches_dispatch_without_sending_or_creating_reply_tokens
     )
     assert outbox.outbox == []
     assert [item.to_email for item in preview.messages] == (['registered@example.com'] if customized else ['registered@example.com', 'invite@example.com'])
+    assert preview.messages[0].recipient_user_id == 'contractor-1'
+    assert preview.messages[0].recipient_kind == 'contractor'
+    if not customized:
+        assert preview.messages[1].recipient_user_id is None
+        assert preview.messages[1].recipient_kind == 'additional'
     if customized:
         reviewed, = preview.messages
         assert reviewed.subject == 'Custom subject'
@@ -661,7 +667,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
     test_client, set_current_user, set_uow, make_current_user, monkeypatch, draft, allowed,
 ):
     from app.services.files import FileService
-    from app.infrastructure.email.smtp_email_service import SMTPEmailService
+    from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 
     monkeypatch.setattr(settings, "email_enabled", True)
     monkeypatch.setattr(settings, "web_base_url", "https://portal.example")
@@ -672,7 +678,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
 
     class Files(_FakeFilesRepo):
         async def get_normative_file_row(self, *, normative_id):
-            return SimpleNamespace(id=1, file_id=8, original_name="normative.pdf", status="actual")
+            return SimpleNamespace(id=1, file_id=8, original_name="normative.pdf", status="actual", unit_id=1)
 
         async def get_normative_file(self, *, normative_id):
             return SimpleNamespace(id=8, name="normative.pdf", mime_type="application/pdf")
@@ -704,7 +710,7 @@ def test_preview_http_contract_checks_access_and_has_no_delivery_side_effects(
         raise AssertionError("Preview must not send mail")
 
     monkeypatch.setattr(FileService, "read_bytes", read_bytes)
-    monkeypatch.setattr(SMTPEmailService, "send_email", no_delivery)
+    monkeypatch.setattr(QueuedEmailSender, "send_email", no_delivery)
     set_uow(Uow())
     payload = {"additional_emails": [" INVITE@example.com ", "invite@example.com"]}
     if draft:

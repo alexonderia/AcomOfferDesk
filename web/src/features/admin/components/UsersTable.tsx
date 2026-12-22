@@ -1,84 +1,34 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Alert,
-  Box,
-  Button,
-  ButtonBase,
-  Checkbox,
-  Collapse,
-  Dialog,
-  DialogContent,
-  Divider,
-  FormControlLabel,
-  FormGroup,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography
-} from '@mui/material';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import { UserPasswordResetButton } from '@shared/components/UserPasswordResetButton';
-import { alpha, useTheme } from '@mui/material/styles';
-import { MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { textFieldAutocompleteProps, useLiveValidatedForm } from '@shared/lib/forms';
-import { z } from 'zod';
-import type { UserListItem } from '@entities/user';
-import { UnavailabilityManagementSection, UnavailabilityPeriodEditor, hasPeriodOverlapByDate } from '@entities/unavailability';
-import { updateUserStatus } from '@shared/api/users/updateUserStatus';
-import { updateUserRole } from '@shared/api/users/updateUserRole';
-import { updateManualContractor } from '@shared/api/users/updateManualContractor';
-import { getUserHierarchy, type UserHierarchy } from '@shared/api/users/getUserHierarchy';
-import { getUserHierarchyUnitsTree } from '@shared/api/users/getUserHierarchyUnitsTree';
-import type { UnitNode } from '@shared/api/units';
-import { EmployeeCardDialog } from './EmployeeCardDialog';
-import { TableTemplate, type TableTemplateColumn } from '@shared/components/TableTemplate';
-import { ROLE } from '@shared/constants/roles';
-import {
-  buildManualContractorDraft,
-  buildManualContractorPayload,
-  type ManualContractorDraft,
-  type ManualContractorFieldErrors,
-  validateManualContractorPayload,
-} from '@shared/lib/manualContractorEditing';
-import { formatRuPhone } from '@shared/lib/phone';
-import { StatusPill as BaseStatusPill } from '@shared/ui/StatusPill';
-import { useSystemToasts } from '@shared/ui/toasts';
-import {
-  UserStatusPill,
-  InfoRow,
-  SourceSection,
-  dialogPaperSx,
-  dialogContentSx,
-  normalizeUserStatus,
-  userStatusLabelByValue,
-  userStatusMemoText,
-  EmailWithVerifiedMark,
-  formatPhoneForView,
-} from './UserCardPrimitives';
-import {
-  getSubordinateProfile,
-  setSubordinateUnavailabilityPeriod,
-  type SubordinateProfile
-} from '@shared/api/users/getSubordinateProfile';
-import {
-  getDepartmentDelegations,
-  updateDepartmentDelegations,
-  type UserDepartmentDelegations,
-} from '@shared/api/users/getDepartmentDelegations';
-import {
-  getContractorDelegations,
-  updateContractorDelegations,
-  type UserContractorDelegations,
-} from '@shared/api/users/getContractorDelegations';
-import { useAuth } from '@app/providers/AuthProvider';
-import { hasPermission } from '@shared/auth/permissions';
-import {
-  getIndividuallyGrantedAccessCodes,
-  permissionSourceLabel,
-  withIndividualGrant,
-} from '../model/delegationAccess';
+import { useUserDelegations } from "../model/useUserDelegations";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Alert, Box, Button, ButtonBase, Checkbox, Collapse, Dialog, DialogContent, Divider, FormControlLabel, FormGroup, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import { UserPasswordResetButton } from "@shared/components/UserPasswordResetButton";
+import { alpha, useTheme } from "@mui/material/styles";
+import { MouseEvent as ReactMouseEvent, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { textFieldAutocompleteProps, useLiveValidatedForm } from "@shared/lib/forms";
+import { z } from "zod";
+import type { UserListItem } from "@entities/user";
+import { UnavailabilityManagementSection, UnavailabilityPeriodEditor, hasPeriodOverlapByDate } from "@entities/unavailability";
+import { updateUserStatus } from "@shared/api/users/updateUserStatus";
+import { updateUserRole } from "@shared/api/users/updateUserRole";
+import { updateManualContractor } from "@shared/api/users/updateManualContractor";
+import { getUserHierarchy, type UserHierarchy } from "@shared/api/users/getUserHierarchy";
+import { getUserHierarchyUnitsTree } from "@shared/api/users/getUserHierarchyUnitsTree";
+import type { UnitNode } from "@shared/api/units";
+import { EmployeeCardDialog } from "./EmployeeCardDialog";
+import { TableTemplate, type TableTemplateColumn } from "@shared/components/TableTemplate";
+import { ROLE } from "@shared/constants/roles";
+import { buildManualContractorDraft, buildManualContractorPayload, type ManualContractorDraft, type ManualContractorFieldErrors, validateManualContractorPayload } from "@shared/lib/manualContractorEditing";
+import { formatRuPhone } from "@shared/lib/phone";
+import { StatusPill as BaseStatusPill } from "@shared/ui/StatusPill";
+import { useSystemToasts } from "@shared/ui/toasts";
+import { UserStatusPill, InfoRow, SourceSection, dialogPaperSx, dialogContentSx, normalizeUserStatus, userStatusLabelByValue, userStatusMemoText, EmailWithVerifiedMark, formatPhoneForView } from "./UserCardPrimitives";
+import { getSubordinateProfile, setSubordinateUnavailabilityPeriod, type SubordinateProfile } from "@shared/api/users/getSubordinateProfile";
+
+
+import { useAuth } from "@app/providers/AuthProvider";
+import { hasPermission } from "@shared/auth/permissions";
+import { permissionSourceLabel } from "../model/delegationAccess";
 
 const statusSchema = z.object({
   user_status: z.enum(['review', 'active', 'inactive', 'blacklist'])
@@ -248,7 +198,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
       }}
     >
       <Stack spacing={1.05}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 1
+          }}>
           <Stack sx={{ minWidth: 0, gap: 0.35 }}>
             <Typography
               sx={{
@@ -301,7 +257,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -329,7 +291,13 @@ const UserMobileCard = ({ row, canViewRoleIds, canViewEmailVerification, isExpan
             <Stack divider={<Divider flexItem />} spacing={0}>
               {detailRows.map((detail) => (
                 <Stack key={`${row.id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -432,7 +400,13 @@ const ContractorMobileCard = ({
       }}
     >
       <Stack spacing={1.05}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 1
+          }}>
           <Typography
             sx={{
               minWidth: 0,
@@ -467,7 +441,13 @@ const ContractorMobileCard = ({
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -495,7 +475,13 @@ const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {contactRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -550,7 +536,13 @@ const ContractorMobileCard = ({
               }
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: '100%'
+              }}>
               <Typography
                 sx={{
                   fontSize: 12,
@@ -578,7 +570,13 @@ const ContractorMobileCard = ({
             <Stack divider={<Divider flexItem />} spacing={0}>
               {companyRows.map((detail) => (
                 <Stack key={`${row.user_id}-${detail.key}`} sx={{ py: 0.72 }}>
-                  <Stack direction="row" alignItems="flex-start" gap={1.15} sx={{ minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "flex-start",
+                      gap: 1.15,
+                      minWidth: 0
+                    }}>
                     <Typography
                       sx={{
                         minWidth: 0,
@@ -624,7 +622,6 @@ const inlineStatusOptions: Array<StatusFormValues['user_status']> = ['review', '
 const delegationGroupTitles: Record<string, string> = {
   requests: 'Заявки',
   offers: 'КП / офферы',
-  chats: 'Чаты',
   dashboard: 'Аналитика',
   plans: 'Планы',
 };
@@ -694,18 +691,19 @@ export const UsersTable = ({
   const [manualContractorError, setManualContractorError] = useState<string | null>(null);
   const [manualContractorSuccess, setManualContractorSuccess] = useState<string | null>(null);
   const [isUpdatingManualContractor, setIsUpdatingManualContractor] = useState(false);
-  const [departmentDelegations, setDepartmentDelegations] = useState<UserDepartmentDelegations | null>(null);
-  const [departmentDelegationsError, setDepartmentDelegationsError] = useState<string | null>(null);
-  const [isLoadingDepartmentDelegations, setIsLoadingDepartmentDelegations] = useState(false);
-  const [isSavingDepartmentDelegations, setIsSavingDepartmentDelegations] = useState(false);
-  const [contractorDelegations, setContractorDelegations] = useState<UserContractorDelegations | null>(null);
-  const [contractorDelegationsError, setContractorDelegationsError] = useState<string | null>(null);
-  const [isLoadingContractorDelegations, setIsLoadingContractorDelegations] = useState(false);
-  const [isSavingContractorDelegations, setIsSavingContractorDelegations] = useState(false);
+
+
+
+
+
+
+
+
   const { session } = useAuth();
+  const { departmentDelegations, isLoadingDepartmentDelegations, isSavingDepartmentDelegations, contractorDelegations, contractorDelegationsError, isLoadingContractorDelegations, isSavingContractorDelegations, handleDelegationToggle, handleSaveDepartmentDelegations, handleContractorDelegationToggle, handleSaveContractorDelegations, shouldLoadDepartmentDelegations, shouldLoadContractorDelegations } = useUserDelegations(selectedUser, isContractorsTab, session?.roleId);
   const canViewEmailVerification = hasPermission(session, 'users.registration.approve');
-  const { showSystemToast, showErrorToast } = useSystemToasts();
-  const lastDelegationToastRef = useRef<string | null>(null);
+  const { showSystemToast } = useSystemToasts();
+
 
   const {
     register,
@@ -802,100 +800,13 @@ export const UsersTable = ({
     setManualContractorDraft((prev) => ({ ...prev, [field]: value }));
   };
 
-  const shouldLoadDepartmentDelegations = Boolean(
-    selectedUser
-    && !isContractorsTab
-    && (
-      session?.roleId === ROLE.SUPERADMIN
-      || session?.roleId === ROLE.ADMIN
-      || session?.roleId === ROLE.PROJECT_MANAGER
-    ),
-  );
 
-  useEffect(() => {
-    if (!shouldLoadDepartmentDelegations || !selectedUser) {
-      setDepartmentDelegations(null);
-      setDepartmentDelegationsError(null);
-      setIsLoadingDepartmentDelegations(false);
-      return;
-    }
 
-    let isCancelled = false;
-    setIsLoadingDepartmentDelegations(true);
-    setDepartmentDelegationsError(null);
-    void getDepartmentDelegations(selectedUser.user_id)
-      .then((result) => {
-        if (!isCancelled) {
-          setDepartmentDelegations(result);
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          const message = error instanceof Error ? error.message : '';
-          setDepartmentDelegations(null);
-          if (message.includes('403') || message.toLowerCase().includes('forbidden')) {
-            setDepartmentDelegationsError(null);
-            return;
-          }
-          setDepartmentDelegationsError(error instanceof Error ? error.message : 'Не удалось загрузить доступы');
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsLoadingDepartmentDelegations(false);
-        }
-      });
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [selectedUser?.user_id, shouldLoadDepartmentDelegations]);
 
-  const shouldLoadContractorDelegations = Boolean(
-    selectedUser
-    && !isContractorsTab
-    && selectedUser.role_id === ROLE.LEAD_ECONOMIST
-    && (
-      session?.roleId === ROLE.SUPERADMIN
-      || session?.roleId === ROLE.ADMIN
-    ),
-  );
 
-  useEffect(() => {
-    if (!shouldLoadContractorDelegations || !selectedUser) {
-      setContractorDelegations(null);
-      setContractorDelegationsError(null);
-      setIsLoadingContractorDelegations(false);
-      return;
-    }
 
-    let isCancelled = false;
-    setIsLoadingContractorDelegations(true);
-    setContractorDelegationsError(null);
-    void getContractorDelegations(selectedUser.user_id)
-      .then((result) => {
-        if (!isCancelled) {
-          setContractorDelegations(result);
-        }
-      })
-      .catch((error) => {
-        if (!isCancelled) {
-          setContractorDelegations(null);
-          setContractorDelegationsError(
-            error instanceof Error ? error.message : 'Не удалось загрузить доступы к контрагентам'
-          );
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsLoadingContractorDelegations(false);
-        }
-      });
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [selectedUser?.user_id, shouldLoadContractorDelegations]);
 
   const rows: UserRow[] = useMemo(
     () =>
@@ -932,29 +843,7 @@ export const UsersTable = ({
     }));
   }, [departmentDelegations]);
 
-  useEffect(() => {
-    const warningMessage = departmentDelegations?.warning ?? null;
-    const errorMessage = departmentDelegationsError;
-    const nextMessage = errorMessage || warningMessage;
 
-    if (!nextMessage) {
-      lastDelegationToastRef.current = null;
-      return;
-    }
-    if (lastDelegationToastRef.current === nextMessage) {
-      return;
-    }
-
-    if (errorMessage) {
-      showErrorToast(errorMessage);
-    } else if (warningMessage) {
-      showSystemToast({
-        severity: 'warning',
-        message: warningMessage,
-      });
-    }
-    lastDelegationToastRef.current = nextMessage;
-  }, [departmentDelegations?.warning, departmentDelegationsError, showErrorToast, showSystemToast]);
 
   const canEditUserStatus = (userId: string) => {
     const user = users.find((item) => item.user_id === userId);
@@ -1092,98 +981,13 @@ export const UsersTable = ({
     }
   };
 
-  const handleDelegationToggle = (code: string, enabled: boolean) => {
-    setDepartmentDelegations((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return {
-        ...prev,
-        accesses: prev.accesses.map((item) =>
-          item.code === code
-            ? withIndividualGrant(item, enabled)
-            : item
-        ),
-      };
-    });
-  };
 
-  const handleSaveDepartmentDelegations = async () => {
-    if (!selectedUser || !departmentDelegations) {
-      return;
-    }
-    if (!departmentDelegations.canManage) {
-      return;
-    }
 
-    setIsSavingDepartmentDelegations(true);
-    setDepartmentDelegationsError(null);
-    try {
-      const nextState = await updateDepartmentDelegations(
-        selectedUser.user_id,
-        getIndividuallyGrantedAccessCodes(departmentDelegations.accesses)
-      );
-      setDepartmentDelegations(nextState);
-      showSystemToast({
-        severity: 'success',
-        message: 'Дополнительные доступы обновлены.',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось сохранить доступы';
-      setDepartmentDelegationsError(message);
-      if (selectedUser) {
-        void getDepartmentDelegations(selectedUser.user_id)
-          .then((state) => setDepartmentDelegations(state))
-          .catch(() => undefined);
-      }
-    } finally {
-      setIsSavingDepartmentDelegations(false);
-    }
-  };
 
-  const handleContractorDelegationToggle = (code: string, enabled: boolean) => {
-    setContractorDelegations((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return {
-        ...prev,
-        accesses: prev.accesses.map((item) =>
-          item.code === code
-            ? withIndividualGrant(item, enabled)
-            : item
-        ),
-      };
-    });
-  };
 
-  const handleSaveContractorDelegations = async () => {
-    if (!selectedUser || !contractorDelegations || !contractorDelegations.canManage) {
-      return;
-    }
 
-    setIsSavingContractorDelegations(true);
-    setContractorDelegationsError(null);
-    try {
-      const nextState = await updateContractorDelegations(
-        selectedUser.user_id,
-        getIndividuallyGrantedAccessCodes(contractorDelegations.accesses)
-      );
-      setContractorDelegations(nextState);
-      showSystemToast({
-        severity: 'success',
-        message: 'Доступ к контрагентам обновлён.',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось сохранить доступы';
-      setContractorDelegationsError(message);
-      void getContractorDelegations(selectedUser.user_id)
-        .then((state) => setContractorDelegations(state))
-        .catch(() => undefined);
-    } finally {
-      setIsSavingContractorDelegations(false);
-    }
-  };
+
+
 
   const openUserDetails = (clickedUser: UserListItem) => {
     setSelectedUser(clickedUser);
@@ -1285,7 +1089,6 @@ export const UsersTable = ({
               select
               size="small"
               value={row.id_role}
-              SelectProps={{ inputProps: { 'aria-label': `Роль пользователя ${row.id}` } }}
               disabled={updatingUserId === row.id}
               onClick={(event) => event.stopPropagation()}
               onChange={(event) => {
@@ -1297,6 +1100,9 @@ export const UsersTable = ({
                 void handleInlineRoleChange(row.id, nextRoleId);
               }}
               sx={{ minWidth: 140 }}
+              slotProps={{
+                select: { inputProps: { 'aria-label': `Роль пользователя ${row.id}` } }
+              }}
             >
               {!editableRoleOptions.includes(row.id_role) && (
                 <MenuItem value={row.id_role} disabled>{row.role}</MenuItem>
@@ -1358,7 +1164,7 @@ export const UsersTable = ({
   );
   const contractorColumnsTemplate = useMemo<TableTemplateColumn<UserListItem>[]>(
     () => [
-      { id: 'login', header: 'Логин', field: 'user_id', minWidth: 170 },
+      { id: 'login', header: isContractorsTab ? 'Код контрагента' : 'Логин', field: 'user_id', minWidth: 170 },
       { id: 'full_name', header: 'ФИО', field: 'full_name', minWidth: 190, renderValue: (value) => <Typography variant="body2">{String(value ?? '—')}</Typography> },
       { id: 'phone', header: 'Телефон', field: 'phone', minWidth: 150, renderValue: (value) => <Typography variant="body2">{formatPhoneForView(value as string | null | undefined) ?? '—'}</Typography> },
       { id: 'mail', header: 'E-mail', field: 'mail', minWidth: 190, width: '240px', renderCell: (row) => (
@@ -1559,7 +1365,9 @@ export const UsersTable = ({
                                 label={(
                                   <Stack spacing={0.1}>
                                     <Typography variant="body2">{item.label}</Typography>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Typography variant="caption" sx={{
+                                      color: "text.secondary"
+                                    }}>
                                       {permissionSourceLabel(
                                         item.grantedViaRole,
                                         item.grantedIndividually
@@ -1574,7 +1382,9 @@ export const UsersTable = ({
                       ))}
                     </Stack>
                     {departmentDelegations.canManage ? (
-                      <Stack direction="row" justifyContent="flex-end">
+                      <Stack direction="row" sx={{
+                        justifyContent: "flex-end"
+                      }}>
                         <Button
                           variant="outlined"
                           onClick={() => void handleSaveDepartmentDelegations()}
@@ -1619,7 +1429,9 @@ export const UsersTable = ({
                           label={(
                             <Stack spacing={0.1}>
                               <Typography variant="body2">{item.label}</Typography>
-                              <Typography variant="caption" color="text.secondary">
+                              <Typography variant="caption" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {permissionSourceLabel(
                                   item.grantedViaRole,
                                   item.grantedIndividually
@@ -1631,7 +1443,9 @@ export const UsersTable = ({
                       ))}
                     </FormGroup>
                     {contractorDelegationsError ? <Alert severity="error">{contractorDelegationsError}</Alert> : null}
-                    <Stack direction="row" justifyContent="flex-end">
+                    <Stack direction="row" sx={{
+                      justifyContent: "flex-end"
+                    }}>
                       <Button
                         variant="outlined"
                         onClick={() => void handleSaveContractorDelegations()}
@@ -1729,14 +1543,22 @@ export const UsersTable = ({
         maxWidth="md"
         fullWidth
         aria-labelledby="contractor-card-dialog-title"
-        PaperProps={{
-          sx: dialogPaperSx
+        slotProps={{
+          paper: {
+            sx: dialogPaperSx
+          }
         }}
       >
         <DialogContent sx={dialogContentSx}>
           {selectedUser ? (
             <Stack spacing={2}>
-              <Typography id="contractor-card-dialog-title" variant="h5" fontWeight={600} lineHeight={1}>
+              <Typography
+                id="contractor-card-dialog-title"
+                variant="h5"
+                sx={{
+                  fontWeight: 600,
+                  lineHeight: 1
+                }}>
                 Карточка контрагента
               </Typography>
 
@@ -1760,9 +1582,15 @@ export const UsersTable = ({
                         gap: 1.5
                       }}
                     >
-                      <InfoRow label="Логин" value={selectedUser.user_id} />
+                      <InfoRow label={selectedUser.role_id === ROLE.CONTRACTOR ? "Код контрагента" : "Логин"} value={selectedUser.user_id} />
                       <Stack spacing={0.2} sx={{ alignItems: 'flex-start' }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "text.secondary",
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em'
+                          }}>
                           Статус
                         </Typography>
                         <UserStatusPill value={selectedUser.status} />
@@ -1848,10 +1676,12 @@ export const UsersTable = ({
                     }}
                   >
                     <TextField
-                      label="Логин"
+                      label="Код контрагента"
                       value={selectedUser.user_id}
-                      InputProps={{ readOnly: true }}
                       sx={{ '& .MuiInputBase-input': { cursor: 'default' } }}
+                      slotProps={{
+                        input: { readOnly: true }
+                      }}
                     />
                     <TextField
                       label="ФИО"
@@ -1932,7 +1762,9 @@ export const UsersTable = ({
                   />
                   {manualContractorError ? <Alert severity="error">{manualContractorError}</Alert> : null}
                   {manualContractorSuccess ? <Alert severity="success">{manualContractorSuccess}</Alert> : null}
-                  <Stack direction="row" justifyContent="flex-end">
+                  <Stack direction="row" sx={{
+                    justifyContent: "flex-end"
+                  }}>
                     <Button
                       variant="outlined"
                       onClick={() => void handleManualContractorSave()}
@@ -1964,7 +1796,9 @@ export const UsersTable = ({
                   <Typography variant="subtitle1" sx={{ fontWeight: 600, color: 'text.primary' }}>
                     Изменение статуса
                   </Typography>
-                  <Stack direction="row" alignItems="center" spacing={1}>
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <TextField
                       label="Изменить статус"
                       select
@@ -2031,7 +1865,9 @@ export const UsersTable = ({
                   </Stack>
 
                   {submitError ? <Alert severity="error">{submitError}</Alert> : null}
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} justifyContent="flex-end">
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2} sx={{
+                    justifyContent: "flex-end"
+                  }}>
                     <Button variant="outlined" onClick={() => setSelectedUser(null)} sx={{ borderRadius: 1, textTransform: 'none' }}>
                       Закрыть
                     </Button>
@@ -2053,5 +1889,3 @@ export const UsersTable = ({
     </>
   );
 };
-
-

@@ -6,7 +6,24 @@ import uuid
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
+
+
+@pytest.mark.parametrize('token_kind', ['request', 'browser'])
+@pytest.mark.parametrize('missing_claim', ['iat', 'exp'])
+def test_signed_browser_tokens_require_time_claims(token_kind, missing_claim):
+    from iam_app.core.security import encode_auth_request, decode_auth_request, encode_browser_session, decode_browser_session
+
+    if token_kind == 'request':
+        token, decode = encode_auth_request({'state': 'fixture'}), decode_auth_request
+    else:
+        token, decode = encode_browser_session(account_id='00000000-0000-4000-8000-000000000001', password_version=0), decode_browser_session
+    claims = jwt.decode(token, options={'verify_signature': False})
+    claims.pop(missing_claim)
+    invalid = jwt.encode(claims, settings.auth_request_secret, algorithm='HS256')
+    with pytest.raises(ValueError):
+        decode(invalid)
 
 from iam_app.api import jwks
 from iam_app.core.config import settings

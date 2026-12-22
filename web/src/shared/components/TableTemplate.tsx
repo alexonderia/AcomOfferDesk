@@ -1,77 +1,57 @@
-﻿import { ChangeEvent, MouseEvent as ReactMouseEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DragIndicatorRounded from '@mui/icons-material/DragIndicatorRounded';
-import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
-import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded';
-import FilterAltRounded from '@mui/icons-material/FilterAltRounded';
-import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded';
-import NavigateBeforeRounded from '@mui/icons-material/NavigateBeforeRounded';
-import NavigateNextRounded from '@mui/icons-material/NavigateNextRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
-import UnfoldMoreRounded from '@mui/icons-material/UnfoldMoreRounded';
-import WindowRounded from '@mui/icons-material/WindowRounded';
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Divider from '@mui/material/Divider';
-import InputBase from '@mui/material/InputBase';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Popover from '@mui/material/Popover';
-import Select from '@mui/material/Select';
-import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
-import Typography from '@mui/material/Typography';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormGroup from '@mui/material/FormGroup';
-import Button from '@mui/material/Button';
-import { alpha, useTheme } from '@mui/material/styles';
-import { ActionButton } from '@shared/components/ActionButton';
-import { useIsMobileViewport } from '@shared/lib/responsive';
+import type { TableUiScale, ColumnResizeState, SortDirection, DataViewMode, TableTemplateFilterOption, TableTemplateColumn, TableTemplateProps } from "./tableTemplate/types";
+import { alignToFlex, normalizeSearch, getColumnMinWidth, isStretchableColumnWidth, valueToText, valueToDisplay, getSearchTextByColumn, getFilterTextByColumn, getSortValueByColumn, getColumnSignature, getContactFieldLabel, compareSortValues, resolveDefaultColumnWidths, moveColumnOrder, getPaginationItems, MIN_COLUMN_WIDTH } from "./tableTemplate/model";
+export type { TableTemplateColumn, TableTemplateFilterOption, TableTemplateProps } from './tableTemplate/types';
+import { ChangeEvent, MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import AddRounded from "@mui/icons-material/AddRounded";
+import DragIndicatorRounded from "@mui/icons-material/DragIndicatorRounded";
+import ArrowDownwardRounded from "@mui/icons-material/ArrowDownwardRounded";
+import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
+import FilterAltRounded from "@mui/icons-material/FilterAltRounded";
+import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
+import NavigateBeforeRounded from "@mui/icons-material/NavigateBeforeRounded";
+import NavigateNextRounded from "@mui/icons-material/NavigateNextRounded";
+import SearchRounded from "@mui/icons-material/SearchRounded";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import TableRowsRounded from "@mui/icons-material/TableRowsRounded";
+import UnfoldMoreRounded from "@mui/icons-material/UnfoldMoreRounded";
+import WindowRounded from "@mui/icons-material/WindowRounded";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import Divider from "@mui/material/Divider";
+import InputBase from "@mui/material/InputBase";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Popover from "@mui/material/Popover";
+import Select from "@mui/material/Select";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import Typography from "@mui/material/Typography";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormGroup from "@mui/material/FormGroup";
+import Button from "@mui/material/Button";
+import { alpha, useTheme } from "@mui/material/styles";
+import { ActionButton } from "@shared/components/ActionButton";
+import { useIsMobileViewport } from "@shared/lib/responsive";
 
-type CellAlign = 'left' | 'center' | 'right';
 
-type TableUiScale = {
-  toolbarGap: number;
-  searchWidth: number;
-  searchHeight: number;
-  controlRadius: number;
-  headerHeight: number;
-  rowHeight: number;
-  footerHeight: number;
-  pagerButtonSize: number;
-  rowsPerPageWidth: number;
-  fontSize: number;
-  iconSize: number;
-  rowGap: string;
-  gridColumnGap: number;
-  rowPaddingX: number;
-  cellPaddingX: number;
-};
 
-type ColumnResizeState = {
-  index: number;
-  startX: number;
-  initialWidths: number[];
-};
 
-const DEFAULT_COLUMN_WIDTH = 160;
-const FR_COLUMN_WIDTH_UNIT = 150;
-const MIN_COLUMN_WIDTH = 120;
-const MIN_NARROW_COLUMN_WIDTH = 40;
-type PaginationItem = number | 'ellipsis-left' | 'ellipsis-right';
-type ColumnFilterKind = 'select' | 'none';
-type SortDirection = 'asc' | 'desc';
-type DataViewMode = 'table' | 'cards';
 
-export type TableTemplateFilterOption = {
-  label: string;
-  value: string;
-};
 
-import { themeTokens } from '@shared/theme/tokens';
+
+
+
+
+
+
+
+
+
+
+
+
+import { themeTokens } from "@shared/theme/tokens";
 
 const tableUiScale: TableUiScale = {
   toolbarGap: 12,
@@ -91,306 +71,43 @@ const tableUiScale: TableUiScale = {
   cellPaddingX: 0.75,
 };
 
-export type TableTemplateColumn<T> = {
-  id: string;
-  header: string;
-  field?: keyof T;
-  width?: string;
-  minWidth?: number;
-  align?: CellAlign;
-  filterKind?: ColumnFilterKind;
-  filterOptions?: TableTemplateFilterOption[];
-  getFilterValue?: (row: T) => string;
-  sortable?: boolean;
-  getSortValue?: (row: T) => unknown;
-  renderCell?: (row: T) => ReactNode;
-  renderValue?: (value: unknown, row: T) => ReactNode;
-  getSearchValue?: (row: T) => string;
-};
 
-export type TableTemplateProps<T> = {
-  columns: TableTemplateColumn<T>[];
-  rows: T[];
-  isLoading?: boolean;
-  statusContent?: ReactNode;
-  onRowClick?: (row: T) => void;
-  getCardPrimaryText?: (row: T) => ReactNode;
-  getCardSecondaryText?: (row: T) => ReactNode;
-  renderCard?: (row: T, rowIndex: number) => ReactNode;
-  cardExcludedColumnIds?: string[];
-  getRowId?: (row: T, index: number) => string | number;
-  showSearch?: boolean;
-  searchPlaceholder?: string;
-  addButtonLabel?: string;
-  onAddClick?: () => void;
-  showAddAction?: boolean;
-  onSettingsClick?: () => void;
-  showViewToggle?: boolean;
-  defaultViewMode?: DataViewMode;
-  lockViewMode?: DataViewMode;
-  showSettingsAction?: boolean;
-  rowsPerPageOptions?: number[];
-  defaultRowsPerPage?: number;
-  noRowsLabel?: string;
-  noSearchResultsLabel?: string;
-  minTableWidth?: number;
-  onSearchChange?: (value: string) => void;
-  resizableColumns?: boolean;
-  cardExpansionControl?: {
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-    openLabel?: string;
-    closeLabel?: string;
-  };
-  toolbarBetweenSearchAndActions?: ReactNode;
-  toolbarBeforeAddActions?: ReactNode;
-  reorderableColumns?: boolean;
-  defaultColumnOrder?: string[];
-  initialVisibleColumnIds?: string[];
-  visibleColumnIds?: string[];
-  onVisibleColumnIdsChange?: (columnIds: string[]) => void;
-};
 
-function alignToFlex(align: CellAlign | undefined) {
-  if (align === 'center') {
-    return 'center';
-  }
 
-  if (align === 'right') {
-    return 'flex-end';
-  }
 
-  return 'flex-start';
-}
 
-function normalizeSearch(value: string) {
-  return value.trim().toLocaleLowerCase();
-}
 
-function getColumnMinWidth<T>(column: TableTemplateColumn<T>) {
-  if (typeof column.minWidth === 'number' && Number.isFinite(column.minWidth)) {
-    return Math.max(MIN_NARROW_COLUMN_WIDTH, column.minWidth);
-  }
 
-  return MIN_COLUMN_WIDTH;
-}
 
-function parseColumnWidth(width: string | undefined, columnMinWidth: number) {
-  if (!width) {
-    return DEFAULT_COLUMN_WIDTH;
-  }
 
-  const normalized = width.trim().toLocaleLowerCase();
 
-  if (normalized.endsWith('px')) {
-    const parsed = Number.parseFloat(normalized.replace('px', ''));
-    return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed) : DEFAULT_COLUMN_WIDTH;
-  }
 
-  if (normalized.endsWith('fr')) {
-    const parsed = Number.parseFloat(normalized.replace('fr', ''));
-    return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed * FR_COLUMN_WIDTH_UNIT) : DEFAULT_COLUMN_WIDTH;
-  }
 
-  const parsed = Number.parseFloat(normalized);
-  return Number.isFinite(parsed) ? Math.max(columnMinWidth, parsed) : DEFAULT_COLUMN_WIDTH;
-}
 
-function isStretchableColumnWidth(width: string | undefined) {
-  if (!width) {
-    return true;
-  }
 
-  return width.trim().toLocaleLowerCase().endsWith('fr');
-}
 
-function valueToText(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '';
-  }
 
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-    return String(value);
-  }
 
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
 
-  if (Array.isArray(value)) {
-    return value.map(valueToText).join(' ');
-  }
 
-  if (typeof value === 'object') {
-    return Object.values(value as Record<string, unknown>).map(valueToText).join(' ');
-  }
 
-  return '';
-}
 
-function valueToDisplay(value: unknown) {
-  const text = valueToText(value).trim();
-  return text.length > 0 ? text : '-';
-}
 
-function getSearchTextByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getSearchValue) {
-    return column.getSearchValue(row);
-  }
 
-  if (column.field) {
-    return valueToText(row[column.field]);
-  }
 
-  return '';
-}
 
-function getFilterTextByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getFilterValue) {
-    return column.getFilterValue(row);
-  }
 
-  return getSearchTextByColumn(column, row);
-}
 
-function getSortValueByColumn<T>(column: TableTemplateColumn<T>, row: T) {
-  if (column.getSortValue) {
-    return column.getSortValue(row);
-  }
 
-  if (column.field) {
-    const rawValue = row[column.field];
 
-    if (
-      typeof rawValue === 'string' ||
-      typeof rawValue === 'number' ||
-      typeof rawValue === 'boolean' ||
-      rawValue instanceof Date ||
-      rawValue === null ||
-      rawValue === undefined
-    ) {
-      return rawValue;
-    }
 
-    return valueToText(rawValue);
-  }
 
-  return getSearchTextByColumn(column, row);
-}
 
-function getColumnSignature<T>(column: TableTemplateColumn<T>) {
-  return `${column.id} ${column.header}`.toLocaleLowerCase();
-}
 
-function getContactFieldLabel<T>(column: TableTemplateColumn<T>) {
-  const signature = getColumnSignature(column);
-  const id = column.id.toLocaleLowerCase();
-  if (id.includes('phone') || signature.includes('phone')) {
-    return 'Телефон';
-  }
-  if (id.includes('email') || signature.includes('email') || signature.includes('mail')) {
-    return 'Почта';
-  }
-  return column.header;
-}
 
-function compareSortValues(left: unknown, right: unknown) {
-  if (left === right) {
-    return 0;
-  }
-  if (left === null || left === undefined) {
-    return -1;
-  }
-  if (right === null || right === undefined) {
-    return 1;
-  }
-  if (left instanceof Date && right instanceof Date) {
-    return left.getTime() - right.getTime();
-  }
-  if (typeof left === 'number' && typeof right === 'number') {
-    return left - right;
-  }
-  if (typeof left === 'boolean' && typeof right === 'boolean') {
-    return Number(left) - Number(right);
-  }
-  return String(left).localeCompare(String(right), 'ru', { sensitivity: 'base', numeric: true });
-}
 
-function getColumnContentWeight<T>(column: TableTemplateColumn<T>, rows: T[]) {
-  const headerLength = column.header.trim().length;
-  const valuesLength = rows.reduce((maxLength, row) => {
-    const value = getSearchTextByColumn(column, row);
-    return Math.max(maxLength, value.trim().length);
-  }, 0);
-  const totalLength = Math.max(headerLength, valuesLength);
-  return Math.max(8, Math.min(40, totalLength));
-}
 
-function resolveDefaultColumnWidths<T>(
-  columns: TableTemplateColumn<T>[],
-  rows: T[],
-  minTableContentWidth: number
-) {
-  const columnMinWidths = columns.map((column) => getColumnMinWidth(column));
-  const explicitWidths = columns.map((column, index) => (column.width ? parseColumnWidth(column.width, columnMinWidths[index]) : null));
-  const explicitTotal = explicitWidths.reduce<number>((total, width) => total + (width ?? 0), 0);
 
-  const autoColumnIndexes = explicitWidths
-    .map((width, index) => ({ width, index }))
-    .filter((item) => item.width === null)
-    .map((item) => item.index);
-
-  if (autoColumnIndexes.length === 0) {
-    return explicitWidths.map((width, index) => width ?? Math.max(DEFAULT_COLUMN_WIDTH, columnMinWidths[index]));
-  }
-
-  const autoWeights = autoColumnIndexes.map((index) => getColumnContentWeight(columns[index], rows));
-  const totalWeight = autoWeights.reduce<number>((sum, weight) => sum + weight, 0);
-  const minAutoTotal = autoColumnIndexes.reduce<number>((sum, index) => sum + columnMinWidths[index], 0);
-  const availableForAuto = Math.max(minAutoTotal, minTableContentWidth - explicitTotal);
-
-  return columns.map((column, index) => {
-    const explicitWidth = explicitWidths[index];
-    if (explicitWidth !== null) {
-      return explicitWidth;
-    }
-    const autoIndex = autoColumnIndexes.indexOf(index);
-    const weight = autoWeights[autoIndex];
-    const proportionalWidth = (availableForAuto * weight) / totalWeight;
-    return Math.max(getColumnMinWidth(column), proportionalWidth);
-  });
-}
-
-function moveColumnOrder(columnIds: string[], fromId: string, toId: string) {
-  if (fromId === toId) {
-    return columnIds;
-  }
-  const next = [...columnIds];
-  const fromIndex = next.indexOf(fromId);
-  const toIndex = next.indexOf(toId);
-  if (fromIndex === -1 || toIndex === -1) {
-    return columnIds;
-  }
-  next.splice(fromIndex, 1);
-  next.splice(toIndex, 0, fromId);
-  return next;
-}
-
-function getPaginationItems(currentPage: number, totalPages: number): PaginationItem[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, index) => index + 1);
-  }
-
-  if (currentPage <= 4) {
-    return [1, 2, 3, 4, 5, 'ellipsis-right', totalPages];
-  }
-
-  if (currentPage >= totalPages - 3) {
-    return [1, 'ellipsis-left', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-  }
-
-  return [1, 'ellipsis-left', currentPage - 1, currentPage, currentPage + 1, 'ellipsis-right', totalPages];
-}
 
 export function TableTemplate<T>({
   columns,
@@ -423,6 +140,7 @@ export function TableTemplate<T>({
   cardExpansionControl,
   toolbarBetweenSearchAndActions,
   toolbarBeforeAddActions,
+  keepToolbarInline = false,
   reorderableColumns = false,
   defaultColumnOrder,
   initialVisibleColumnIds,
@@ -482,16 +200,19 @@ export function TableTemplate<T>({
     setOrderedColumnIds((currentOrder) => {
       const preserved = currentOrder.filter((columnId) => allColumnIds.includes(columnId));
       const missing = allColumnIds.filter((columnId) => !preserved.includes(columnId));
-      const nextOrder = [...preserved, ...missing];
+      const mergedOrder = [...preserved, ...missing];
+      const stickyIds = new Set(columns.filter(column => column.sticky === 'right').map(column => column.id));
+      const nextOrder = [...mergedOrder.filter(columnId => !stickyIds.has(columnId)), ...mergedOrder.filter(columnId => stickyIds.has(columnId))];
       if (
         nextOrder.length === currentOrder.length
         && nextOrder.every((columnId, index) => columnId === currentOrder[index])
       ) {
         return currentOrder;
       }
+      setHasManualColumnSizing(false);
       return nextOrder;
     });
-  }, [allColumnIdsKey, allColumnIds]);
+  }, [allColumnIdsKey, allColumnIds, columns]);
 
   const visibleColumns = useMemo(
     () => orderedColumnIds
@@ -500,7 +221,6 @@ export function TableTemplate<T>({
       .filter((column): column is TableTemplateColumn<T> => Boolean(column)),
     [columns, orderedColumnIds, visibleColumnIds]
   );
-
   const getMinTableContentWidth = (targetColumns: TableTemplateColumn<T>[]) => {
     const minColumnsTotalWidth = targetColumns.reduce((total, column) => total + getColumnMinWidth(column), 0);
     const safeMinColumnsTotalWidth = targetColumns.length > 0 ? minColumnsTotalWidth : MIN_COLUMN_WIDTH;
@@ -787,6 +507,24 @@ export function TableTemplate<T>({
   }, [minTableContentWidth, normalizedColumnWidths, rowPaddingTotal, viewportWidth, visibleColumns]);
   const displayColumnWidths = hasManualColumnSizing ? normalizedColumnWidths : autoStretchedColumnWidths;
   const gridTemplateColumns = displayColumnWidths.map((width) => `${Math.round(width)}px`).join(' ');
+  const headerBackground = {
+    bgcolor: theme.palette.brand.softSection,
+    backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.14)}, ${alpha(theme.palette.primary.main, 0.14)})`,
+  };
+  const getStickyCellSx = (column: TableTemplateColumn<T>, index: number, header = false) => column.sticky === 'right' ? {
+    position: 'sticky' as const,
+    right: visibleColumns.slice(index + 1).reduce((offset, _, nextIndex) =>
+      offset + Math.round(displayColumnWidths[index + 1 + nextIndex]) + gridColumnGap, 0),
+    zIndex: header ? 3 : 1,
+    ...(header ? headerBackground : { bgcolor: 'background.paper' }),
+    ...(index === visibleColumns.length - 1 ? {
+      mr: -rowPaddingX,
+      pr: cellPaddingX + rowPaddingX,
+      borderTopRightRadius: `${theme.acomShape.controlRadius}px`,
+      borderBottomRightRadius: `${theme.acomShape.controlRadius}px`,
+    } : {}),
+    boxShadow: `-6px 0 8px -6px ${alpha(theme.palette.common.black, 0.2)}`,
+  } : {};
   const tracksTotalWidth = displayColumnWidths.reduce((acc, width) => acc + width, 0);
   const gapsTotalWidth = Math.max(0, visibleColumns.length - 1) * gridColumnGap;
   const contentMinWidth = Math.max(minTableWidth, tracksTotalWidth + gapsTotalWidth + rowPaddingTotal);
@@ -953,8 +691,9 @@ export function TableTemplate<T>({
   const viewToggleButtonRadius = Math.max(8, controlRadius - 4);
   const canToggleViewMode = showViewToggle && !lockViewMode;
   const showCardExpansionToggle = isCardsView && Boolean(cardExpansionControl);
-  const shouldUseIconOnlyViewToggle = isMobileViewport || viewportWidth < 560;
-  const shouldUseIconOnlyAddButton = isMobileViewport || viewportWidth < 500;
+  const compactToolbar = keepToolbarInline && viewportWidth < (showCardExpansionToggle ? 1160 : 1040);
+  const shouldUseIconOnlyViewToggle = isMobileViewport || viewportWidth < 560 || compactToolbar;
+  const shouldUseIconOnlyAddButton = isMobileViewport || viewportWidth < 500 || compactToolbar;
   const estimatedAddButtonWidth = showAddAction && onAddClick ? (shouldUseIconOnlyAddButton ? searchHeight : 132) : 0;
   const estimatedSettingsButtonWidth = showSettingsAction ? searchHeight : 0;
   const estimatedViewToggleWidth = canToggleViewMode ? (shouldUseIconOnlyViewToggle ? 96 : 206) : 0;
@@ -980,6 +719,7 @@ export function TableTemplate<T>({
     <Paper
       sx={{
         width: { xs: '100%', md: searchWidth },
+        ...(keepToolbarInline && !isMobileViewport ? { width: searchWidth, flex: `0 1 ${searchWidth}px`, minWidth: 160 } : {}),
         minHeight: searchHeight,
         borderRadius: `${controlRadius}px`,
         border: '1px solid',
@@ -999,6 +739,7 @@ export function TableTemplate<T>({
         inputProps={{ 'aria-label': 'Поиск по таблице' }}
         sx={{
           flex: 1,
+          minWidth: 0,
           fontSize,
           color: 'text.primary',
           '& input::placeholder': {
@@ -1065,7 +806,12 @@ export function TableTemplate<T>({
                   transition: 'background-color 0.2s ease, color 0.2s ease'
                 }}
               >
-                <Stack direction="row" alignItems="center" gap={0.75}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    gap: 0.75
+                  }}>
                   <TableRowsRounded sx={{ fontSize: 18 }} />
                   <Typography
                     sx={{ display: shouldUseIconOnlyViewToggle ? 'none' : 'block', fontSize: fontSize - 1, fontWeight: 600 }}
@@ -1091,7 +837,12 @@ export function TableTemplate<T>({
                   transition: 'background-color 0.2s ease, color 0.2s ease'
                 }}
               >
-                <Stack direction="row" alignItems="center" gap={0.75}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    gap: 0.75
+                  }}>
                   <WindowRounded sx={{ fontSize: 18 }} />
                   <Typography
                     sx={{ display: shouldUseIconOnlyViewToggle ? 'none' : 'block', fontSize: fontSize - 1, fontWeight: 600 }}
@@ -1106,20 +857,21 @@ export function TableTemplate<T>({
           {showCardExpansionToggle && cardExpansionControl ? (
             <Stack
               direction="row"
-              alignItems="center"
               sx={{
+                alignItems: "center",
                 ml: canToggleViewMode ? 0.5 : 0,
                 pl: canToggleViewMode ? 1 : 0,
                 pr: 1,
                 borderLeft: canToggleViewMode ? '1px solid' : 'none',
                 borderColor: 'divider'
-              }}
-            >
+              }}>
               <Switch
                 size="small"
                 checked={cardExpansionControl.checked}
                 onChange={(event) => cardExpansionControl.onChange(event.target.checked)}
-                inputProps={{ 'aria-label': 'Раскрыть или свернуть все карточки' }}
+                slotProps={{
+                  input: { 'aria-label': 'Раскрыть или свернуть все карточки' }
+                }}
               />
               <Typography
                 sx={{
@@ -1166,18 +918,31 @@ export function TableTemplate<T>({
   const toolbarActions = shouldGroupTrailingToolbarActionsOnMobile ? (
     <Stack
       direction="row"
-      alignItems="center"
-      flexWrap="nowrap"
       sx={{
+        alignItems: "center",
+        flexWrap: "wrap",
         width: '100%',
         justifyContent: 'space-between',
-        gap: 1,
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flexShrink: 1 }}>
+        gap: 1
+      }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          minWidth: 0,
+          flexShrink: 0
+        }}>
         {toolbarBeforeAddActions}
       </Stack>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          flexShrink: 0,
+          ml: 'auto'
+        }}>
         {trailingToolbarActions}
       </Stack>
     </Stack>
@@ -1185,13 +950,13 @@ export function TableTemplate<T>({
     <Stack
       direction="row"
       spacing={1}
-      alignItems="center"
-      flexWrap="nowrap"
       sx={{
-        width: { xs: '100%', md: 'auto' },
-        justifyContent: isMobileViewport ? 'space-between' : 'flex-end',
-      }}
-    >
+        alignItems: "center",
+        flexWrap: "nowrap",
+        width: keepToolbarInline ? 'auto' : { xs: '100%', md: 'auto' },
+        flexShrink: keepToolbarInline ? 0 : undefined,
+        justifyContent: isMobileViewport ? 'space-between' : 'flex-end'
+      }}>
       {toolbarBeforeAddActions}
       {trailingToolbarActions}
     </Stack>
@@ -1217,17 +982,38 @@ export function TableTemplate<T>({
         ) : (
           <Stack
             direction="row"
-            gap={`${toolbarGap}px`}
-            justifyContent="space-between"
-            alignItems="center"
-            flexWrap="wrap"
-          >
+            sx={[{
+              gap: `${toolbarGap}px`,
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: keepToolbarInline ? 'nowrap' : 'wrap'
+            }, compactToolbar ? {
+              '& [data-toolbar-label]': { display: 'none' },
+              '& .MuiButton-root[data-toolbar-button]': { width: searchHeight, minWidth: searchHeight, px: 0 },
+            } : false]}>
             {toolbarSearch}
             {toolbarBetweenSearchAndActions}
             {toolbarActions}
           </Stack>
         )}
 
+        {isCardsView && visibleColumns.some((column) => column.filterKind === 'select') ? (
+          <Stack
+            direction="row"
+            sx={{
+              gap: 1,
+              flexWrap: "wrap",
+              mb: 1.5
+            }}>
+            {visibleColumns.filter((column) => column.filterKind === 'select').map((column) => (
+              <Button key={column.id} size="small" variant="outlined" startIcon={<FilterAltRounded />}
+                aria-label={`Фильтр: ${column.header}`} aria-expanded={selectFilterAnchor?.columnId === column.id}
+                onClick={(event) => handleOpenSelectFilter(column.id, event)} sx={{ fontSize }}>
+                {column.header}{(columnFilters[column.id] ?? []).length > 0 ? ` (${columnFilters[column.id].length})` : ''}
+              </Button>
+            ))}
+          </Stack>
+        ) : null}
         <Popover
           open={Boolean(settingsAnchorEl)}
           anchorEl={settingsAnchorEl}
@@ -1277,7 +1063,12 @@ export function TableTemplate<T>({
               })}
             </FormGroup>
             <Divider />
-            <Stack direction="column" alignItems="stretch" gap={0.25}>
+            <Stack
+              direction="column"
+              sx={{
+                alignItems: "stretch",
+                gap: 0.25
+              }}>
               <Button variant="text" size="small" onClick={handleShowAllColumns} sx={{ justifyContent: 'flex-start' }}>
                 Показать все
               </Button>
@@ -1311,7 +1102,9 @@ export function TableTemplate<T>({
             >
               {activeSelectFilterColumn?.header}
             </Typography>
-            <Stack direction="column" gap={0.25}>
+            <Stack direction="column" sx={{
+              gap: 0.25
+            }}>
               {(activeSelectFilterColumn?.filterOptions ?? []).map((option) => {
                 const isSelected = (columnFilters[activeSelectFilterColumn?.id ?? ''] ?? []).includes(
                   option.value
@@ -1338,7 +1131,12 @@ export function TableTemplate<T>({
               })}
             </Stack>
             <Divider />
-            <Stack direction="column" alignItems="stretch" gap={0.25}>
+            <Stack
+              direction="column"
+              sx={{
+                alignItems: "stretch",
+                gap: 0.25
+              }}>
               <Button
                 variant="text"
                 size="small"
@@ -1399,20 +1197,20 @@ export function TableTemplate<T>({
                   px: rowPaddingX,
                   minHeight: effectiveHeaderHeight,
                   borderRadius: `${theme.acomShape.controlRadius}px`,
-                  bgcolor: alpha(theme.palette.primary.main, 0.14)
+                  ...headerBackground
                 }}
               >
                 {visibleColumns.map((column, index) => (
                   <Stack
                     key={column.id}
                     onDragOver={(event) => {
-                      if (!reorderableColumns) {
+                      if (!reorderableColumns || column.sticky) {
                         return;
                       }
                       event.preventDefault();
                     }}
                     onDrop={() => {
-                      if (!reorderableColumns || !draggedColumnId) {
+                      if (!reorderableColumns || !draggedColumnId || column.sticky) {
                         return;
                       }
                       setOrderedColumnIds((prev) => moveColumnOrder(prev, draggedColumnId, column.id));
@@ -1428,10 +1226,18 @@ export function TableTemplate<T>({
                       backgroundColor: draggedColumnId === column.id
                         ? alpha(theme.palette.primary.main, 0.22)
                         : 'transparent',
+                      ...getStickyCellSx(column, index, true),
                     }}
                   >
-                    <Stack direction="row" alignItems="center" gap={0.5} sx={{ width: '100%', minWidth: 0 }}>
-                      {reorderableColumns ? (
+                    <Stack
+                      direction="row"
+                      sx={{
+                        alignItems: "center",
+                        gap: 0.5,
+                        width: '100%',
+                        minWidth: 0
+                      }}>
+                      {reorderableColumns && !column.sticky ? (
                         <Box
                           draggable
                           onDragStart={() => setDraggedColumnId(column.id)}
@@ -1460,10 +1266,16 @@ export function TableTemplate<T>({
                           lineHeight: 1.2,
                           pr: resizableColumns && index < visibleColumns.length - 1 ? 1 : 0
                         }}
+                        aria-label={column.header}
                       >
-                        {column.header}
+                        {column.headerIcon ?? column.header}
                       </Typography>
-                      <Stack direction="row" alignItems="center" sx={{ flexShrink: 0 }}>
+                      <Stack
+                        direction="row"
+                        sx={{
+                          alignItems: "center",
+                          flexShrink: 0
+                        }}>
                         {column.filterKind !== 'select' && column.sortable !== false ? (
                           <ButtonBase
                             onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -1491,6 +1303,8 @@ export function TableTemplate<T>({
                         ) : null}
                         {column.filterKind === 'select' ? (
                           <ButtonBase
+                            aria-label={`Фильтр: ${column.header}`}
+                            aria-expanded={selectFilterAnchor?.columnId === column.id}
                             onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
                               handleOpenSelectFilter(column.id, event)
                             }
@@ -1558,6 +1372,7 @@ export function TableTemplate<T>({
                         columnGap: `${gridColumnGap}px`,
                         px: rowPaddingX,
                         minHeight: rowHeight,
+                        fontSize,
                         borderRadius: `${theme.acomShape.controlRadius}px`,
                         bgcolor: 'background.paper',
                         border: '1px solid',
@@ -1570,7 +1385,7 @@ export function TableTemplate<T>({
                         }
                       }}
                     >
-                      {visibleColumns.map((column) => {
+                      {visibleColumns.map((column, index) => {
                         const rawValue = column.field ? row[column.field] : undefined;
                         const rendered = column.renderCell
                           ? column.renderCell(row)
@@ -1582,15 +1397,15 @@ export function TableTemplate<T>({
                           <Stack
                             key={`${rowKey}-${column.id}`}
                             direction="row"
-                            alignItems="center"
-                            justifyContent={alignToFlex(column.align)}
                             sx={{
+                              alignItems: "center",
+                              justifyContent: alignToFlex(column.align),
                               minWidth: 0,
                               px: cellPaddingX,
                               py: 0.8,
-                              overflow: 'hidden'
-                            }}
-                          >
+                              overflow: 'hidden',
+                              ...getStickyCellSx(column, index),
+                            }}>
                             <Stack
                               sx={{
                                 minWidth: 0,
@@ -1672,7 +1487,7 @@ export function TableTemplate<T>({
                     const id = column.id.toLocaleLowerCase();
                     return id.includes('login') || signature.includes('login') || signature.includes('id');
                   });
-                  const statusColumn = visibleColumns.find((column) => column.filterKind === 'select');
+                  const statusColumn = visibleColumns.find((column) => column.filterKind === 'select' && column.id.toLowerCase().includes('status'));
                   const cardDetailColumns = visibleColumns.filter((column) => {
                     return column.id !== nameColumn?.id && column.id !== identityColumn?.id && column.id !== statusColumn?.id;
                   });
@@ -1718,7 +1533,14 @@ export function TableTemplate<T>({
                       }}
                     >
                       {(nameColumn || statusColumn) && (
-                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1.25} mb={1.25}>
+                        <Stack
+                          direction="row"
+                          sx={{
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: 1.25,
+                            mb: 1.25
+                          }}>
                           {nameColumn && (
                             <Stack sx={{ minWidth: 0, gap: 0.25 }}>
                               <Typography
@@ -1786,7 +1608,13 @@ export function TableTemplate<T>({
                                   py: 0.9
                                 }}
                               >
-                                <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                <Stack
+                                  direction="row"
+                                  sx={{
+                                    alignItems: "flex-start",
+                                    gap: 1.1,
+                                    minWidth: 0
+                                  }}>
                                   <Typography
                                     sx={{
                                       minWidth: 0,
@@ -1844,7 +1672,13 @@ export function TableTemplate<T>({
                             <Stack divider={<Divider flexItem />}>
                               {personalContactColumns.map((column) => (
                                 <Stack key={`${rowKey}-personal-${column.id}`} sx={{ minWidth: 0, py: 0.85 }}>
-                                  <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                  <Stack
+                                    direction="row"
+                                    sx={{
+                                      alignItems: "flex-start",
+                                      gap: 1.1,
+                                      minWidth: 0
+                                    }}>
                                     <Typography
                                       sx={{
                                         minWidth: 0,
@@ -1895,7 +1729,13 @@ export function TableTemplate<T>({
                             <Stack divider={<Divider flexItem />}>
                               {companyContactColumns.map((column) => (
                                 <Stack key={`${rowKey}-company-${column.id}`} sx={{ minWidth: 0, py: 0.85 }}>
-                                  <Stack direction="row" alignItems="flex-start" gap={1.1} sx={{ minWidth: 0 }}>
+                                  <Stack
+                                    direction="row"
+                                    sx={{
+                                      alignItems: "flex-start",
+                                      gap: 1.1,
+                                      minWidth: 0
+                                    }}>
                                     <Typography
                                       sx={{
                                         minWidth: 0,
@@ -1978,7 +1818,13 @@ export function TableTemplate<T>({
             {`Показаны строки ${firstVisibleRow}-${lastVisibleRow} из ${sortedRows.length}`}
           </Typography>
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ justifySelf: { md: 'center' } }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: "center",
+              justifySelf: { md: 'center' }
+            }}>
             <ActionButton
               kind="outlined"
               showNavigationIcons={false}
@@ -2045,13 +1891,12 @@ export function TableTemplate<T>({
           <Stack
             direction="row"
             spacing={0.75}
-            alignItems="center"
             sx={{
+              alignItems: "center",
               color: 'text.secondary',
               flexShrink: 0,
               minHeight: pagerButtonSize
-            }}
-          >
+            }}>
             <Select
               value={rowsPerPageSelectValue}
               onChange={(event) => handleRowsPerPageSelectChange(event as { target: { value: unknown } })}

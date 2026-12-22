@@ -63,7 +63,7 @@ class UserNotificationPreference(Base):
     __tablename__ = "user_notification_preferences"
     __table_args__ = (
         CheckConstraint(
-            "notification_type IN ('chat', 'request', 'offer', 'system')",
+            "notification_type IN ('request', 'offer', 'system')",
             name="user_notification_preferences_type_chk",
         ),
     )

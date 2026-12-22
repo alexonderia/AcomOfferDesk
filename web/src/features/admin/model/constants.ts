@@ -56,9 +56,9 @@ export const employeePersonLabels = {
   detailsToggle: 'Детали сотрудника',
   userSectionTitle: 'Сотрудник',
   profileSectionTitle: 'Профиль сотрудника',
-  createDialogTitle: 'Создание нового сотрудника',
+  createDialogTitle: 'Добавить сотрудника',
   roleFieldLabel: 'Роль сотрудника',
-  createSubmitLabel: 'Создать сотрудника',
+  createSubmitLabel: 'Добавить сотрудника',
   loadListError: 'Не удалось загрузить список сотрудников',
   createError: 'Не удалось создать сотрудника',
 } as const;

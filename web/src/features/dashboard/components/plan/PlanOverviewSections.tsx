@@ -162,9 +162,9 @@ export const PlanProgressVisual = ({
         alignItems: { xs: "stretch", sm: "center" },
       }}
     >
-      
+
       <Box sx={{ display: "flex", justifyContent: "center" }}>
-        
+
         <Box
           sx={{
             position: "relative",
@@ -175,7 +175,7 @@ export const PlanProgressVisual = ({
             boxShadow: "inset 0 0 0 1px rgba(59,130,246,0.08)",
           }}
         >
-          
+
           <Box
             component="svg"
             viewBox="0 0 200 200"
@@ -217,31 +217,33 @@ export const PlanProgressVisual = ({
           </Box>
           <Stack
             spacing={0.3}
-            alignItems="center"
-            justifyContent="center"
             sx={{
+              alignItems: "center",
+              justifyContent: "center",
               position: "absolute",
               inset: 16,
               borderRadius: "50%",
               backgroundColor: "background.paper",
               boxShadow: "0 0 0 1px rgba(59,130,246,0.08)",
-              textAlign: "center",
-            }}
-          >
-            
+              textAlign: "center"
+            }}>
+
             <Typography
               variant="subtitle1"
-              fontWeight={800}
-              sx={{ fontSize: 18, lineHeight: 1.05 }}
-            >
+              sx={{
+                fontWeight: 800,
+                fontSize: 18,
+                lineHeight: 1.05
+              }}>
               {safeValue.toFixed(2)}%
             </Typography>
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ fontSize: 12 }}
-            >
-              
+              sx={{
+                color: "text.secondary",
+                fontSize: 12
+              }}>
+
               Выполнено
             </Typography>
           </Stack>
@@ -270,23 +272,23 @@ export const PlanProgressVisual = ({
             <Stack
               key={item.key}
               direction="row"
-              justifyContent="space-between"
               spacing={1}
-              alignItems="flex-start"
-            >
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "flex-start"
+              }}>
               <Stack
                 direction="row"
                 spacing={0.75}
-                alignItems="center"
                 onClick={item.onClick}
                 sx={{
+                  alignItems: "center",
                   cursor: item.onClick ? "pointer" : "default",
                   opacity: item.selected ? 1 : 0.94,
                   minWidth: 0,
                   flex: 1,
-                  overflow: "hidden",
-                }}
-              >
+                  overflow: "hidden"
+                }}>
                 <Box
                   sx={{
                     width: 10,
@@ -298,29 +300,27 @@ export const PlanProgressVisual = ({
                 />
                 <Typography
                   variant="caption"
-                  color="text.secondary"
                   sx={{
+                    color: "text.secondary",
                     fontSize: 12,
                     lineHeight: 1.1,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
+                    whiteSpace: "nowrap"
+                  }}>
                   {item.label}
                 </Typography>
               </Stack>
               <Typography
                 variant="caption"
-                fontWeight={700}
                 sx={{
+                  fontWeight: 700,
                   fontSize: 12,
                   lineHeight: 1.1,
                   flexShrink: 0,
                   whiteSpace: "nowrap",
-                  pl: 0.5,
-                }}
-              >
+                  pl: 0.5
+                }}>
                 {item.value}
               </Typography>
             </Stack>
@@ -337,24 +337,28 @@ export const PlanProgressVisual = ({
           }}
         >
           <Stack spacing={0.4}>
-            <Stack direction="row" spacing={0.7} alignItems="center">
-              
+            <Stack direction="row" spacing={0.7} sx={{
+              alignItems: "center"
+            }}>
+
               <StarOutlinedIcon
                 sx={{ fontSize: 18, color: "primary.main" }}
               />
               <Typography
                 variant="caption"
-                fontWeight={700}
-                sx={{ fontSize: 12 }}
-              >
+                sx={{
+                  fontWeight: 700,
+                  fontSize: 12
+                }}>
                 Цель: {formatAmount(totalAmount)}
               </Typography>
             </Stack>
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ fontSize: 12 }}
-            >
+              sx={{
+                color: "text.secondary",
+                fontSize: 12
+              }}>
               Период: {periodLabel}
             </Typography>
           </Stack>
@@ -396,26 +400,30 @@ export const PlanPageHeader = ({
       <Stack
         direction={{ xs: "column", xl: "row" }}
         spacing={1.1}
-        justifyContent="space-between"
-        alignItems={{ xs: "stretch", xl: "center" }}
-      >
+        sx={{
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", xl: "center" }
+        }}>
         <Stack spacing={0.25} sx={{ minWidth: 0 }}>
           <Typography
             variant="h5"
-            fontWeight={800}
-            sx={{ lineHeight: 1.1, fontSize: { xs: 24, md: 24 } }}
-          >
+            sx={{
+              fontWeight: 800,
+              lineHeight: 1.1,
+              fontSize: { xs: 24, md: 24 }
+            }}>
             План экономии
           </Typography>
         </Stack>
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1}
-          alignItems={{ xs: "stretch", sm: "center" }}
-          justifyContent={{ sm: "flex-end" }}
           useFlexGap
-          flexWrap="wrap"
-        >
+          sx={{
+            alignItems: { xs: "stretch", sm: "center" },
+            justifyContent: { sm: "flex-end" },
+            flexWrap: "wrap"
+          }}>
           <ReportPeriodSelector
             dateFrom={dateFrom}
             dateTo={dateTo}
@@ -534,16 +542,17 @@ export const PlanKpiRow = ({
     >
       {items.map((item) => (
         <Card key={item.label} sx={sectionCardSx}>
-          
+
           <CardContent sx={{ p: 1.05, "&:last-child": { pb: 1.05 } }}>
-            
+
             <Stack
               direction="row"
               spacing={1}
-              alignItems="center"
-              sx={{ minHeight: 42 }}
-            >
-              
+              sx={{
+                alignItems: "center",
+                minHeight: 42
+              }}>
+
               <Box
                 sx={{
                   width: 40,
@@ -558,24 +567,27 @@ export const PlanKpiRow = ({
               >
                 {item.icon}
               </Box>
-              <Stack spacing={0.2} minWidth={0}>
-                
+              <Stack spacing={0.2} sx={{
+                minWidth: 0
+              }}>
+
                 <Typography
                   variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: 12, lineHeight: 1.1 }}
-                >
+                  sx={{
+                    color: "text.secondary",
+                    fontSize: 12,
+                    lineHeight: 1.1
+                  }}>
                   {item.label}
                 </Typography>
                 <Typography
                   variant="subtitle2"
-                  fontWeight={800}
                   sx={{
+                    fontWeight: 800,
                     lineHeight: 1.05,
                     overflowWrap: "anywhere",
-                    fontSize: { xs: 18, xl: 17.5 },
-                  }}
-                >
+                    fontSize: { xs: 18, xl: 17.5 }
+                  }}>
                   {item.value}
                 </Typography>
               </Stack>
@@ -701,9 +713,9 @@ export const PlanAnalyticsCards = ({
         gap: 1,
       }}
     >
-      
+
       <Card sx={{ ...sectionCardSx, order: 2 }}>
-        
+
         <CardContent
           sx={{
             p: 1.05,
@@ -711,18 +723,21 @@ export const PlanAnalyticsCards = ({
             "&:last-child": { pb: 1.05 },
           }}
         >
-          
+
           <Stack spacing={1.1} sx={{ height: "100%", minHeight: 0 }}>
-            
+
             <Stack
               direction="row"
-              justifyContent="space-between"
-              alignItems="center"
               spacing={1}
-            >
-              
-              <Typography variant="subtitle1" fontWeight={800}>
-                
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}>
+
+              <Typography variant="subtitle1" sx={{
+                fontWeight: 800
+              }}>
+
                 Распределение плана по сотрудникам
               </Typography>
               {selectedPlanId !== null ? (
@@ -731,14 +746,16 @@ export const PlanAnalyticsCards = ({
                   variant="text"
                   onClick={onClearPlanSelection}
                 >
-                  
+
                   Сбросить
                 </Button>
               ) : null}
             </Stack>
             {distributionItems.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
+
                 Нет данных для распределения по текущей выборке.
               </Typography>
             ) : (
@@ -753,11 +770,13 @@ export const PlanAnalyticsCards = ({
                   alignItems: "center",
                 }}
               >
-                
-                <Stack spacing={0.5} alignItems="center">
-                  
+
+                <Stack spacing={0.5} sx={{
+                  alignItems: "center"
+                }}>
+
                   <Box sx={{ position: "relative", width: 132, height: 132 }}>
-                    
+
                     <Box
                       component="svg"
                       viewBox="0 0 200 200"
@@ -824,40 +843,42 @@ export const PlanAnalyticsCards = ({
                     />
                     <Stack
                       spacing={0.15}
-                      alignItems="center"
-                      justifyContent="center"
                       sx={{
+                        alignItems: "center",
+                        justifyContent: "center",
                         position: "absolute",
                         inset: 0,
-                        pointerEvents: "none",
-                      }}
-                    >
-                      
+                        pointerEvents: "none"
+                      }}>
+
                       <Typography
                         variant="h5"
-                        fontWeight={800}
                         title={formatAmount(totalPlanAmount)}
                         sx={{
+                          fontWeight: 800,
                           textAlign: "center",
                           px: 1,
+
                           fontSize:
                             formatCompactAmount(totalPlanAmount).length > 10
                               ? 15
                               : 18,
+
                           lineHeight: 1.05,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
-                          maxWidth: 98,
-                        }}
-                      >
+                          maxWidth: 98
+                        }}>
                         {formatCompactAmount(totalPlanAmount)}
                       </Typography>
                       <Typography
                         variant="caption"
-                        color="text.secondary"
-                        sx={{ fontSize: 12, textTransform: "lowercase" }}
-                      >
-                        
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 12,
+                          textTransform: "lowercase"
+                        }}>
+
                         всего
                       </Typography>
                     </Stack>
@@ -880,15 +901,16 @@ export const PlanAnalyticsCards = ({
                 >
                   {distributionItems.map((item) => (
                     <Stack key={item.key} spacing={0.45}>
-                      
+
                       <Stack
                         direction="row"
                         spacing={0.8}
-                        alignItems="center"
-                        minWidth={0}
-                        sx={{ overflow: "hidden" }}
-                      >
-                        
+                        sx={{
+                          alignItems: "center",
+                          minWidth: 0,
+                          overflow: "hidden"
+                        }}>
+
                         <Box
                           sx={{
                             width: 10,
@@ -900,36 +922,35 @@ export const PlanAnalyticsCards = ({
                         />
                         <Typography
                           variant="body2"
-                          fontWeight={700}
                           sx={{
+                            fontWeight: 700,
                             fontSize: 12,
                             lineHeight: 1.2,
-                            overflowWrap: "anywhere",
-                          }}
-                        >
+                            overflowWrap: "anywhere"
+                          }}>
                           {item.label}
                         </Typography>
                       </Stack>
                       <Stack
                         direction="row"
                         spacing={1.1}
-                        alignItems="center"
                         onClick={() =>
                           item.planId
                             ? onDistributionItemClick(item.planId)
                             : undefined
                         }
                         sx={{
+                          alignItems: "center",
                           cursor: item.planId ? "pointer" : "default",
+
                           opacity:
                             selectedPlanId === null ||
                             item.planId === null ||
                             selectedPlanId === item.planId
                               ? 1
-                              : 0.72,
-                        }}
-                      >
-                        
+                              : 0.72
+                        }}>
+
                         <LinearProgress
                           variant="determinate"
                           value={item.percent}
@@ -946,20 +967,21 @@ export const PlanAnalyticsCards = ({
                         />
                         <Typography
                           variant="body2"
-                          color="text.secondary"
-                          sx={{ fontSize: 12, minWidth: 52 }}
-                        >
+                          sx={{
+                            color: "text.secondary",
+                            fontSize: 12,
+                            minWidth: 52
+                          }}>
                           {formatPercent(item.percent)}
                         </Typography>
                         <Typography
                           variant="body2"
-                          fontWeight={800}
                           sx={{
+                            fontWeight: 800,
                             fontSize: 12,
                             minWidth: 108,
-                            textAlign: "right",
-                          }}
-                        >
+                            textAlign: "right"
+                          }}>
                           {formatAmount(item.planAmount)}
                         </Typography>
                       </Stack>
@@ -972,7 +994,7 @@ export const PlanAnalyticsCards = ({
         </CardContent>
       </Card>
       <Card sx={{ ...sectionCardSx, order: 1 }}>
-        
+
         <CardContent
           sx={{
             p: 1.05,
@@ -980,18 +1002,21 @@ export const PlanAnalyticsCards = ({
             "&:last-child": { pb: 1.05 },
           }}
         >
-          
+
           <Stack spacing={1.15} sx={{ height: "100%" }}>
-            
+
             <Stack
               direction="row"
-              justifyContent="space-between"
-              alignItems="center"
               spacing={1}
-            >
-              
-              <Typography variant="subtitle1" fontWeight={800}>
-                
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}>
+
+              <Typography variant="subtitle1" sx={{
+                fontWeight: 800
+              }}>
+
                 Выполнение плана
               </Typography>
               {selectedPlanId !== null ? (
@@ -1000,7 +1025,7 @@ export const PlanAnalyticsCards = ({
                   variant="text"
                   onClick={onClearPlanSelection}
                 >
-                  
+
                   Сбросить
                 </Button>
               ) : null}
@@ -1021,7 +1046,7 @@ export const PlanAnalyticsCards = ({
         </CardContent>
       </Card>
       <Card sx={{ ...sectionCardSx, order: 3 }}>
-        
+
         <CardContent
           sx={{
             p: 1.05,
@@ -1029,11 +1054,20 @@ export const PlanAnalyticsCards = ({
             "&:last-child": { pb: 1.05 },
           }}
         >
-          
+
           <Stack spacing={1.1} sx={{ minHeight: 0 }}>
-            
-            <Stack direction="row" alignItems="center" spacing={0.6} useFlexGap flexWrap="wrap">
-              <Typography variant="subtitle1" fontWeight={800}>
+
+            <Stack
+              direction="row"
+              spacing={0.6}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
+              <Typography variant="subtitle1" sx={{
+                fontWeight: 800
+              }}>
                 Заявки, формирующие экономию
               </Typography>
               {showNoPeriodExecutionHint ? (
@@ -1061,9 +1095,12 @@ export const PlanAnalyticsCards = ({
             {selectedPlanLabel ? (
               <Typography
                 variant="caption"
-                color="text.secondary"
-                sx={{ mt: -0.35, fontSize: 12, lineHeight: 1.1 }}
-              >
+                sx={{
+                  color: "text.secondary",
+                  mt: -0.35,
+                  fontSize: 12,
+                  lineHeight: 1.1
+                }}>
                 План: {selectedPlanLabel}
               </Typography>
             ) : null}
@@ -1086,7 +1123,9 @@ export const PlanAnalyticsCards = ({
             >
               <Stack spacing={0.95}>
                 {leftRequestRows.map((row) => (
-                  <Stack key={row.key} direction="row" spacing={0.8} alignItems="center">
+                  <Stack key={row.key} direction="row" spacing={0.8} sx={{
+                    alignItems: "center"
+                  }}>
                     <Box
                       sx={{
                         width: 32,
@@ -1102,11 +1141,25 @@ export const PlanAnalyticsCards = ({
                     >
                       {row.icon}
                     </Box>
-                    <Stack spacing={0.2} minWidth={0}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.1 }}>
+                    <Stack spacing={0.2} sx={{
+                      minWidth: 0
+                    }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          fontSize: 12,
+                          lineHeight: 1.1
+                        }}>
                         {row.label}
                       </Typography>
-                      <Typography variant="body2" fontWeight={800} sx={{ lineHeight: 1.1, color: row.valueColor ?? "text.primary" }}>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: 800,
+                          lineHeight: 1.1,
+                          color: row.valueColor ?? "text.primary"
+                        }}>
                         {row.format === "amount"
                           ? formatAmount(Number(row.value))
                           : row.format === "percent"
@@ -1120,10 +1173,22 @@ export const PlanAnalyticsCards = ({
               <Stack spacing={0.95}>
                 {rightRequestRows.map((row) => (
                   <Stack key={row.key} spacing={0.2}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.1 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: "text.secondary",
+                        fontSize: 12,
+                        lineHeight: 1.1
+                      }}>
                       {row.label}
                     </Typography>
-                    <Typography variant="body2" fontWeight={800} sx={{ lineHeight: 1.1, color: row.valueColor ?? "text.primary" }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 800,
+                        lineHeight: 1.1,
+                        color: row.valueColor ?? "text.primary"
+                      }}>
                       {row.format === "amount"
                         ? formatAmount(Number(row.value))
                         : row.format === "percent"

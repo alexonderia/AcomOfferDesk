@@ -14,6 +14,7 @@ from app.schemas.notifications import (
     NotificationUnreadCountResponse,
 )
 from app.services.notifications import NotificationService, notification_to_dict
+from app.services.notification_factory import build_notification_service
 
 router = APIRouter()
 
@@ -25,7 +26,7 @@ def _build_service(uow: UnitOfWork) -> NotificationService:
     notifications_repo = getattr(uow, "notifications", None)
     if notifications_repo is None:
         raise RuntimeError("Notifications repository is not configured")
-    return NotificationService(notifications_repo)
+    return build_notification_service(uow)
 
 
 @router.get("/notifications", response_model=NotificationListResponse)

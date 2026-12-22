@@ -23,6 +23,7 @@ export type ContractorListItem = {
 };
 
 export type ContractorListQuery = {
+  forUnitBindings?: boolean;
   search?: string;
   status?: string;
   sortBy?: string;
@@ -134,8 +135,9 @@ const buildQueryString = (query: ContractorListQuery = {}) => {
   if (typeof query.offset === 'number') {
     params.set('offset', String(query.offset));
   }
-  const search = params.toString();
-  return search ? `?${search}` : '';
+  if (query.forUnitBindings) params.set('for_unit_bindings', 'true');
+  const queryString = params.toString();
+  return queryString ? `?${queryString}` : '';
 };
 
 export const listContractorsTable = async (query: ContractorListQuery = {}): Promise<ContractorListResult> => {

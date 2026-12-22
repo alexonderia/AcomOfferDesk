@@ -43,8 +43,16 @@ export const OrgUserCard = ({
       }}
     >
       <Stack spacing={0.75} sx={{ height: '100%' }}>
-        <Stack direction="row" spacing={0.5} alignItems="flex-start" justifyContent="space-between">
-          <Box minWidth={0}>
+        <Stack
+          direction="row"
+          spacing={0.5}
+          sx={{
+            alignItems: "flex-start",
+            justifyContent: "space-between"
+          }}>
+          <Box sx={{
+            minWidth: 0
+          }}>
             <Typography
               sx={{
                 color: isPlaceholder ? hierarchyPageColors.softPink : hierarchyPageColors.textPrimary,
@@ -90,7 +98,9 @@ export const OrgUserCard = ({
         </Typography>
 
         <Box sx={{ mt: 'auto', pt: 0.3, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Stack direction="row" spacing={0.55} alignItems="center">
+          <Stack direction="row" spacing={0.55} sx={{
+            alignItems: "center"
+          }}>
             <Box
               sx={{
                 width: 7,

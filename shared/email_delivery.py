@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from uuid import uuid4
 import os
@@ -13,13 +14,22 @@ EMAIL_DELIVERY_RESULT_EVENTS = {
 }
 
 
-def email_delivery_enabled() -> bool:
-    value = os.getenv("EMAIL_ENABLED", "true").strip().lower()
+def email_delivery_enabled(values: Mapping[str, object] | None = None) -> bool:
+    values = os.environ if values is None else values
+    value = str(values.get("EMAIL_ENABLED", "true")).strip().lower()
     if value in {"true", "1", "yes", "on", "t", "y"}:
         return True
     if value in {"false", "0", "no", "off", "f", "n"}:
         return False
     raise ValueError("EMAIL_ENABLED must be a boolean")
+
+
+def business_email_delivery_enabled(values: Mapping[str, object] | None = None) -> bool:
+    values = os.environ if values is None else values
+    configured = values.get("BUSINESS_EMAIL_ENABLED")
+    if configured is None or str(configured).strip() == "":
+        return email_delivery_enabled(values)
+    return email_delivery_enabled({"EMAIL_ENABLED": configured})
 
 
 def utc_now_iso() -> str:

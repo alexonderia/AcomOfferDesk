@@ -165,12 +165,12 @@ const SummaryListCard = ({
     <Card variant="outlined" sx={{ borderRadius: 2, height: '100%' }}>
       <CardContent sx={{ height: '100%' }}>
         <Stack spacing={1.5} sx={{ height: '100%' }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start" }}   spacing={1}>
             <Box>
               <Typography variant="caption" color="text.secondary">
                 {title}
               </Typography>
-              <Typography variant="h5" fontWeight={600} color={valueColor}>
+              <Typography variant="h5" sx={{ fontWeight: 600 }}  color={valueColor}>
                 {value}
               </Typography>
             </Box>
@@ -198,9 +198,9 @@ const SummaryListCard = ({
                       backgroundColor: 'background.paper',
                     }}
                   >
-                    <Stack direction="row" justifyContent="space-between" spacing={1} alignItems="flex-start">
+                    <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start" }}  spacing={1} >
                       <Stack spacing={0.2} sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" fontWeight={700}>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }} >
                           {item.title}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
@@ -208,7 +208,7 @@ const SummaryListCard = ({
                         </Typography>
                       </Stack>
                       {item.amount ? (
-                        <Typography variant="body2" fontWeight={700} color={item.amountColor ?? 'text.primary'}>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}  color={item.amountColor ?? 'text.primary'}>
                           {item.amount}
                         </Typography>
                       ) : null}
@@ -254,7 +254,7 @@ const SavingsRatioChart = ({
     return (
       <Card variant="outlined" sx={{ borderRadius: 2 }}>
         <CardContent>
-          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 0.75 }}>
+          <Typography variant="subtitle1"  sx={{ fontWeight: 700,  mb: 0.75  }}>
             Соотношение экономии
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -361,14 +361,14 @@ const SavingsRatioChart = ({
                 }}
               >
                 <CardContent sx={{ py: { xs: 0.75, md: 1.5 }, px: { xs: 1.1, md: 2 }, '&:last-child': { pb: { xs: 0.75, md: 1.5 } } }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.75}>
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}   spacing={0.75}>
+                    <Stack direction="row" spacing={0.75}  sx={{ alignItems: "center",  minWidth: 0  }}>
                       <Box sx={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: segment.color, flexShrink: 0 }} />
-                      <Typography variant="body2" fontWeight={600} noWrap>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}  noWrap>
                         {segment.label}
                       </Typography>
                     </Stack>
-                    <Typography variant="body2" fontWeight={700} color={segment.key === 'savings' ? 'success.main' : 'error.main'} noWrap>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}  color={segment.key === 'savings' ? 'success.main' : 'error.main'} noWrap>
                       {formatAmount(segment.amount)} ({roundPercent(segment.percent)}%)
                     </Typography>
                   </Stack>
@@ -378,11 +378,11 @@ const SavingsRatioChart = ({
 
             <Card variant="outlined" sx={{ borderRadius: 2 }}>
               <CardContent sx={{ py: 1.25, '&:last-child': { pb: 1.25 } }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                  <Typography variant="body2" fontWeight={600}>
+                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}   spacing={1}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }} >
                     Всего экономии и упущенной
                   </Typography>
-                  <Typography variant="body2" fontWeight={700} color="primary.main">
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}  color="primary.main">
                     {formatAmount(chartTotal)}
                   </Typography>
                 </Stack>
@@ -445,11 +445,11 @@ const SavingsTzMetrics = ({
         <Stack spacing={1.25}>
           <Card variant="outlined" sx={{ borderRadius: 2 }}>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                <Typography variant="body2" fontWeight={600}>
+              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}   spacing={1}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }} >
                   Общая сумма по ТЗ
                 </Typography>
-                <Typography variant="body2" fontWeight={700} color="primary.main">
+                <Typography variant="body2" sx={{ fontWeight: 700 }}  color="primary.main">
                   {formatAmount(baseTzAmount)}
                 </Typography>
               </Stack>
@@ -458,11 +458,11 @@ const SavingsTzMetrics = ({
 
           <Card variant="outlined" sx={{ borderRadius: 2 }}>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                <Typography variant="body2" fontWeight={600}>
+              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}   spacing={1}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }} >
                   Найденная экономия от ТЗ
                 </Typography>
-                <Typography variant="body2" fontWeight={700} color="success.main">
+                <Typography variant="body2" sx={{ fontWeight: 700 }}  color="success.main">
                   {formatAmount(positiveSavings)} ({roundPercent(savingsPercent)}%)
                 </Typography>
               </Stack>
@@ -471,11 +471,11 @@ const SavingsTzMetrics = ({
 
           <Card variant="outlined" sx={{ borderRadius: 2 }}>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-                <Typography variant="body2" fontWeight={600}>
+              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}   spacing={1}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }} >
                   Упущенная экономия от ТЗ
                 </Typography>
-                <Typography variant="body2" fontWeight={700} color="error.main">
+                <Typography variant="body2" sx={{ fontWeight: 700 }}  color="error.main">
                   {formatAmount(totalLostSavings)} ({roundPercent(lostPercent)}%)
                 </Typography>
               </Stack>
@@ -782,21 +782,21 @@ export const ProjectManagerSavingsDashboard = () => {
       <Stack
         direction={{ xs: 'column', xl: 'row' }}
         spacing={1.1}
-        justifyContent="space-between"
-        alignItems={{ xs: 'stretch', xl: 'center' }}
+        sx={{ justifyContent: "space-between", alignItems: { xs: 'stretch', xl: 'center' } }}
+
       >
         <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-          <Typography variant="h5" fontWeight={600} sx={{ lineHeight: 1.1, fontSize: { xs: 24, md: 24 } }}>
+          <Typography variant="h5"  sx={{ fontWeight: 600,  lineHeight: 1.1, fontSize: { xs: 24, md: 24 }  }}>
             Экономия
           </Typography>
         </Stack>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          justifyContent={{ sm: 'flex-end' }}
+          sx={{ alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: { sm: 'flex-end' }, flexWrap: "wrap" }}
+
           useFlexGap
-          flexWrap="wrap"
+
         >
           <PeriodRangeField
             dateFrom={dateFrom}
@@ -857,7 +857,7 @@ export const ProjectManagerSavingsDashboard = () => {
         </Stack>
       </Stack>
 
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}  useFlexGap>
         <Chip label={`Закрытых заявок: ${itemsByClosed.length}`} color="primary" variant="outlined" size="small" />
         <Chip label={`С расчетом экономии: ${itemsWithSavings.length}`} color="info" variant="outlined" size="small" />
         <Chip label={`С экономией: ${positiveItems.length}`} color="success" variant="outlined" size="small" />

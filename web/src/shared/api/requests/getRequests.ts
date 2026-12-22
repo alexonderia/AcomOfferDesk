@@ -7,7 +7,6 @@ export type RequestFile = FileEntity;
 export type ContractorRequestOffer = {
   id: number;
   status: string;
-  unread_messages_count?: number;
   actions: OfferActions;
 };
 
@@ -28,8 +27,6 @@ export type RequestWithOfferStats = {
   count_deleted_alert?: number;
   count_accepted_total?: number;
   count_rejected_total?: number;
-  count_chat_alert?: number;
-  unread_messages_count?: number;
   files: RequestFile[];
   actions: RequestActions;
   offers?: ContractorRequestOffer[];
@@ -45,7 +42,6 @@ type ApiResponse = {
       actions?: {
         can_view_details?: boolean;
         can_view_amounts?: boolean;
-        can_open_contractor_view?: boolean;
         can_edit?: boolean;
         can_update_status?: boolean;
         can_change_owner?: boolean;
@@ -59,7 +55,6 @@ type ApiResponse = {
         id?: number;
         offer_id?: number;
         status: string;
-        unread_messages_count?: number;
         actions?: {
           can_open_workspace?: boolean;
           can_view_contractor_info?: boolean;
@@ -79,12 +74,10 @@ export const mapContractorOfferSummary = (offer: {
   id?: number;
   offer_id?: number;
   status: string;
-  unread_messages_count?: number;
   actions?: Parameters<typeof normalizeOfferActions>[0];
 }): ContractorRequestOffer => ({
   id: offer.id ?? offer.offer_id ?? 0,
   status: offer.status,
-  unread_messages_count: offer.unread_messages_count ?? 0,
   actions: normalizeOfferActions(offer.actions)
 });
 

@@ -26,27 +26,10 @@ BEGIN
   INSERT INTO requests (id, id_user, deadline_at, initial_amount)
     VALUES ('qa_v108_request', 'qa_v108_owner', LOCALTIMESTAMP + interval '1 day', 100);
   INSERT INTO offers (id_request, id_user) VALUES ('qa_v108_request', 'qa_v108_contractor') RETURNING id INTO offer_id;
-  SELECT array_agg(id_user ORDER BY id_user) INTO actual FROM chat_participants
-    WHERE id_chat = offer_id AND left_at IS NULL;
-  IF actual IS DISTINCT FROM ARRAY['qa_v108_ancestor','qa_v108_contractor','qa_v108_lead_a','qa_v108_owner','qa_v108_pm_a'] THEN
-    RAISE EXCEPTION 'Wrong participants after offer trigger: %', actual;
+  IF to_regclass('public.chats') IS NOT NULL OR to_regclass('public.messages') IS NOT NULL THEN
+    RAISE EXCEPTION 'Retired chat tables still exist';
   END IF;
-  UPDATE chat_participants SET last_read_at = '2026-01-01', is_muted = FALSE, is_archived = TRUE
-    WHERE id_chat = offer_id AND id_user = 'qa_v108_lead_a';
-  UPDATE unit_members SET id_unit = team_b WHERE id_user = 'qa_v108_owner';
-  PERFORM sync_chat_participants(offer_id, 'qa_v108_request', 'qa_v108_contractor', LOCALTIMESTAMP);
-  SELECT array_agg(id_user ORDER BY id_user) INTO actual FROM chat_participants
-    WHERE id_chat = offer_id AND left_at IS NULL;
-  IF actual IS DISTINCT FROM ARRAY['qa_v108_contractor','qa_v108_lead_b','qa_v108_owner'] THEN
-    RAISE EXCEPTION 'Wrong participants after unit transfer: %', actual;
-  END IF;
-  UPDATE unit_members SET id_unit = team_a WHERE id_user = 'qa_v108_owner';
-  PERFORM sync_chat_participants(offer_id, 'qa_v108_request', 'qa_v108_contractor', LOCALTIMESTAMP);
-  IF NOT EXISTS (SELECT 1 FROM chat_participants WHERE id_chat = offer_id AND id_user = 'qa_v108_lead_a'
-      AND left_at IS NULL AND last_read_at = '2026-01-01' AND NOT is_muted AND is_archived) THEN
-    RAISE EXCEPTION 'Participant read/mute/archive state was lost';
-  END IF;
-  RAISE NOTICE 'PASS: chat trigger, hierarchy scope, inactive/peer exclusion, transfer and preferences';
+  RAISE NOTICE 'PASS: offer creation without chat triggers';
 
   INSERT INTO feed_back (text, author_user_id) VALUES ('qa_v108_feedback', 'qa_v108_writer') RETURNING id INTO feedback_id;
   IF NOT EXISTS (SELECT 1 FROM feed_back WHERE id = feedback_id AND created_at IS NOT NULL) THEN

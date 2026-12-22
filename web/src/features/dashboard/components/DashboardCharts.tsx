@@ -59,7 +59,9 @@ export const SegmentedProgressBar = ({
           justifyContent: 'center'
         }}
       >
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Нет активных заявок
         </Typography>
       </Box>
@@ -112,7 +114,9 @@ export const CircularProcessChart = ({ totals, statusColors }: { totals: StatusT
           <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
             Общая диаграмма процесса заявок
           </Typography>
-          <Typography color="text.secondary">Нет активных заявок для отображения диаграммы.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>Нет активных заявок для отображения диаграммы.</Typography>
         </CardContent>
       </Card>
     );
@@ -148,7 +152,12 @@ export const CircularProcessChart = ({ totals, statusColors }: { totals: StatusT
         <Typography variant="h6" sx={{ mb: 0.5, fontWeight: 700 }}>
           Общая диаграмма процесса заявок
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           Круговая диаграмма всех активных заявок по этапам процесса.
         </Typography>
 
@@ -208,10 +217,17 @@ export const CircularProcessChart = ({ totals, statusColors }: { totals: StatusT
                   textAlign: 'center'
                 }}
               >
-                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: { xs: 'none', md: 'block' }
+                  }}>
                   Всего в работе
                 </Typography>
-                <Typography variant="h4" fontWeight={800}>
+                <Typography variant="h4" sx={{
+                  fontWeight: 800
+                }}>
                   {total}
                 </Typography>
               </Box>
@@ -225,8 +241,21 @@ export const CircularProcessChart = ({ totals, statusColors }: { totals: StatusT
               return (
                 <Card key={`process-${status}`} variant="outlined" sx={{ borderRadius: 2.5 }}>
                   <CardContent sx={{ py: { xs: 0.75, md: 1.25 }, px: { xs: 1.1, md: 2 }, '&:last-child': { pb: { xs: 0.75, md: 1.25 } } }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.75}>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{
+                        justifyContent: "space-between",
+                        alignItems: "center"
+                      }}>
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        sx={{
+                          alignItems: "center",
+                          minWidth: 0,
+                          flex: 1
+                        }}>
                         <Box
                           sx={{
                             width: 10,
@@ -236,11 +265,19 @@ export const CircularProcessChart = ({ totals, statusColors }: { totals: StatusT
                             flexShrink: 0
                           }}
                         />
-                        <Typography variant="body2" fontWeight={600} noWrap>
+                        <Typography variant="body2" noWrap sx={{
+                          fontWeight: 600
+                        }}>
                           {STATUS_LABELS[status] ?? status}
                         </Typography>
                       </Stack>
-                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: "text.secondary",
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0
+                        }}>
                         {count} · {percent}%
                       </Typography>
                     </Stack>
@@ -280,7 +317,9 @@ export const EmployeeWorkloadChart = ({
           <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
             Соотношение занятости сотрудников
           </Typography>
-          <Typography color="text.secondary">Нет активных заявок для отображения диаграммы.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>Нет активных заявок для отображения диаграммы.</Typography>
         </CardContent>
       </Card>
     );
@@ -315,7 +354,12 @@ export const EmployeeWorkloadChart = ({
         <Typography variant="h6" sx={{ mb: 0.5, fontWeight: 700 }}>
           Соотношение занятости сотрудников
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           Круговая диаграмма распределения активных заявок между сотрудниками.
         </Typography>
 
@@ -371,10 +415,17 @@ export const EmployeeWorkloadChart = ({
                   textAlign: 'center'
                 }}
               >
-                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: { xs: 'none', md: 'block' }
+                  }}>
                   Всего в работе
                 </Typography>
-                <Typography variant="h4" fontWeight={800}>
+                <Typography variant="h4" sx={{
+                  fontWeight: 800
+                }}>
                   {total}
                 </Typography>
               </Box>
@@ -388,8 +439,21 @@ export const EmployeeWorkloadChart = ({
               return (
                 <Card key={`workload-${entry.userId}`} variant="outlined" sx={{ borderRadius: 2.5 }}>
                   <CardContent sx={{ py: { xs: 0.75, md: 1.25 }, px: { xs: 1.1, md: 2 }, '&:last-child': { pb: { xs: 0.75, md: 1.25 } } }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.75}>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{
+                        justifyContent: "space-between",
+                        alignItems: "center"
+                      }}>
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        sx={{
+                          alignItems: "center",
+                          minWidth: 0,
+                          flex: 1
+                        }}>
                         <Box
                           sx={{
                             width: 10,
@@ -401,19 +465,24 @@ export const EmployeeWorkloadChart = ({
                         />
                         <Typography
                           variant="body2"
-                          fontWeight={600}
                           sx={{
+                            fontWeight: 600,
                             display: '-webkit-box',
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: 'vertical',
                             overflow: 'hidden',
                             lineHeight: 1.2
-                          }}
-                        >
+                          }}>
                           {entry.label}
                         </Typography>
                       </Stack>
-                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: "text.secondary",
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0
+                        }}>
                         {entry.count} · {percent}%
                       </Typography>
                     </Stack>

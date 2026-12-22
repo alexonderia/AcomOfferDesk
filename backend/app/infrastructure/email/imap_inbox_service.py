@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import imaplib
 import logging
-import re
 import socket
 from dataclasses import dataclass
 from email import message_from_bytes
@@ -10,6 +9,10 @@ from email.message import EmailMessage
 from email.policy import default
 
 import anyio
+
+from app.infrastructure.email.reply_text import normalize_reply_text
+
+from shared.mail.auth import ImapAuthenticator, PasswordAuthenticator
 
 from app.infrastructure.email.email_attachment_parser import EmailAttachmentParser, ParsedEmailAttachment
 
@@ -33,16 +36,16 @@ class IMAPInboxService:
         *,
         host: str,
         port: int,
-        username: str,
-        password: str,
+        username: str = "",
+        password: str = "",
+        authenticator: ImapAuthenticator | None = None,
         mailbox: str = "INBOX",
         attachment_parser: EmailAttachmentParser | None = None,
         poll_limit: int = 20,
     ) -> None:
         self._host = host
         self._port = port
-        self._username = username
-        self._password = password
+        self._authenticator = authenticator if authenticator is not None else PasswordAuthenticator(username, password)
         self._mailbox = mailbox
         self._attachment_parser = attachment_parser or EmailAttachmentParser()
         self._poll_limit = max(1, poll_limit)
@@ -80,7 +83,7 @@ class IMAPInboxService:
         conn: imaplib.IMAP4_SSL | None = None
         try:
             conn = imaplib.IMAP4_SSL(self._host, self._port)
-            conn.login(self._username, self._password)
+            self._authenticator.authenticate_imap(conn)
             conn.select(self._mailbox)
             logger.info("IMAP mailbox selected: mailbox=%s", self._mailbox)
             all_status, all_data = conn.uid("search", None, "ALL")
@@ -111,11 +114,11 @@ class IMAPInboxService:
             return emails
         except (socket.gaierror, TimeoutError, OSError, imaplib.IMAP4.error) as exc:
             logger.warning(
-                "IMAP polling skipped due to connection error: host=%s port=%s mailbox=%s error=%s",
+                "IMAP polling skipped due to connection error: host=%s port=%s mailbox=%s code=%s",
                 self._host,
                 self._port,
                 self._mailbox,
-                exc,
+                type(exc).__name__,
             )
             return []
         finally:
@@ -192,39 +195,4 @@ class IMAPInboxService:
         return ""
 
     def _normalize_reply_text(self, raw_text: str) -> str:
-        text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
-        lines = text.split("\n")
-
-        quote_markers = (
-            "-----original message-----",
-            "-- original message --",
-            "исходное сообщение",
-            "от:",
-            "from:",
-        )
-
-        cleaned: list[str] = []
-        for line in lines:
-            stripped = line.strip()
-            lowered = stripped.lower()
-
-            if lowered.startswith(">"):
-                break
-            if any(marker in lowered for marker in quote_markers):
-                break
-            if re.match(r"^on\s.+wrote:$", lowered):
-                break
-            if re.match(r"^в\s.+писал\(а\):$", lowered):
-                break
-            if re.match(r"^(пн|вт|ср|чт|пт|сб|вс),\s+\d{1,2}\s+[а-яё]{3,}\.?\s+\d{4}\s*г\.?\s*в\s*\d{1,2}:\d{2},?$", lowered):
-                break
-            if re.match(r"^(mon|tue|wed|thu|fri|sat|sun),\s+\w+\s+\d{1,2},?\s+\d{4}.*\d{1,2}:\d{2}.*$", lowered):
-                break
-            if re.search(r"<[^>]+@[^>]+>:$", stripped):
-                break
-
-            cleaned.append(line)
-
-        normalized = "\n".join(cleaned)
-        normalized = re.sub(r"\n{3,}", "\n\n", normalized)
-        return normalized.strip()
+        return normalize_reply_text(raw_text)

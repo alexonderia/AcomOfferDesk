@@ -6,19 +6,21 @@
 
 - IAM хранит role permissions и `account_permission_grants`.
 - Effective permissions равны union permissions роли и индивидуальных grants.
-- Access token содержит только известные application permission codes; неизвестное значение отклоняет token целиком.
+- Access token содержит известные application permission codes. Пять явно снятых кодов принимаются из прежнего подписанного JWT, но исключаются из эффективных прав; любое другое неизвестное значение отклоняет token целиком.
 - `users.id_role` не создаёт permissions и не является fallback.
 - `CurrentUser.role_id` приходит из проверенного IAM system role и может использоваться domain policies как тип участника процесса.
 - Unit hierarchy и memberships ограничивают data scope независимо от functional permission.
 - Frontend permissions/actions служат для UX; enforcement остаётся на backend.
-- Проверка возможности входа контрагента (`GET /contractors/login-access`) доступна с `contractors.read`, `users.read` либо `offers.contractor_info.read` и с проверкой unit scope каждой цели. Последнее право позволяет показывать состояние в заявке/КП без отдельного права чтения справочника; contractor с этим правом ограничен собственной identity. Возвращаются только безопасные метаданные готовности входа из IAM; результат не выдаёт permissions и не заменяет проверку авторизации при входе. Подробности — [режим без почты](../operations/no-mail-accounts.md).
 
-## Registration lifecycle
+## Учётные записи сотрудников
 
-- `users.password.update` разрешает административный сброс только проверенным ролям `superadmin` и `admin`. Для администратора backend ограничивает цель своим подразделением и вложенными объединениями по активным memberships; карточки без подтверждённой области не получают `actions.can_reset_password`. Сброс своего пароля и паролей любых суперадминистраторов запрещён. Индивидуальные grants других ролей не снимают ролевое ограничение. IAM повторно проверяет роль, permission и сессию; подтверждение подразделения принимает только из доверенного внутреннего вызова Acom. [Контракт и порядок обновления](../operations/no-mail-accounts.md#административный-сброс-пароля-пользователя).
+Просмотр обратной связи и её вложений требует `feedback.read` (по умолчанию у СА).
+`feedback.create` разрешает отправку и не открывает чужие обращения;
+`files.download` отдельно не даёт доступа к вложениям обратной связи.
+См. [контракт обратной связи](../development/feedback.md).
 
-- `users.registration.invite` — выпуск HMAC-подписанного stateless registration invite (MAIN invitation не хранит); contractor batch invite также допускает `contractors.manual.create`.
-- `users.registration.approve` — единственный переход саморегистрации `review → active` при verified primary email (superadmin/admin/security).
+- `users.password.update` действует по роли или индивидуальному назначению. Суперадминистратору доступен глобальный сброс, администратору — сотрудники своего подразделения и вложенных объединений, остальным — только подчинённые из действующей иерархии активных объединений. Учитываются положение в объединениях и допустимые отношения ролей; членство в том же подразделении не делает коллегу подчинённым. Карточки вне области не получают `actions.can_reset_password`. Нельзя сбрасывать свой пароль, пароли суперадминистраторов и контрагентов. IAM повторно проверяет роль, эффективное permission и сессию; подтверждение области принимает только из доверенного внутреннего вызова Acom. [Контракт и порядок обновления](../operations/no-mail-accounts.md#административный-сброс-пароля-пользователя).
+
 
 ## Назначение роли «Оператор»
 
@@ -28,9 +30,27 @@
 
 ## Individual access
 
-Базовое чтение workspace КП у ВЭ/Э ограничено своим подразделением и потомками; расширение до корня требует соответствующего делегирования. Право просмотра не даёт изменения суммы/файлов КП. При рассылке чата существующая WebSocket-подписка повторно проверяется по текущему бизнес-статусу, активной IAM-привязке, актуальным permissions и области чата. Отзыв членства или grant закрывает доставку новых сообщений на открытом соединении.
+`contractors.units.manage` назначается IAM seed всем внутренним ролям, включая
+оператора и службу безопасности; runtime-права контрагентам не выдаются. Это право
+не разрешает изменение профиля, статуса, credentials или состава сотрудников.
+`GET /contractors?for_unit_bindings=true` возвращает каталог контрагентов системы,
+включая ещё не прикреплённых к подразделению пользователя. Список `root_unit_bindings`
+ограничен корневыми подразделениями активных memberships пользователя; СА видит все.
+Здесь учитывается членство сотрудника, выполняющего действие: участие во вложенном
+объединении также открывает соответствующий корень. Прямое назначение сотрудника
+именно в корневой узел не требуется. Привязка контрагента к корню — отдельная связь;
+каталог распределения включает и ещё не привязанных контрагентов.
+Пользователь без доступных подразделений не может управлять привязками. На PUT сервер
+отклоняет чужие unit IDs целиком и сохраняет назначения в недоступных подразделениях.
+В дереве доступность карандаша определяется `actions.can_manage_contractors`,
+независимо от `can_manage_members`. Удаление охватывает назначения контрагента во всей
+ветви выбранного корневого подразделения, включая прежние назначения в дочерних узлах.
 
-`normative_files.read` разрешает скачать норматив без общего `files.download`; файлы заявок и КП это исключение не открывает. Сообщения чата во всех каналах ограничены 3000 символами после удаления внешних пробелов.
+При проверке доступности контрагента используются текущие привязки к подразделениям.
+
+Базовое чтение workspace КП у ВЭ/Э ограничено своим подразделением и потомками; расширение до корня требует соответствующего делегирования. Право просмотра не даёт изменения суммы/файлов КП.
+
+`normative_files.read` разрешает скачать норматив без общего `files.download`; файлы заявок и КП это исключение не открывает.
 
 Скрытые исходные файлы из `request_hidden_files` доступны внутренним пользователям,
 которым доступна соответствующая заявка (`requests.read` или
@@ -54,6 +74,233 @@
 Смена собственного пароля требует active и проверки текущего пароля, account/session берутся из авторизации. В собственном профиле `actions.can_manage_credentials=true` при active. Создание с паролем при отключённой почте сохраняет существующие permissions, допустимые роли и unit scope. Преобразование сотрудник/контрагент доступно только СА при отсутствии несовместимых связей.
 
 Department и contractor delegation UI сохраняют изменения только в IAM grants. UI access codes могут оставаться стабильными identifiers, но runtime authorization проверяет соответствующие atomic permission codes. Удаление индивидуального grant не снимает permission, если он наследуется от system role.
+
+## Конструктор доступов суперадминистратора
+
+Откройте карточку сотрудника из списка пользователей или иерархии и нажмите
+«Настроить доступы». «Конструктор доступов» откроется отдельным окном с ФИО
+и логином выбранного сотрудника. Он доступен только активному суперадминистратору
+по проверенной IAM-роли и содержит все текущие application permissions из
+`backend/app/domain/permissions.py`, сгруппированные по функциям, с русскими
+названиями, поиском, фильтрами и пояснениями. Русские метаданные находятся в
+`backend/app/domain/permission_catalog.py`; unit-проверка требует точного покрытия
+канонического vocabulary.
+
+Каталог загружается только при открытии конструктора. По кнопке «Вернуться в профиль»
+пользователь возвращается к исходной карточке; после чистого закрытия фокус
+возвращается на кнопку открытия. Закрытие с несохранённым выбором требует
+подтверждения, а во время сохранения заблокировано. Кнопки сохранения/отмены
+закреплены внизу окна. Повторное открытие получает актуальное состояние сервера.
+
+### Как назначить или снять доступ
+
+1. Проверьте роль и действующие объединения сотрудника в карточке.
+2. Найдите право по названию или группе. Тип назначения «По роли» означает,
+   что оно входит в IAM-роль выбранного сотрудника. Все остальные права имеют
+   тип «Индивидуальный доступ», включая ещё не назначенные. Чекбокс слева уже
+   отмечен для прав роли и недоступен для снятия; для остальных отражает выбор.
+   Отдельной отметки у названия нет. Несохранённые изменения показаны предупреждением.
+3. Отметьте нужные индивидуальные назначения. Кнопки группы меняют только
+   показанные в ней права с учётом поиска и фильтра: назначение пропускает права
+   роли, снятие убирает только индивидуальные grants, включая дубли прав роли.
+   Права роли остаются отмеченными. Фильтр «Индивидуальные» показывает все права,
+   не входящие в роль, включая неотмеченные. «По роли» показывает входящие в роль;
+   «Не назначены» — неотмеченные индивидуальные права.
+4. Проверьте число добавляемых и снимаемых назначений. Сохраните изменения либо
+   отмените несохранённый выбор. Поиск и фильтр не удаляют скрытые назначения.
+5. Попросите сотрудника обновить сессию или войти заново и проверьте действие на
+   конкретном объекте. Уже выданный access token не меняется мгновенно; конструктор
+   не отзывает сессии автоматически.
+
+Сохранение меняет только индивидуальные grants. Отмеченные права роли не копируются
+в индивидуальные назначения. Для уменьшения базового набора требуется отдельно сменить
+роль с соблюдением правил назначения. DENY и редактирование общей матрицы ролей
+не поддерживаются. Конструктор управляет функциональными правами, а состав
+объединений изменяется существующим редактором «Иерархия».
+
+Каждая строка отдельно показывает:
+
+- **Тип назначения**: «По роли» или «Индивидуальный доступ». Тип определяется
+  принадлежностью права к роли; галочка отдельно показывает, назначено ли оно.
+  Подписи «Источник отсутствует» нет. Несохранённый выбор помечается отдельно.
+- **Реализацию** именно permission: «Работает», «Частично реализовано»,
+  «Только устаревший API», «Не используется».
+- **Что разрешает**, **кому назначать**, **где действует** и **от чего зависит**:
+  задача, рекомендуемые получатели, фактическая область, связанные права,
+  ролевые ограничения, состояние объекта и различия веб/API.
+
+Описания и ссылки на проверенные исходники хранятся в `PERMISSION_DETAILS`,
+рекомендации по получателям — в `PERMISSION_ASSIGNMENT_GUIDANCE` того же
+backend-каталога. Для каждого известного кода обязательны явные записи; общей
+фразы по умолчанию вместо аудита нет. DTO передаёт `implementation_status`,
+`implementation_label`, `description`, `scope_description`, `conditions`, `assignment_guidance` и
+дополнительное `web_note`. Исходники из evidence в пользовательский DTO не входят.
+Поиск учитывает действие, получателей, область и условия. В списке «Показать доступы»
+оставлены «Все», «Индивидуальные», «По роли» и «Не назначены». Статус реализации
+сохраняется в описании права, без отдельных категорий в этом фильтре.
+
+`users.login.update` пока не реализовано и выделено в отдельную задачу с проверками
+IAM и связанных данных. Назначение этого права не добавляет смену логина.
+`users.manager.update`, `profile.manage_any` и три `department.files.*` удалены из
+назначаемого набора. Устаревшие API изменения `users.id_parent` и выбора руководителя
+удалены; действующая оргструктура управляется через units. Старые grants удаляются
+миграцией IAM без замены на более сильные права.
+
+`company_contacts.manage_any` теперь даёт глобальное управление существующими
+контрагентами: список, карточка, реквизиты/контакты, статус и распределение по всем
+активным корневым подразделениям, включая непривязанные записи. Членство сотрудника
+не ограничивает этот доступ. По умолчанию право входит только в роль суперадминистратора;
+остальным выдаётся индивидуально. Создание контрагента по-прежнему требует
+`contractors.manual.create`. Это не управление сотрудниками или их IAM-данными.
+Узкие `contractors.*` сохраняют действующие ограничения области.
+
+Нельзя определять реализацию по наличию строки кода в React или одного policy-метода:
+веб использует серверные actions, а policy-метод может не вызываться из операций.
+Область не универсальна: у некоторых отдельных API нет unit-фильтра, хотя веб-сценарий
+уже ограничен видимостью. Выявленные различия и метод проверки зафиксированы в
+[аудите от 2026-12-08](../reports/2026-12-08-permission-catalog-audit.md).
+Каталог описывает фактическое поведение; само открытие конструктора не меняет grants.
+
+### Нормативы подразделений
+
+Нормативный документ принадлежит одному активному корневому подразделению
+(`normative_files.unit_id`). Вложенные объединения используют каталог своего корня.
+При нескольких активных memberships доступны соответствующие каталоги. Суперадминистратору
+доступны все каталоги; индивидуальный grant другой роли не отменяет проверку участия.
+
+`normative_files.manage` — самостоятельное полное управление доступными каталогами:
+чтение, загрузка, замена, смена актуальности и перенос между своими каталогами.
+Суперадминистратор переносит документ между любыми активными подразделениями;
+остальным для переноса нужны memberships и в исходном, и в целевом каталоге.
+Один документ принадлежит одному подразделению, общей многокаталожной базы нет.
+Атомарные `read`, `create` и
+`status.update` позволяют выдать ограниченный набор операций. Для веб-списка с
+добавлением/статусом нужны чтение и соответствующее атомарное право; для скачивания
+нормативов общее `files.download` не требуется. Без активных memberships у обычного
+сотрудника нет доступного каталога даже с `manage`.
+
+Новые документы требуют выбора подразделения в окне добавления файла. Фильтр
+столбца «Подразделение» ограничивает показанный список и не задаёт каталог загрузки.
+Одинаковое имя разрешено в разных
+каталогах, внутри каталога повтор запрещён. Сервер повторяет проверку области при
+замене, смене статуса, прямом скачивании и выборе документа для заявки/предпросмотра
+письма. В новой заявке можно выбрать только актуальный документ доступного каталога.
+Прикреплённые ранее копии сохраняют доступ через свою заявку и не меняются при
+распределении исходного норматива.
+
+Прежние документы остаются с `unit_id=NULL`, видны суперадминистратору как
+«Без подразделения» и не предлагаются для новых заявок. Суперадминистратор с `manage`
+явно назначает им каталог через кнопку подразделения в строке нормативов.
+`PATCH /normative-files/{id}/department` также переносит уже распределённый документ.
+Сервер проверяет оба каталога, уникальность имени в целевом каталоге и блокирует
+конкурентное изменение документа на время операции. В целевом каталоге существующий
+документ с тем же именем не перезаписывается. Неиспользовавшиеся `department.files.*` не сохраняются
+как второй параллельный набор прав.
+
+API: `GET /api/v1/normative-files/catalogs` возвращает доступные каталоги и
+`can_create`; список документов принимает необязательный `unit_id`; создание —
+обязательный `unit_id` в query; `PATCH /api/v1/normative-files/{id}/department`
+принимает `{"unit_id": 1}` для распределения прежнего документа. Строки списка
+содержат `unit_id` и серверные `actions`; отсутствие action скрывает действие UI.
+
+### Жёстко запрещено ролью
+
+Это дополнительный серверный запрет, который не снимается индивидуальным grant.
+
+| Пример | Результат и причина |
+|---|---|
+| Администратору выданы `users.create` и `users.role.update_any`, он назначает «Оператор» | Запрещено: оператора создаёт/назначает только суперадминистратор. |
+| Ведущему экономисту выдан `units.create`, он создаёт корневое подразделение | Запрещено: корневое подразделение создаёт только суперадминистратор. Вложенный узел возможен в разрешённой ветви. |
+| Экономисту выдан доступ к планам, он создаёт корневой план | Запрещено: корневой план создают суперадминистратор и руководитель проекта. |
+
+Поэтому сначала выбирают роль, подходящую процессу, затем добавляют права и
+активные memberships. Конструктор не меняет IAM-роль пользователя.
+
+### Работает только в сочетании
+
+Это обязательные одновременные условия. Наличие одного права не подразумевает второе.
+
+| Задача | Пример достаточного функционального набора | Дополнительные ограничения |
+|---|---|---|
+| Сброс пароля подчинённого | `users.password.update`; для открытия списка в UI также `users.read` | Экономист может сбросить пароль подчинённого экономиста во вложенном объединении или подчинённого оператора. Коллега того же уровня, руководитель и соседняя ветвь не входят в область. У администратора — всё своё подразделение, у суперадминистратора — глобальная область. |
+| Обычное изменение суммы КП | `offers.update` + `offers.amount.update` | Нужен доступ к заявке, допустимая область управления и состояние КП/заявки. Только `amount.update` не работает. Отдельный путь `department.offers.update` проверяет область подразделения. |
+| Изменение сумм заявки | `requests.pricing.update` + `requests.amounts.read` | Допустимая заявка и область редактирования; общее редактирование заявки не заменяет pricing. |
+| Общий дашборд ответственности | `dashboard.process.read` + `dashboard.savings.read` | Оба права обязательны для обычного API. `department.dashboard.read` — отдельный путь со своей проверкой подразделения. |
+| Загрузка нормативов из веб-таблицы без полного управления | `normative_files.read` + `normative_files.create` | Активное участие в выбранном подразделении или вложенном объединении. `normative_files.manage` заменяет оба функциональных права, но не membership. |
+| Скачивание обычного файла заявки | `files.download` + чтение связанной заявки | Область владельца и ограничения конкретного источника файла. Grant скачивания не открывает всё хранилище. |
+
+### Зависимость прав и units
+
+Операция разрешена, когда одновременно выполнены условия функционального права,
+допустимой области данных и domain policy. Роль по проверенному IAM JWT остаётся
+типом участника процесса; назначение всех флажков не превращает сотрудника в
+суперадминистратора и не снимает ролевые инварианты.
+
+| Настройка | Что определяет | Чего сама по себе не даёт |
+|---|---|---|
+| IAM-роль и индивидуальные права | Доступность функций | Участие в объединении, чужие объекты, обход бизнес-ограничений |
+| Активное участие в unit | Организационную область по действующей policy | Функциональные права |
+| Корневой unit (подразделение) | Корень организационной ветви | Автоматическое управление всеми объектами системы |
+| Вложенный unit | Свою ветвь и потомков в применимых сценариях | Доступ к соседним ветвям без соответствующего расширения |
+| `department.*` | Разрешённые операции подразделения по активным memberships | Произвольное подразделение без участия, другую IAM-роль |
+| `units.read` | Просмотр структуры | Создание узлов и изменение состава |
+| `units.create`, `units.update`, `units.members.manage` | Отдельные изменения структуры и состава в разрешённой области | Неограниченное управление любыми подразделениями |
+
+Базовая область КП ведущего экономиста и экономиста — своё объединение и потомки;
+доступы подразделения могут расширить её до корня. При нескольких активных
+memberships учитываются соответствующие области. Без действующей организационной
+связи grant подразделения не создаёт такую связь. Собственные объекты, иерархия
+руководителей и особые роли учитываются соответствующими services; единого
+правила «любой permission открывает весь unit» нет.
+
+Примеры настройки:
+
+- Экономисту нужен просмотр заявок соседней ветви того же подразделения:
+  проверьте активное участие в нужном подразделении и добавьте
+  `department.requests.read`. Для КП, сумм и файлов проверьте их отдельные права.
+  Участие в другом подразделении автоматически не появляется.
+- Для обычного изменения суммы КП нужны `offers.update` и `offers.amount.update`,
+  допустимая область заявки и разрешённый статус. Изменение сведений и файлов
+  использует `offers.details.update`. Чужие КП проверяются через отдельные
+  `department.offers.*`; `department.requests.update` не заменяет их.
+- Для управления составом объединений нужны `units.members.manage` и допустимая
+  область управления. Один `units.read` позволяет только просматривать дерево.
+- Снятие индивидуального `requests.read` у экономиста не убирает чтение,
+  унаследованное от роли. Результат виден в источнике и статусе после сохранения.
+
+Назначение оператора остаётся исключительно правом суперадминистратора.
+Административный сброс пароля требует соответствующего permission и попадания
+цели в область инициатора: глобальную, подразделения или подчинённых.
+Собственный пароль, пароли суперадминистраторов и контрагентов этим способом
+менять нельзя. Закрытые/отменённые заявки, защищённые исходники
+и другие ограничения объектов сохраняются независимо от флажков.
+Контрагенты не получают runtime-доступ; их привязки к корневым подразделениям
+управляют областью справочника, выбора для КП и рассылок.
+
+### API и защита
+
+- `GET /api/v1/users/{user_id}/access` возвращает каталог с `enabled`,
+  `granted_via_role`, `granted_individually`, `can_manage`, `warning` и
+  `token_refresh_required`.
+- `PUT /api/v1/users/{user_id}/access` принимает `{"permissions": ["offers.update"]}`
+  и заменяет индивидуальные grants всего известного application vocabulary.
+  Это полный набор выбранных индивидуальных прав, а не только изменённые флажки.
+  Пустой список снимает их все; права роли остаются. Повторный неизменённый набор
+  не вызывает дополнительный IAM PUT. Используется общий `IamPermissionGrantsService`.
+- Оба метода проверяют активную IAM-роль суперадминистратора до чтения целевого
+  пользователя и вызова IAM. Общие permissions и grants других ролей не открывают API.
+- Для самого себя доступно только чтение API. Изменение собственных grants
+  запрещено. Контрагенты отклоняются; без активной IAM-привязки чтение возвращает
+  предупреждение и недоступное сохранение, PUT — `409`. Неизвестные права
+  отклоняют весь запрос без записи. Недоступность IAM не заменяется локальной ролью.
+- `actions.can_manage_access` управляет показом кнопки «Настроить доступы» в карточке
+  сотрудника; отсутствующий флаг скрывает её. Флаг передаётся и в списке пользователей,
+  и в `GET /api/v1/users/{user_id}/details` для карточки из иерархии. Для
+  суперадминистратора с этим флагом отдельное окно конструктора
+  заменяет прежние узкие блоки делегирования. Их API и права остальных ролей
+  сохраняются, а данные используют те же IAM grants.
+- Аудит изменения grants остаётся существующим IAM-событием `account.permissions.updated`.
+  Изменения набора прав и схема нормативов описаны в [плане перехода](../development/permission-cleanup-plan.md).
 
 ## Изменение матрицы
 
@@ -143,6 +390,9 @@ proof.
 - The frontend checkbox reflects and submits only `granted_individually`. `enabled` remains true when the same permission is supplied by the role.
 - Acom translates compatibility `delegation.*` access codes to atomic permission names before calling IAM.
 - Each PUT replaces only the endpoint's managed subset. It preserves individual IAM grants owned by the other delegation family or another feature.
+- Acom sends the requested subset and `managed_permissions` to IAM. IAM merges it with current stored grants while holding the account lock; Acom must not merge a previously read snapshot. Omitting `managed_permissions` retains the internal API's full-replacement compatibility contract.
+- GET and PUT require an active, onboarded staff actor. Own GET remains read-only; another target requires existing management authority or `users.read` plus visibility in the unit hierarchy. An unrelated user's grants must not be disclosed.
+- Before reading or writing grants, the active binding must match IAM account ID, login and technical role. Contractor targets are excluded from the full constructor.
 - PUT never changes IAM `role_permissions`, and Acom never stores grants in its own tables.
 - Unit hierarchy, object scope, and domain/business policies remain enforced by existing Acom services after the IAM functional-permission check.
 
@@ -169,7 +419,11 @@ proof.
 - Derive effective permissions in React, save effective permissions into Acom, or replace the complete IAM individual-grant set with one UI section's selection.
 
 #### Correct
-- Render the three IAM source states, submit only the individual selection, merge the managed subset with existing IAM grants in Acom, and keep scope enforcement in the existing domain services.
+- Render the three IAM source states, submit only the individual selection and managed permission names, merge current grants atomically in IAM, and keep scope enforcement in the existing domain services.
+
+Deployment order for managed-subset writes: update IAM before backend. An older
+backend remains compatible with the new IAM; a new backend must not send subset
+writes to an older IAM that ignores `managed_permissions`.
 
 ## Units Hierarchy Contract
 
@@ -241,65 +495,41 @@ proof.
 #### Correct
 - Treat root units as departments, allow unlimited nested units under the same root, keep contractors on department/root-unit bindings, and extend management scope through both the user hierarchy and the unit subtree chain.
 
-## Scenario: Contractor Root-Unit Scope And Bindings
+## Область справочника контрагентов
 
-### 1. Scope / Trigger
-- Trigger: contractor access moved from global visibility to root-unit-scoped visibility with new backend APIs, action flags, and duplicate-handling behavior during manual contractor creation.
+`ContractorUnitService` хранит привязки компании к корневым подразделениям.
+Сотрудник видит и использует контрагентов в разрешённой области; назначение
+привязок проверяет scope каждого корневого подразделения. Эти связи ограничивают
+справочник, выбор контрагента для ручного КП и рассылку спецификаций. Они не дают
+компании доступа к приложению. Backend проверяет область повторно при записи.
 
-### 2. Signatures
-- Backend APIs:
-  `GET /api/v1/contractors/{contractor_id}/root-units`
-  `PUT /api/v1/contractors/{contractor_id}/root-units`
-  `POST /api/v1/users/manual-contractors`
-  manual contractor creation inside manual-offer flow
-- Backend services:
-  `ContractorUnitService.get_contractor_root_unit_bindings(...)`
-  `ContractorUnitService.bind_user_to_root_units(...)`
-  `ContractorUnitService.filter_contractor_user_ids_for_request_owner(...)`
-  `ContractorUnitService.can_contractor_access_request_owner(...)`
-- Frontend contract surface:
-  contractor/user actions include `can_manage_contractor_unit_bindings`
+## Контрагенты и редактирование КП
 
-### 3. Contracts
-- Root-unit bindings use real `units` / `unit_members` data only. Scope means the selected root unit plus its full subtree.
-- `GET /api/v1/contractors/{id}/root-units` response includes:
-  `contractor_user_id: string`
-  `can_manage: boolean`
-  `items: [{ unit_id, unit_name, is_bound, can_manage }]`
-- `PUT /api/v1/contractors/{id}/root-units` request body includes:
-  `root_unit_ids: number[]`
-- Backend action flags must expose `can_manage_contractor_unit_bindings` for contractor rows/cards so the frontend can render the checkbox section without inventing its own permission logic.
-- Contractor-visible request lists, contractor request view/file access, outbound notifications, and offer-related contractor fanout must filter recipients by the contractor's bound root-unit scope.
-- `ContractorUnitService` is organizational-scope-only: it calculates effective root units and their intersections, but does not inspect Request lifecycle, assignment state, or the request owner's role. `RequestPolicy.is_contractor_request_lifecycle_eligible(...)` denies contractor discovery while the current owner is an Operator; this is a negative lifecycle invariant, not a whitelist of publishable roles.
-- Manual contractor creation must check duplicates by full name, INN, company name, or email before creating a new user.
-- If a duplicate contractor already exists in another root-unit scope, the system must add the creator's effective root-unit binding instead of creating a second contractor.
-- If no duplicate exists, the newly created manual contractor must be bound to the creator's effective root-unit scope immediately.
+У контрагентов нет runtime identity и application permissions. Роль 3 в основной
+БД классифицирует запись компании и сохраняет FK КП; это не право входа. IAM seed
+не создаёт и не активирует роль `contractor`. Вход с прежней identity запрещён.
+Права `chat.*`, `department.chats.*`, `offers.create`, `offers.files.upload`, `offers.files.delete`, `requests.open.read`, `requests.offered.read`,
+`requests.contractor_view.read`, `users.registration.invite` удалены из vocabulary.
 
-### 4. Validation & Error Matrix
-- Caller lacks contractor-management rights -> root-unit binding endpoints stay forbidden.
-- Caller is `admin` / `superadmin` -> binding endpoints allowed even without explicit contractor delegation token role.
-- Reading bindings (`GET /root-units`) is allowed for callers who can read the contractor profile (`contractors.profile.read`) OR manage bindings (`can_manage_contractor_unit_bindings`); admins manage status without `contractors.profile.read`, so the read gate must not require profile-read alone.
-- Contractor is not bound to the request owner's root-unit subtree -> request list entry, request details, file access, email fanout, and status-event notifications must exclude that contractor.
-- Additional email maps to an existing contractor account outside visible root-unit scope -> skip recipient.
-- Additional email maps to an existing contractor account inside visible root-unit scope -> allow invited-contractor email content.
-- Duplicate lookup returns more than one contractor -> reject creation with a conflict instead of guessing which record to reuse.
+Экономист изменяет сумму и файлы КП своих действующих заявок через `offers.update`
+вместе с соответствующими atomic permissions (`offers.amount.update`,
+`offers.details.update`); статус — через `offers.status.update`. Источник КП
+не влияет на право изменения. Для чужой заявки действуют отдельные scope и
+`department.offers.*`; `department.requests.update` права изменения КП не выдаёт.
+Удалённые КП и закрытые/отменённые заявки не изменяются. Action flags соответствуют
+серверной проверке. Данные контрагента редактируют сотрудники с правами справочника.
 
-### 5. Good/Base/Bad Cases
-- Good: a contractor bound to root unit `Finance` sees only requests created inside `Finance` and its descendants, and receives only matching notifications.
-- Base: an admin opens contractor details, toggles root-unit checkboxes, saves bindings, and the same contractor's visibility updates without any frontend-only permission override.
-- Bad: a contractor with no binding to the request owner's subtree still receives `request.created` email notifications because the service reused a global contractor list.
+Входящая почта может создать КП с `id_user=NULL`. Назначить контрагента может только
+ответственный по этой заявке с `offers.update` + `offers.details.update`; action
+`can_assign_contractor` повторяет серверную проверку. Уже существующее КП выбранного
+контрагента получает письма и файлы при объединении, без изменения своей суммы/статуса.
+Принятие КП без контрагента запрещено и в action flags, и в service.
+Просмотр связанных писем использует `offers.workspace.read` и обычную область заявки;
+файлы дополнительно требуют `files.download`. Это не даёт доступа к отстойнику.
 
-### 6. Tests Required
-- Backend unit: manual contractor creation reuses an existing contractor and binds it to the creator's effective root-unit scope.
-- Backend unit/integration: request-created notification fanout excludes contractors outside the bound root-unit subtree.
-- Backend integration: additional email mapped to an economist-created contractor account is still filtered by root-unit scope.
-- Backend integration: an Operator-owned request is hidden from a same-root Contractor in the list, detail, create-offer and request-file paths; after the normal owner-assignment action to a non-Operator, normal root-scope and hidden checks decide access.
-- Frontend unit: contractor details dialog loads root-unit bindings, toggles checkboxes, and submits `root_unit_ids`.
-- Frontend type/DTO checks: contractor actions mapping keeps `manage_contractor_unit_bindings` aligned with backend payloads.
-
-### 7. Wrong vs Correct
-#### Wrong
-- Treat contractor visibility as global after approval and only hide explicitly blocked contractors, while the root-unit checkbox state affects UI labels only.
-
-#### Correct
-- Treat contractor root-unit bindings as an enforcement input across request visibility, file access, and notification fanout, and expose only a thin action-driven checkbox UI on the frontend.
+Отстойник: `inbound_mail.read` разрешает общий просмотр нераспределённых писем только
+по проверенной IAM-роли admin/superadmin. Администратору нужно активное подразделение.
+`inbound_mail.classify` дополнительно разрешает назначение заявки из текущего scope
+и личный голос спама, если пользователь входит в фиксированный состав при поступлении.
+Суперадминистратор назначает любую допустимую заявку, но не голосует обязательно.
+Почтовые права не открывают назначенные КП и их вложения за пределами обычного scope.

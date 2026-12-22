@@ -1,4 +1,4 @@
-﻿import { Box, Link } from '@mui/material';
+import { Box, Link } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import bitrixLogo from '@shared/assets/bitrix24-logo.png';
 import maxLogo from '@shared/assets/max-logo-2025.png';
@@ -146,10 +146,10 @@ export const AppFooter = () => {
       sx={{
         width: '100%',
         p: '6px 20px 18px',
-        pr: 'calc(20px + var(--offer-workspace-chat-offset, 0px))',
+        pr: 20,
         [NARROW_FOOTER_QUERY]: {
           p: '0 12px 12px',
-          pr: 'calc(12px + var(--offer-workspace-chat-offset, 0px))',
+          pr: 12,
         },
       }}
     >

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from app.core.config import settings
 from app.domain.auth_context import CurrentUser
@@ -17,29 +17,53 @@ def _is_allowed(checker) -> bool:
 
 class UserPolicy:
     @staticmethod
-    def can_reset_passwords(current_user: CurrentUser) -> bool:
+    def can_access_individual_grants(current_user: CurrentUser) -> bool:
         return (
-            current_user.role_id in {settings.superadmin_role_id, settings.admin_role_id}
-            and has_permission(current_user, PermissionCodes.USERS_PASSWORD_UPDATE)
+            current_user.status == "active"
+            and current_user.onboarding_state is None
+            and current_user.role_id != settings.contractor_role_id
         )
+
+    @staticmethod
+    def ensure_can_access_individual_grants(current_user: CurrentUser) -> None:
+        if not UserPolicy.can_access_individual_grants(current_user):
+            raise Forbidden("Управление индивидуальными доступами недоступно")
+
+    @staticmethod
+    def can_configure_user_access(current_user: CurrentUser) -> bool:
+        return UserPolicy.can_access_individual_grants(current_user) and current_user.role_id == settings.superadmin_role_id
+
+    @staticmethod
+    def can_manage_user_access(current_user: CurrentUser, *, target_user_id: str, target_role_id: int) -> bool:
+        return (
+            UserPolicy.can_configure_user_access(current_user)
+            and target_user_id != current_user.user_id
+            and target_role_id != settings.contractor_role_id
+        )
+
+    @staticmethod
+    def can_reset_passwords(current_user: CurrentUser) -> bool:
+        return has_permission(current_user, PermissionCodes.USERS_PASSWORD_UPDATE)
 
     @staticmethod
     def can_reset_user_password(
         current_user: CurrentUser, *, target_user_id: str, target_role_id: int,
-        is_in_department: bool = False,
+        is_in_reset_scope: bool = False,
     ) -> bool:
+        if target_role_id == settings.contractor_role_id:
+            return False
         return (
             UserPolicy.can_reset_passwords(current_user)
             and target_role_id != settings.superadmin_role_id
             and target_user_id != current_user.user_id
-            and (current_user.role_id == settings.superadmin_role_id or is_in_department)
+            and (current_user.role_id == settings.superadmin_role_id or is_in_reset_scope)
         )
 
     @staticmethod
     def can_manage_review_onboarding(current_user: CurrentUser) -> bool:
         if current_user.status == "active" and current_user.onboarding_state == "first_login":
             return True
-        return current_user.role_id == settings.contractor_role_id and current_user.status == "review"
+        return False
 
     @staticmethod
     def ensure_can_manage_review_onboarding(current_user: CurrentUser) -> None:
@@ -49,10 +73,13 @@ class UserPolicy:
 
     @staticmethod
     def can_view_normative_files(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.NORMATIVE_FILES_READ)
+        return (has_permission(current_user, PermissionCodes.NORMATIVE_FILES_READ)
+                or UserPolicy.can_manage_normative_files(current_user))
 
     @staticmethod
     def ensure_can_view_normative_files(current_user: CurrentUser) -> None:
+        if UserPolicy.can_view_normative_files(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.NORMATIVE_FILES_READ,
@@ -61,10 +88,13 @@ class UserPolicy:
 
     @staticmethod
     def can_create_normative_files(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.NORMATIVE_FILES_CREATE)
+        return (has_permission(current_user, PermissionCodes.NORMATIVE_FILES_CREATE)
+                or UserPolicy.can_manage_normative_files(current_user))
 
     @staticmethod
     def ensure_can_create_normative_files(current_user: CurrentUser) -> None:
+        if UserPolicy.can_create_normative_files(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.NORMATIVE_FILES_CREATE,
@@ -80,15 +110,18 @@ class UserPolicy:
         require_permission(
             current_user,
             PermissionCodes.NORMATIVE_FILES_MANAGE,
-            message="Только ведущий экономист может управлять нормативными файлами",
+            message="Недостаточно прав для управления нормативными документами",
         )
 
     @staticmethod
     def can_update_normative_file_status(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.NORMATIVE_FILES_STATUS_UPDATE)
+        return (has_permission(current_user, PermissionCodes.NORMATIVE_FILES_STATUS_UPDATE)
+                or UserPolicy.can_manage_normative_files(current_user))
 
     @staticmethod
     def ensure_can_update_normative_file_status(current_user: CurrentUser) -> None:
+        if UserPolicy.can_update_normative_file_status(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.NORMATIVE_FILES_STATUS_UPDATE,
@@ -135,17 +168,6 @@ class UserPolicy:
     def can_register_user(current_user: CurrentUser) -> bool:
         return has_permission(current_user, PermissionCodes.USERS_CREATE)
 
-    @staticmethod
-    def ensure_can_invite_registration(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.USERS_REGISTRATION_INVITE,
-            message="Недостаточно прав для приглашения к регистрации",
-        )
-
-    @staticmethod
-    def can_invite_registration(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.USERS_REGISTRATION_INVITE)
 
     @staticmethod
     def ensure_can_approve_registration(current_user: CurrentUser) -> None:
@@ -208,10 +230,13 @@ class UserPolicy:
 
     @staticmethod
     def can_list_contractors(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.CONTRACTORS_READ)
+        return (UserPolicy.can_manage_any_company_contacts(current_user)
+                or has_permission(current_user, PermissionCodes.CONTRACTORS_READ))
 
     @staticmethod
     def ensure_can_list_contractors(current_user: CurrentUser) -> None:
+        if UserPolicy.can_list_contractors(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.CONTRACTORS_READ,
@@ -220,10 +245,13 @@ class UserPolicy:
 
     @staticmethod
     def can_read_contractor_profile(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.CONTRACTORS_PROFILE_READ)
+        return (UserPolicy.can_manage_any_company_contacts(current_user)
+                or has_permission(current_user, PermissionCodes.CONTRACTORS_PROFILE_READ))
 
     @staticmethod
     def ensure_can_read_contractor_profile(current_user: CurrentUser) -> None:
+        if UserPolicy.can_read_contractor_profile(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.CONTRACTORS_PROFILE_READ,
@@ -232,7 +260,8 @@ class UserPolicy:
 
     @staticmethod
     def can_update_contractor_profile_status(current_user: CurrentUser) -> bool:
-        if has_permission(current_user, PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE):
+        if (UserPolicy.can_manage_any_company_contacts(current_user)
+                or has_permission(current_user, PermissionCodes.CONTRACTORS_PROFILE_STATUS_UPDATE)):
             return True
         # admin/superadmin manage contractor status via users.status.update
         return (
@@ -252,7 +281,8 @@ class UserPolicy:
 
     @staticmethod
     def can_manage_contractor_unit_bindings(current_user: CurrentUser) -> bool:
-        return UserPolicy.can_update_contractor_profile_status(current_user)
+        return (UserPolicy.can_manage_any_company_contacts(current_user)
+                or has_permission(current_user, PermissionCodes.CONTRACTORS_UNITS_MANAGE))
 
     @staticmethod
     def ensure_can_manage_contractor_unit_bindings(current_user: CurrentUser) -> None:
@@ -272,18 +302,6 @@ class UserPolicy:
         if UserPolicy.can_update_user_role(current_user):
             return
         raise Forbidden("Только администратор, суперадминистратор, руководитель проекта и ведущий экономист могут обновлять роли пользователей")
-
-    @staticmethod
-    def can_update_user_manager(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.USERS_MANAGER_UPDATE)
-
-    @staticmethod
-    def ensure_can_update_user_manager(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.USERS_MANAGER_UPDATE,
-            message="Только руководитель проекта, ведущий экономист и экономист могут обновлять руководителя пользователя",
-        )
 
     @staticmethod
     def can_read_units(current_user: CurrentUser) -> bool:
@@ -350,7 +368,8 @@ class UserPolicy:
 
     @staticmethod
     def can_manage_manual_contractors(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.CONTRACTORS_MANUAL_MANAGE)
+        return (UserPolicy.can_manage_any_company_contacts(current_user)
+                or has_permission(current_user, PermissionCodes.CONTRACTORS_MANUAL_MANAGE))
 
     @staticmethod
     def can_create_manual_contractors(current_user: CurrentUser) -> bool:
@@ -366,6 +385,8 @@ class UserPolicy:
 
     @staticmethod
     def ensure_can_manage_manual_contractors(current_user: CurrentUser) -> None:
+        if UserPolicy.can_manage_manual_contractors(current_user):
+            return
         require_permission(
             current_user,
             PermissionCodes.CONTRACTORS_MANUAL_MANAGE,
@@ -382,18 +403,6 @@ class UserPolicy:
             current_user,
             PermissionCodes.PROFILE_MANAGE_OWN,
             message="Недостаточно прав для доступа к собственному профилю",
-        )
-
-    @staticmethod
-    def can_manage_any_profile(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.PROFILE_MANAGE_ANY)
-
-    @staticmethod
-    def ensure_can_manage_any_profile(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.PROFILE_MANAGE_ANY,
-            message="Недостаточно прав для управления профилями пользователей",
         )
 
     @staticmethod
@@ -432,17 +441,6 @@ class UserPolicy:
             message="Недостаточно прав для управления периодом недоступности подчиненного",
         )
 
-    @staticmethod
-    def can_manage_own_company_contacts(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN)
-
-    @staticmethod
-    def ensure_can_manage_own_company_contacts(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.COMPANY_CONTACTS_MANAGE_OWN,
-            message="Только контрагент может управлять контактами компании",
-        )
 
     @staticmethod
     def can_manage_any_company_contacts(current_user: CurrentUser) -> bool:
@@ -511,41 +509,8 @@ class UserPolicy:
             message="Недостаточно прав для создания заявки",
         )
 
-    @staticmethod
-    def can_view_open_requests(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.REQUESTS_OPEN_READ)
 
-    @staticmethod
-    def ensure_can_view_open_requests(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.REQUESTS_OPEN_READ,
-            message="Недостаточно прав для просмотра открытых заявок",
-        )
 
-    @staticmethod
-    def can_create_offer(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.OFFERS_CREATE)
-
-    @staticmethod
-    def ensure_can_create_offer(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.OFFERS_CREATE,
-            message="Только контрагент может создавать предложения",
-        )
-
-    @staticmethod
-    def can_view_offered_requests(current_user: CurrentUser) -> bool:
-        return has_permission(current_user, PermissionCodes.REQUESTS_OFFERED_READ)
-
-    @staticmethod
-    def ensure_can_view_offered_requests(current_user: CurrentUser) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.REQUESTS_OFFERED_READ,
-            message="Только контрагент может просматривать заявки с предложениями",
-        )
 
     @staticmethod
     def can_view_responsibility_dashboard(current_user: CurrentUser) -> bool:
@@ -687,6 +652,13 @@ class RequestPolicy:
 
 class OfferPolicy:
     @staticmethod
+    def can_assign_contractor(current_user: CurrentUser, *, request_owner_user_id: str) -> bool:
+        return (current_user.status == "active" and current_user.user_id == request_owner_user_id
+                and current_user.role_id != settings.contractor_role_id
+                and has_permission(current_user, PermissionCodes.OFFERS_UPDATE)
+                and has_permission(current_user, PermissionCodes.OFFERS_DETAILS_UPDATE))
+
+    @staticmethod
     def can_view_contractor_info(current_user: CurrentUser, *, contractor_user_id: str) -> bool:
         return _is_allowed(
             lambda: OfferPolicy.ensure_can_view_contractor_info(
@@ -702,30 +674,13 @@ class OfferPolicy:
             PermissionCodes.OFFERS_CONTRACTOR_INFO_READ,
             message="Недостаточно прав для просмотра информации о контрагенте",
         )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id != contractor_user_id:
-            raise Forbidden("Контрагент может просматривать только свой профиль")
 
-    @staticmethod
-    def can_access_contractor_offer(current_user: CurrentUser, *, offer_owner_user_id: str) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_access_contractor_offer(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_access_contractor_offer(current_user: CurrentUser, *, offer_owner_user_id: str) -> None:
-        if current_user.role_id != settings.contractor_role_id:
-            raise Forbidden("Только контрагент может получать доступ к своим предложениям")
-        if current_user.user_id != offer_owner_user_id:
-            raise Forbidden("Контрагент может получать доступ только к своим предложениям")
 
     @staticmethod
     def can_manage_offer(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
     ) -> bool:
         return _is_allowed(
@@ -740,51 +695,18 @@ class OfferPolicy:
     def ensure_can_manage_offer(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
         request_owner_user_id: str,
     ) -> None:
-        if current_user.role_id == settings.contractor_role_id:
-            OfferPolicy.ensure_can_access_contractor_offer(current_user, offer_owner_user_id=offer_owner_user_id)
-            return
 
         RequestPolicy.ensure_can_edit(current_user, request_owner_user_id=request_owner_user_id)
 
-    @staticmethod
-    def can_manage_manual_offer_files(
-        current_user: CurrentUser,
-        *,
-        request_owner_user_id: str,
-        offer_is_manual: bool,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_manage_manual_offer_files(
-                current_user,
-                request_owner_user_id=request_owner_user_id,
-                offer_is_manual=offer_is_manual,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_manage_manual_offer_files(
-        current_user: CurrentUser,
-        *,
-        request_owner_user_id: str,
-        offer_is_manual: bool,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.OFFERS_MANUAL_CREATE,
-            message="Недостаточно прав для редактирования файлов ручного предложения",
-        )
-        RequestPolicy.ensure_can_edit(current_user, request_owner_user_id=request_owner_user_id)
-        if not offer_is_manual:
-            raise Forbidden("Файлы ручного предложения можно редактировать только для вручную созданных предложений")
 
     @staticmethod
     def can_access_offer_workspace(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
     ) -> bool:
         return _is_allowed(
             lambda: OfferPolicy.ensure_can_access_offer_workspace(
@@ -797,81 +719,10 @@ class OfferPolicy:
     def ensure_can_access_offer_workspace(
         current_user: CurrentUser,
         *,
-        offer_owner_user_id: str,
+        offer_owner_user_id: str | None,
     ) -> None:
         require_permission(
             current_user,
             PermissionCodes.OFFERS_WORKSPACE_READ,
             message="Недостаточно прав для просмотра рабочего пространства предложения",
         )
-        if current_user.role_id == settings.contractor_role_id:
-            OfferPolicy.ensure_can_access_contractor_offer(current_user, offer_owner_user_id=offer_owner_user_id)
-
-    @staticmethod
-    def can_view_chat(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_view_chat(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_view_chat(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_READ,
-            message="Недостаточно прав для просмотра чата",
-        )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id != offer_owner_user_id:
-            raise Forbidden("Недостаточно прав для просмотра чата")
-
-    @staticmethod
-    def can_send_chat_message(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> bool:
-        return _is_allowed(
-            lambda: OfferPolicy.ensure_can_send_chat_message(
-                current_user,
-                offer_owner_user_id=offer_owner_user_id,
-                request_owner_user_id=request_owner_user_id,
-            )
-        )
-
-    @staticmethod
-    def ensure_can_send_chat_message(
-        current_user: CurrentUser,
-        *,
-        offer_owner_user_id: str,
-        request_owner_user_id: str,
-    ) -> None:
-        require_permission(
-            current_user,
-            PermissionCodes.CHAT_MESSAGE_SEND,
-            message="Недостаточно прав для отправки сообщения в чат",
-        )
-        if current_user.role_id == settings.contractor_role_id and current_user.user_id == offer_owner_user_id:
-            return
-
-        if current_user.role_id in {
-            settings.superadmin_role_id,
-            settings.lead_economist_role_id,
-        }:
-            return
-
-        if current_user.role_id == settings.economist_role_id and current_user.user_id == request_owner_user_id:
-            return
-
-        raise Forbidden("Недостаточно прав для отправки сообщения в чат")
-

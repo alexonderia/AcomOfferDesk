@@ -14,6 +14,7 @@ class AuthSessionData(BaseModel):
     onboarding_state: str | None = None
     permissions: list[str] = Field(default_factory=list)
     email_enabled: bool = True
+    business_email_enabled: bool = True
 
 
 class AuthSessionResponse(BaseModel):

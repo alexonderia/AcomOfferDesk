@@ -7,8 +7,9 @@ type UploadNormativeFileResponse = {
   };
 };
 
-export const uploadNormativeFile = async (file: File): Promise<number> => {
-  return await uploadNormativeFileToEndpoint('/api/v1/normative-files', file);
+export const uploadNormativeFile = async (file: File, unitId?: number): Promise<number> => {
+  if (unitId === undefined) throw new Error('Выберите подразделение для нормативного документа');
+  return await uploadNormativeFileToEndpoint(`/api/v1/normative-files?unit_id=${unitId}`, file);
 };
 
 export const replaceNormativeFile = async (normativeId: number, file: File): Promise<number> => {

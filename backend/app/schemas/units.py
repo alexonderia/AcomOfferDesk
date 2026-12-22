@@ -6,6 +6,7 @@ from app.schemas.actions import UnitActionsSchema
 class UnitMemberSchema(BaseModel):
     user_id: str
     full_name: str | None = None
+    company_name: str | None = None
     role_id: int
     role_name: str
     status: str

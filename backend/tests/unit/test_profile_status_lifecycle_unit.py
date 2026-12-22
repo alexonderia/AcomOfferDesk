@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.domain.permissions import PermissionCodes
 from app.repositories.offers import OfferRepository
 from app.repositories.requests import RequestRepository
-from app.services import users as module
+from app.services import user_status as module
 from app.services.requests import RequestService
 
 
@@ -97,7 +97,7 @@ async def test_request_owner_warning_is_limited_to_active_unassigned_requests(
         assert reason in result.owner_warning
     else:
         assert result.owner_warning is None
-    requests.list_with_stats_and_files.return_value = [(request, None, None, 0)]
+    requests.list_with_stats_and_files.return_value = [(request, None, None)]
     items = await service.list_requests(current_user=make_current_user(
         role_id=settings.superadmin_role_id, permissions={PermissionCodes.REQUESTS_READ}))
     assert items[0].owner_warning == result.owner_warning
@@ -170,4 +170,3 @@ async def test_blocking_contractor_rejects_active_accepted_offers_and_preserves_
     for hook in hooks:
         await hook()
     assert {event.offer_id for event in published if event.event_type == "offer.status_changed"} == {1, 2}
-

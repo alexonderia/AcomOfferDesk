@@ -210,3 +210,66 @@ async def test_admin_internal_api_requires_verified_department_from_trusted_serv
             assert await verify_password(NEW, (await CredentialRepository(session).get(target.id)).password_hash)
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('individual_grant', [False, True])
+async def test_staff_password_permission_allows_verified_subordinate_and_revokes_sessions(session, individual_grant):
+    service, actor, actor_session, target, target_session = await prepare(session, 'economist')
+    if individual_grant:
+        await service.seed_rbac({'economist': ['requests.view']})
+        await service.replace_account_permission_grants(account_id=actor.id, permission_names=['users.password.update'])
+    await service.reset_user_password(
+        account_id=target.id, new_password=NEW, actor_account_id=actor.id,
+        actor_session_id=actor_session.id, subordinate_scope_verified=True,
+    )
+    assert await verify_password(NEW, (await CredentialRepository(session).get(target.id)).password_hash)
+    assert target_session.revoked_at is not None and actor_session.revoked_at is None
+    events = await AuditRepository(session).list_events()
+    event = next(item for item in events if item.event_type == 'password.administratively_reset')
+    assert event.details['authorization_scope'] == 'subordinates'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('case', ['missing_scope', 'department_only', 'missing_permission', 'revoked', 'expired', 'foreign_session', 'blocked_actor', 'self', 'superadmin_target'])
+async def test_staff_reset_rejects_invalid_permission_scope_session_and_protected_target(session, case):
+    service, actor, actor_session, target, target_session = await prepare(session, 'economist')
+    if case == 'missing_permission': await service.seed_rbac({'economist': ['requests.view']})
+    if case == 'revoked': actor_session.revoked_at = utc_now()
+    if case == 'expired': actor_session.expires_at = utc_now() - timedelta(seconds=1)
+    if case == 'foreign_session': actor_session = target_session
+    if case == 'blocked_actor': actor.auth_status = 'blocked'
+    if case == 'self': target = actor
+    if case == 'superadmin_target': target, _ = await account(service, session, 'protected.root', 'superadmin')
+    credential = await CredentialRepository(session).get(target.id)
+    original_hash = credential.password_hash
+    with pytest.raises(Forbidden):
+        await service.reset_user_password(
+            account_id=target.id, new_password=NEW, actor_account_id=actor.id, actor_session_id=actor_session.id,
+            subordinate_scope_verified=case not in {'missing_scope', 'department_only'},
+            department_scope_verified=case == 'department_only',
+        )
+    assert credential.password_hash == original_hash and target_session.revoked_at is None
+
+
+@pytest.mark.asyncio
+async def test_staff_internal_api_accepts_scope_only_from_trusted_service(session):
+    import httpx
+    from iam_app.core.config import settings
+    from iam_app.db import get_session
+    from iam_app.main import app
+
+    _, actor, actor_session, target, _ = await prepare(session, 'economist')
+    async def db_override(): yield session
+    app.dependency_overrides[get_session] = db_override
+    payload = {'new_password': NEW, 'actor_account_id': str(actor.id), 'actor_session_id': str(actor_session.id)}
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://testserver') as client:
+            path = f'/internal/accounts/{target.id}/password/reset'
+            headers = {'X-Acom-Service-Token': settings.internal_service_token}
+            assert (await client.post(path, headers=headers, json=payload)).status_code == 403
+            assert (await client.post(path, json={**payload, 'subordinate_scope_verified': True})).status_code == 403
+            response = await client.post(path, headers=headers, json={**payload, 'subordinate_scope_verified': True})
+            assert response.status_code == 204 and response.content == b''
+    finally:
+        app.dependency_overrides.pop(get_session, None)

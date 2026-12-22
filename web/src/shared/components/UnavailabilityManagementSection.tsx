@@ -1,6 +1,6 @@
-import { Button, Dialog, DialogContent, Stack, Typography } from '@mui/material';
-import { alpha, type Theme } from '@mui/material/styles';
-import type { FormEventHandler, ReactNode } from 'react';
+import { Button, Stack } from '@mui/material';
+import { useId, type FormEventHandler, type ReactNode } from 'react';
+import { AppDialog } from './AppDialog';
 import { blurActiveElement } from '@shared/lib/dom/blurActiveElement';
 import {
   UnavailabilityStatusSection,
@@ -23,26 +23,6 @@ type UnavailabilityManagementSectionProps = {
   submitLabel?: string;
 };
 
-const dialogPaperSx = (theme: Theme) => ({
-  borderRadius: 2,
-  px: { xs: 2.5, sm: 3.5 },
-  py: { xs: 3, sm: 3.5 },
-  backgroundColor: theme.palette.background.default,
-  maxHeight: 'min(760px, calc(100vh - 32px))',
-  overflow: 'hidden',
-  boxShadow: `0 24px 80px ${alpha(theme.palette.common.black, 0.18)}`
-});
-
-const dialogContentSx = {
-  p: 0,
-  overflowX: 'hidden',
-  overflowY: 'auto',
-  scrollbarWidth: 'none',
-  '&::-webkit-scrollbar': {
-    display: 'none'
-  }
-};
-
 export const UnavailabilityManagementSection = ({
   currentPeriod,
   periods,
@@ -58,6 +38,7 @@ export const UnavailabilityManagementSection = ({
   dialogTitle = 'Установить нерабочий период',
   submitLabel = 'Сохранить'
 }: UnavailabilityManagementSectionProps) => {
+  const formId = useId();
   const handleOpenDialog = () => {
     blurActiveElement();
     onOpenDialog?.();
@@ -73,34 +54,21 @@ export const UnavailabilityManagementSection = ({
             {triggerLabel}
           </Button>
 
-          <Dialog
+          <AppDialog
             open={isDialogOpen}
+            title={dialogTitle}
             onClose={onCloseDialog}
-            fullWidth
-            maxWidth="sm"
-            PaperProps={{
-              sx: dialogPaperSx
-            }}
+            isPending={isSubmitting}
+            actions={<>
+              <Button onClick={onCloseDialog} disabled={isSubmitting}>Отмена</Button>
+              <Button type="submit" form={formId} variant="contained" disabled={isSubmitting}>{submitLabel}</Button>
+            </>}
           >
-            <DialogContent sx={dialogContentSx}>
-              <Stack spacing={2} component="form" onSubmit={onSubmit}>
-                <Typography variant="h5" fontWeight={600} lineHeight={1}>
-                  {dialogTitle}
-                </Typography>
+              <Stack spacing={1.5} component="form" id={formId} onSubmit={onSubmit}>
                 {dialogNotice}
                 {editor}
-                <Button
-                  type="submit"
-                  variant="contained"
-                  fullWidth
-                  sx={{ borderRadius: 1, textTransform: 'none', py: 1.25, fontSize: 16, fontWeight: 700, boxShadow: 'none' }}
-                  disabled={isSubmitting}
-                >
-                  {submitLabel}
-                </Button>
               </Stack>
-            </DialogContent>
-          </Dialog>
+          </AppDialog>
         </>
       ) : null}
     </Stack>

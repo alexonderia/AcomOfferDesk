@@ -8,7 +8,7 @@ type RolePrefix =
   | 'E2E_LEAD_ECONOMIST'
   | 'E2E_ECONOMIST'
   | 'E2E_OPERATOR'
-  | 'E2E_CONTRACTOR';
+  ;
 
 type RouteExpectation = {
   path: string;
@@ -73,12 +73,6 @@ const scenarios: RoleScenario[] = [
   {
     name: 'operator',
     envPrefix: 'E2E_OPERATOR',
-    allowedRoutes: [{ path: '/requests', markerRegex: /\u0417\u0430\u044f\u0432\u043a/i }],
-    forbiddenRoutes: ['/admin', '/pm-dashboard', '/feedback'],
-  },
-  {
-    name: 'contractor',
-    envPrefix: 'E2E_CONTRACTOR',
     allowedRoutes: [{ path: '/requests', markerRegex: /\u0417\u0430\u044f\u0432\u043a/i }],
     forbiddenRoutes: ['/admin', '/pm-dashboard', '/feedback'],
   },

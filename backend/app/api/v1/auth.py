@@ -44,7 +44,7 @@ from app.services.account_recovery import AccountRecoveryService, GENERIC_RECOVE
 from app.services.email_verification import FIRST_ACCESS_PURPOSE, EmailVerificationService
 from app.services.unit_hierarchy import UnitHierarchyService
 from app.services.units import UnitService
-from app.services.users import UserRegistrationService
+from app.services.user_registration import UserRegistrationService
 
 
 router = APIRouter()
@@ -168,6 +168,7 @@ def _session_response(current_user: CurrentUser) -> AuthSessionResponse:
             onboarding_state=onboarding_state,
             permissions=sorted(current_user.permissions),
             email_enabled=settings.email_enabled,
+            business_email_enabled=settings.business_mail_enabled,
         )
     )
 

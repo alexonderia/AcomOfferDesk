@@ -26,6 +26,24 @@
 
 Backend принимает только RS256 token с ожидаемыми `kid`, issuer и audience. Обязательны `sub`, `sid`, `role`, `permissions`, `iat` и `exp`. Неизвестные role/permission, неверная подпись, issuer/audience/kid и истёкший token отклоняются fail-closed.
 
+JWT подписываются и проверяются через PyJWT с явным списком допустимых алгоритмов:
+RS256 для access tokens, HS256 для внутренних state/browser cookies. Поля `iat` и
+`exp` обязательны также для подписанных служебных cookies. Алгоритм из заголовка
+токена не определяет алгоритм проверки. Формат JWT и ключи при смене библиотеки
+не меняются; действующие корректные сессии сохраняются.
+
+Перед чтением и изменением индивидуальных grants, восстановлением binding и
+административным сбросом пароля backend сверяет IAM account ID, login и техническую
+роль с целевым пользователем. Одной существующей локальной ссылки недостаточно;
+несовпадение завершается отказом без изменения чужой учётной записи.
+
+Исключение совместимости: пять кодов из `RETIRED_PERMISSIONS` (`users.manager.update`,
+`profile.manage_any`, `department.files.read/upload/delete`) допускаются только при
+разборе прежнего подписанного JWT и сразу исключаются из эффективных прав.
+Это не alias новых полномочий. Назначать их через конструктор нельзя; IAM удаляет
+старые связи миграцией. Порядок переключения изменённого глобального права — в
+[плане очистки прав](../development/permission-cleanup-plan.md).
+
 ## Refresh, logout и CSRF
 
 - refresh token отправляется только cookie на auth path;
@@ -47,60 +65,30 @@ Department и contractor delegation UI управляют IAM grants через 
 
 ## Регистрация и онбординг
 
-MAIN хранит только бизнес-факты. Технические auth/onboarding actions живут в IAM либо в stateless signed token.
+IAM хранит credentials и required actions сотрудников. Acom хранит бизнес-профили,
+иерархию и активные identity bindings. Сотрудника создаёт уполномоченный пользователь
+через `/users/register`; назначение оператора разрешено только проверенному суперадмину.
+Первый вход сотрудника с `complete_profile` позволяет заполнить собственный профиль;
+business API недоступен до завершения этого действия.
 
-Независимые оси:
-
-- MAIN `users.status` (`review` / `active` / `inactive` / `blacklist`);
-- IAM `accounts.auth_status` (`pending` / `active` / `blocked` / `disabled`);
-- подтверждение email только в `user_contact_channels.is_verified`;
-- наличие пароля в IAM `account_credentials.password_hash`;
-- временные действия в IAM `auth_action_tokens` (`verify_email`, `first_access`, `profile_change`, `password_setup`, `password_reset`);
-- постоянные required actions в IAM `accounts.required_actions` (`complete_profile`, без TTL).
-
-Отдельного `users.onboarding_state` и таблиц invitations/verification actions в MAIN нет. Session DTO `onboarding_state=first_login` вычисляется, если в IAM required actions есть `complete_profile`.
-
-### Саморегистрация по приглашению
-
-1. Authorized Admin/Security (`users.registration.invite`) или роли с `contractors.manual.create` выпускают HMAC-подписанный stateless token. MAIN ничего про invitation не пишет.
-2. Claims: `purpose=registration_invite`, email, role_id, unit_id, inviter_id, nonce, exp. Ссылка `/register?token=...`.
-3. Дополнительная рассылка по заявке (`additional_emails`) выпускает тот же token без `users.registration.invite`: неизвестный email → `/register?token=...`; email уже привязан к пользователю (`user_login`) → портал входа (`INVITATION_PORTAL_URL` / `/login`).
-4. До успешной регистрации тот же valid token технически можно открыть повторно. После создания пользователя повтор блокируется uniqueness (email/login/IAM binding).
-5. Submit берёт role/unit из claims; email можно исправить на форме. MAIN `review`, IAM `pending`, unverified primary email. Повторный submit той же ссылки обновляет незавершённую заявку, а не создаёт второго пользователя. UI открывает `/verify-email?next=check_email&invite=...` со статусом «подтвердите почту» и кнопкой вернуться к форме.
-6. Подтверждение email идёт через IAM `verify_email` и меняет только `user_contact_channels.is_verified`. После клика по письму страница показывает, что email подтверждён и заявка на проверке.
-   Ссылка одноразовая. Повторное открытие до истечения срока может показать
-   «Email уже подтверждён»: IAM через внутренний
-   `POST /internal/action-tokens/email-confirmation` читает метаданные использованной
-   ссылки, а Acom проверяет активную привязку и совпадение текущего подтверждённого
-   адреса. Повтор не меняет профиль, не активирует аккаунт и не выдаёт новый
-   password setup. Истёкшая ссылка, неподтверждённый или изменённый адрес отклоняются;
-   password setup/reset по-прежнему нельзя использовать повторно.
-   При обновлении сначала применить IAM с внутренним API чтения подтверждения,
-   затем backend и web. Изменение не требует миграции БД.
-7. Approval (`users.registration.approve`) требует verified email и переводит MAIN+IAM в `active`.
-8. Password setup/reset и email verification никогда не активируют MAIN или IAM.
+Саморегистрации и приглашений контрагентов нет. Страницы `/register`, contractor-view,
+API регистрации по приглашению и проверки login-access удалены. Контрагент не может
+получить сессию Acom: resolver отклоняет как локальную запись роли 3, так и JWT с ролью
+контрагента, включая старые bindings. Смена роли не превращает компанию в сотрудника.
 
 ### Ручное создание
 
-Все пути создания пользователя синхронизируют identity через общий
-`ensure_user_iam_account`: создание сотрудника, контрагента из справочника,
-нового контрагента при ручном КП и регистрация по приглашению. Успешное создание
-включает IAM account и `user_auth_accounts(provider='iam')`; отсутствие почты
-или начального пароля не отменяет синхронизацию. Для саморегистрации сохраняется
-пара `review` / `pending`, для ручного создания — `active` / `active`.
-Переиспользование компании также восстанавливает отсутствующую identity/связь.
-Существующие пароль, IAM-статус, required actions и неактивная привязка сохраняются.
-Конфликт логина, роли или владельца subject отклоняется.
+`/users/manual-contractor` и создание нового контрагента вместе с ручным КП используют
+`ManualContractorService`. Сервис сохраняет реквизиты и контакты, ищет дубли по ИНН,
+привязывает компанию к корневым подразделениям сотрудника. Создание и повторное
+использование записи не вызывают IAM, не создают credentials или bindings и не
+требуют почты/пароля. Генерируемый `users.id` — внутренний ключ существующей модели
+данных, а не выдаваемый логин. Статусы компании остаются бизнес-статусами.
 
-При ошибке IAM операция не возвращает успешное создание, локальная транзакция
-откатывается. IAM и MAIN не имеют общей транзакции: если сбой произошёл после
-создания IAM account, повтор использует тот же стабильный subject без сброса
-credentials. Точечная синхронизация исторических записей описана в
-[эксплуатационном контракте](../operations/no-mail-accounts.md#синхронизация-исторического-пользователя).
-
-При включённой почте `POST /users/register` и `POST /users/manual-contractor` создают MAIN `active`, IAM `active` без пароля и unverified email. Password setup автоматически не отправляется. Первый доступ идёт через generic recovery (логин или email): при `password_hash=NULL` — IAM `first_access` (RabbitMQ), затем `password_setup` (direct SMTP). После первой установки пароля IAM записывает `accounts.required_actions=["complete_profile"]` без TTL и без action token. Первое сохранение профиля вызывает IAM complete и убирает `complete_profile`.
-
-При `EMAIL_ENABLED=false` создание сотрудника требует начального пароля и подтверждения; email необязателен. IAM `direct-credentials` создаёт готовую active identity без `complete_profile`, записывая источник в аудит. Повторы не меняют действующие credentials. Ручной контрагент может получить доступ при создании либо остаться справочной карточкой без пароля. Саморегистрация `review` по-прежнему требует verified email для approval.
+Сотрудники продолжают использовать IAM и BFF в режиме с почтой или без неё;
+см. [режим без почты](../operations/no-mail-accounts.md).
+История удалённых механизмов и восстановление реализации:
+[паспорт удаления](../reports/2026-12-02-contractor-access-and-chat-removal.md).
 
 ### Смена собственного пароля
 
@@ -175,6 +163,15 @@ consume them.
   tokens do not rest in RabbitMQ. Setup delivery happens before the local binding commit,
   so a sanitized SMTP failure rolls back that binding and an idempotent retry can issue a
   replacement action token for the same IAM account.
+- Целевое уточнение от 2026-12-10: формирование и инициирование отправки писем
+  установки/сброса пароля в будущем переносятся в IAM. Этот этап отложен: сейчас
+  доступ остаётся без почтовой установки/восстановления пароля, со сменой пароля
+  внутри системы. Подключение бизнес-почты не должно включать почтовые auth-сценарии.
+  Описанная выше прямая SMTP-отправка
+  из backend пока остаётся текущей реализацией. Границы и рекомендуемый путь доставки
+  определены в [почтовом контракте](../development/notification-service.md#согласованное-направление-mail-sender-и-mail-receiver).
+  Перенос должен сохранить безопасную обработку ошибок, идемпотентный повтор,
+  согласованность локальной привязки и режим без почты; реализация ещё не выполнена.
 - Acom and IAM use separate databases. The IAM schema has these ten tables:
   `accounts`, `account_credentials`, `roles`, `permissions`, `role_permissions`,
   `account_permission_grants`, `auth_sessions`, `authorization_codes`, `auth_action_tokens`, `auth_audit_log`.

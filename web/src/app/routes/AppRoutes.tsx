@@ -9,19 +9,12 @@ import { REQUESTS_ROUTE_PERMISSIONS } from '@shared/lib/routing/getDefaultPathBy
 import { ROLE } from '@shared/constants/roles';
 
 const AuthPage = lazy(async () => ({ default: (await import('@pages/auth/AuthPage')).AuthPage }));
-const RegisterPage = lazy(async () => ({ default: (await import('@pages/auth/RegisterPage')).RegisterPage }));
 const AccountStatePage = lazy(async () => ({ default: (await import('@pages/auth/AccountStatePage')).AccountStatePage }));
-const RegistrationLinkStatusPage = lazy(
-  async () => ({ default: (await import('@pages/auth/RegistrationLinkStatusPage')).RegistrationLinkStatusPage })
-);
 const VerifyEmailPage = lazy(async () => ({ default: (await import('@pages/auth/VerifyEmailPage')).VerifyEmailPage }));
 const RequestsPage = lazy(async () => ({ default: (await import('@pages/requests/RequestsPage')).RequestsPage }));
 const CreateRequestPage = lazy(async () => ({ default: (await import('@pages/requests/CreateRequestPage')).CreateRequestPage }));
 const NormativeFilesPage = lazy(async () => ({ default: (await import('@pages/normative-files/NormativeFilesPage')).NormativeFilesPage }));
 const RequestDetailsPage = lazy(async () => ({ default: (await import('@pages/requests/RequestDetailsPage')).RequestDetailsPage }));
-const ContractorRequestDetailsPage = lazy(
-  async () => ({ default: (await import('@pages/requests/ContractorRequestDetailsPage')).ContractorRequestDetailsPage })
-);
 const OfferWorkspacePage = lazy(async () => ({ default: (await import('@pages/offers/OfferWorkspacePage')).OfferWorkspacePage }));
 const AdminPage = lazy(async () => ({ default: (await import('@pages/admin/AdminPage')).AdminPage }));
 const SystemStatusPage = lazy(async () => ({ default: (await import('@pages/system-status/SystemStatusPage')).SystemStatusPage }));
@@ -30,6 +23,7 @@ const AdminHierarchyPage = lazy(
 );
 const ContractorsPage = lazy(async () => ({ default: (await import('@pages/contractors/ContractorsPage')).ContractorsPage }));
 const FeedbackPage = lazy(async () => ({ default: (await import('@pages/feedback/FeedbackPage')).FeedbackPage }));
+const InboundMailPage = lazy(async () => ({ default: (await import('@pages/inbound-mail/InboundMailPage')).InboundMailPage }));
 const ProjectManagerDashboardPage = lazy(
   async () => ({ default: (await import('@pages/dashboard/ProjectManagerDashboardPage')).ProjectManagerDashboardPage })
 );
@@ -68,8 +62,6 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
           <Route path="/login" element={<AuthPage />} />
           <Route path="/auth/login" element={<AuthPage />} />
           <Route path="/auth/callback" element={<AuthPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/auth/registration-link-status" element={<RegistrationLinkStatusPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/account" element={<AccountStatePage />} />
@@ -95,7 +87,7 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
               <Route
                 path="/normative-files"
                 element={
-                  <RoleRoute allowedPermissions={['normative_files.manage']}>
+                  <RoleRoute allowedPermissions={['normative_files.manage', 'normative_files.read']}>
                     <NormativeFilesPage />
                   </RoleRoute>
                 }
@@ -108,15 +100,10 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
                   </RoleRoute>
                 }
               />
-              <Route
-                path="/requests/:id/contractor"
-                element={
-                  <RoleRoute allowedPermissions={[...REQUESTS_ROUTE_PERMISSIONS]}>
-                    <ContractorRequestDetailsPage />
-                  </RoleRoute>
-                }
-              />
               <Route path="/offers/:id/workspace" element={<OfferWorkspacePage />} />
+              <Route path="/inbound-mail" element={<RoleRoute allowedRoles={[ROLE.ADMIN, ROLE.SUPERADMIN]}>
+                <RoleRoute allowedPermissions={['inbound_mail.read']}><InboundMailPage /></RoleRoute>
+              </RoleRoute>} />
               <Route
                 path="/admin"
                 element={
@@ -137,7 +124,7 @@ export const AppRoutes = ({ defaultPath, hasSession, location, backgroundLocatio
               <Route
                 path="/contractors"
                 element={
-                  <RoleRoute allowedPermissions={['contractors.read']}>
+                  <RoleRoute allowedPermissions={['contractors.read', 'company_contacts.manage_any']}>
                     <ContractorsPage />
                   </RoleRoute>
                 }

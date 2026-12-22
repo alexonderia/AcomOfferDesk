@@ -13,10 +13,9 @@ import {
   Typography,
   type SxProps,
   type Theme,
-  type TextFieldProps,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode, type InputHTMLAttributes } from 'react';
 
 type DatePickerFieldProps = {
   value: string;
@@ -30,7 +29,7 @@ type DatePickerFieldProps = {
   showDropdownIcon?: boolean;
   allowClear?: boolean;
   sx?: SxProps<Theme>;
-  inputProps?: TextFieldProps['inputProps'];
+  inputProps?: InputHTMLAttributes<HTMLInputElement>;
 };
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -123,25 +122,7 @@ export const DatePickerField = ({
         error={error}
         helperText={helperText}
         onClick={openCalendar}
-        inputProps={{ ...inputProps, readOnly: true }}
         fullWidth={fullWidth}
-        InputLabelProps={label ? undefined : { shrink: false }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <Box sx={{ display: 'inline-flex', color: 'text.primary' }}>
-                <CalendarTodayOutlinedIcon fontSize="small" />
-              </Box>
-            </InputAdornment>
-          ),
-          endAdornment: showDropdownIcon ? (
-            <InputAdornment position="end">
-              <Box sx={{ display: 'inline-flex', color: 'text.secondary' }}>
-                <ExpandMoreIcon fontSize="small" />
-              </Box>
-            </InputAdornment>
-          ) : undefined,
-        }}
         sx={{
           minWidth,
           cursor: 'pointer',
@@ -166,7 +147,27 @@ export const DatePickerField = ({
           },
           ...sx,
         }}
-      />
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Box sx={{ display: 'inline-flex', color: 'text.primary' }}>
+                  <CalendarTodayOutlinedIcon fontSize="small" />
+                </Box>
+              </InputAdornment>
+            ),
+            endAdornment: showDropdownIcon ? (
+              <InputAdornment position="end">
+                <Box sx={{ display: 'inline-flex', color: 'text.secondary' }}>
+                  <ExpandMoreIcon fontSize="small" />
+                </Box>
+              </InputAdornment>
+            ) : undefined,
+          },
+
+          htmlInput: { ...inputProps, readOnly: true },
+          inputLabel: label ? undefined : { shrink: false }
+        }} />
 
       <Popover
         open={Boolean(anchorEl)}
@@ -174,19 +175,26 @@ export const DatePickerField = ({
         onClose={closeCalendar}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        PaperProps={{
-          elevation: 4,
-          sx: (theme) => ({
-            borderRadius: 1.2,
-            p: 2,
-            width: 300,
-            border: `1px solid ${theme.palette.divider}`,
-            backgroundColor: theme.palette.background.default,
-          }),
+        slotProps={{
+          paper: {
+            elevation: 4,
+            sx: (theme) => ({
+              borderRadius: 1.2,
+              p: 2,
+              width: 300,
+              border: `1px solid ${theme.palette.divider}`,
+              backgroundColor: theme.palette.background.default,
+            }),
+          }
         }}
       >
         <Stack spacing={1.5}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}>
             <Typography sx={{ fontSize: 18, fontWeight: 600, textTransform: 'capitalize' }}>
               {viewDate.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}
             </Typography>

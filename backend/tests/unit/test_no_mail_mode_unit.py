@@ -20,6 +20,37 @@ def test_no_mail_settings_accept_empty_mail_secrets_but_enabled_mode_rejects_the
         Settings(EMAIL_ENABLED=True, **parameters)
 
 
+def test_business_smtp_can_be_enabled_without_password_mail_or_verification_secret():
+    configured = Settings(_env_file=None, EMAIL_ENABLED=False, BUSINESS_EMAIL_ENABLED=True,
+        SMTP_HOST="smtp.example.test", EMAIL_ADDRESS="offers@example.test", EMAIL_APP_PASSWORD="isolated-test",
+        EMAIL_VERIFICATION_SECRET="")
+    assert configured.business_mail_enabled and not configured.email_enabled
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, EMAIL_ENABLED=False, BUSINESS_EMAIL_ENABLED=True,
+            SMTP_HOST="", EMAIL_ADDRESS="", EMAIL_APP_PASSWORD="")
+
+
+@pytest.mark.asyncio
+async def test_business_mail_does_not_enable_auth_recovery_or_sensitive_transport(monkeypatch):
+    from app.core.email_mode import ensure_business_email_enabled, ensure_email_enabled
+    from app.infrastructure.email.factory import build_queued_email_sender
+
+    monkeypatch.setattr(settings, "email_enabled", False)
+    monkeypatch.setattr(settings, "business_email_enabled", True)
+    ensure_business_email_enabled()
+    with pytest.raises(Conflict):
+        ensure_email_enabled()
+    publisher = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.infrastructure.email.queued_email_sender.publish_notification", publisher)
+    await build_queued_email_sender().send_email(to_email="test@example.test", subject="Заявка", text_content="Текст")
+    publisher.assert_awaited_once()
+    sensitive = SensitiveEmailService(smtp_host="", smtp_port=465, smtp_security="auto", username="", password="", from_address="", from_name="")
+    transport = AsyncMock(side_effect=AssertionError("Sensitive SMTP must stay disabled"))
+    monkeypatch.setattr(sensitive._transport, "send", transport)
+    await sensitive.send_email(to_email="test@example.test", subject="Пароль", text_content="Текст", html_content="Текст")
+    transport.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 async def test_no_mail_operations_do_not_touch_broker_smtp_recipients_or_files(monkeypatch):
     monkeypatch.setattr(settings, 'email_enabled', False)
@@ -28,7 +59,7 @@ async def test_no_mail_operations_do_not_touch_broker_smtp_recipients_or_files(m
     smtp = SMTPEmailService(smtp_host='', smtp_port=465, username='', password='', from_address='', from_name='')
     await smtp.send_email('recipient@example.com', 'subject', 'text')
     sensitive = SensitiveEmailService(smtp_host='', smtp_port=465, smtp_security='auto', username='', password='', from_address='', from_name='')
-    monkeypatch.setattr(sensitive, '_send_sync', lambda *args: (_ for _ in ()).throw(AssertionError('SMTP must not be called')))
+    monkeypatch.setattr(sensitive._transport, 'send', AsyncMock(side_effect=AssertionError('SMTP must not be called')))
     await sensitive.send_email(to_email='recipient@example.com', subject='subject', text_content='text', html_content='text')
     use_case = SendRequestNotificationEmailUseCase(request_repository=object(), profile_repository=object(), users=object(), email_service=smtp, file_service=object())
     result = await use_case.execute(request_id='request', contractor_role_id=3)
@@ -62,7 +93,7 @@ async def test_disabled_mail_preferences_are_unavailable_and_preserved_for_reena
         id=1, channel_type='email', channel_value='user@example.com', is_active=True,
     )]))
     preferences = SimpleNamespace(list_by_channel_ids=AsyncMock(return_value=[SimpleNamespace(
-        id_contact_channel=1, notification_type='chat', is_enabled=True,
+        id_contact_channel=1, notification_type='request', is_enabled=True,
     )]), upsert=AsyncMock())
     service = UserNotificationPreferencesService(channels, preferences)
     state = await service.get_state(user_id='user')
@@ -73,4 +104,4 @@ async def test_disabled_mail_preferences_are_unavailable_and_preserved_for_reena
     preferences.upsert.assert_not_awaited()
     monkeypatch.setattr(settings, 'email_enabled', True)
     state = await service.get_state(user_id='user')
-    assert state.email_available is True and state.preferences['chat'].email is True
+    assert state.email_available is True and state.preferences['request'].email is True

@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from jose import jwt
+import jwt
 
 from iam_app.core.config import settings
 from iam_app.core.security import pkce_s256

@@ -1,4 +1,4 @@
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlined';
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import {
   Box,
@@ -23,6 +23,8 @@ export type AdditionalEmailsFieldHandle = {
 type AdditionalEmailsFieldProps = {
   emails: string[];
   onChange: (emails: string[]) => void;
+  initialInputValue?: string;
+  onInputValueChange?: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
   label?: string;
@@ -40,6 +42,8 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
     {
       emails,
       onChange,
+      initialInputValue = '',
+      onInputValueChange,
       disabled = false,
       required = false,
       label = 'Дополнительные e-mail для рассылки',
@@ -53,7 +57,7 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
     },
     ref
   ) => {
-    const [inputValue, setInputValue] = useState('');
+    const [inputValue, setInputValue] = useState(initialInputValue);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const commitPendingInput = () => {
@@ -73,6 +77,7 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
       const nextEmails = mergeAdditionalEmails(emails, parsedEmails);
       onChange(nextEmails);
       setInputValue('');
+      onInputValueChange?.('');
       setErrorMessage(null);
       return nextEmails;
     };
@@ -86,13 +91,21 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
     );
 
     return (
-      <Stack spacing={1.5} mt={3} sx={containerSx}>
+      <Stack
+        spacing={1.5}
+        sx={[{
+          mt: 3
+        }, ...(Array.isArray(containerSx) ? containerSx : [containerSx])]}>
         {!hideHeader ? (
           <>
-            <Typography variant="subtitle1" fontWeight={600}>
+            <Typography variant="subtitle1" sx={{
+              fontWeight: 600
+            }}>
               {required ? <RequiredFieldLabel label={label} isValid={emails.length > 0 && !errorMessage} /> : label}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {description}
             </Typography>
           </>
@@ -101,7 +114,9 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
         <Stack
           direction={{ xs: 'column', sm: addButtonVariant === 'button' ? 'row' : 'column' }}
           spacing={1.5}
-          alignItems={{ xs: 'stretch', sm: 'flex-start' }}
+          sx={{
+            alignItems: { xs: 'stretch', sm: 'flex-start' }
+          }}
         >
           <TextField
             fullWidth
@@ -110,32 +125,11 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
             value={inputValue}
             disabled={disabled}
             {...textFieldAutocompleteProps('mail')}
-            inputProps={{ ...textFieldAutocompleteProps('mail').inputProps, 'aria-label': label, 'aria-required': required || undefined }}
             error={Boolean(errorMessage)}
             helperText={errorMessage ?? helperText}
-            InputProps={
-              addButtonVariant === 'icon'
-                ? {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          edge="end"
-                          disabled={disabled}
-                          aria-label="Добавить email"
-                          onClick={() => {
-                            commitPendingInput();
-                          }}
-                          sx={{ color: 'primary.main' }}
-                        >
-                          <AddCircleOutlineIcon />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }
-                : undefined
-            }
             onChange={(event) => {
               setInputValue(event.target.value);
+              onInputValueChange?.(event.target.value);
               if (errorMessage) {
                 setErrorMessage(null);
               }
@@ -153,7 +147,29 @@ export const AdditionalEmailsField = forwardRef<AdditionalEmailsFieldHandle, Add
               },
               ...textFieldSx,
             }}
-          />
+            slotProps={{
+              input: addButtonVariant === 'icon'
+                ? {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          edge="end"
+                          disabled={disabled}
+                          aria-label="Добавить email"
+                          onClick={() => {
+                            commitPendingInput();
+                          }}
+                          sx={{ color: 'primary.main' }}
+                        >
+                          <AddCircleOutlineIcon />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }
+                : undefined,
+
+              htmlInput: { ...textFieldAutocompleteProps('mail').inputProps, 'aria-label': label, 'aria-required': required || undefined }
+            }} />
 
           {addButtonVariant === 'button' ? (
             <Button

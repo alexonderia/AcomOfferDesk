@@ -6,10 +6,12 @@ from typing import Awaitable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.chats import ChatRepository
+from app.repositories.background_work import BackgroundWorkRepository
+from shared.process_notifications import ProcessNotificationEvent
 from app.infrastructure.db import SessionLocal
 from app.repositories.files import FileRepository
-from app.repositories.messages import MessageRepository
+from app.repositories.inbound_offer_emails import InboundOfferEmailRepository
+from app.repositories.mailbox_sync import MailboxSyncRepository
 from app.repositories.economy_plans import EconomyPlanRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.company_contacts import CompanyContactRepository
@@ -37,8 +39,8 @@ class UnitOfWork:
         self.requests: RequestRepository | None = None
         self.files: FileRepository | None = None
         self.offers: OfferRepository | None = None
-        self.chats: ChatRepository | None = None
-        self.messages: MessageRepository | None = None
+        self.inbound_offer_emails: InboundOfferEmailRepository | None = None
+        self.mailbox_sync: MailboxSyncRepository | None = None
         self.feedback: FeedBackRepository | None = None
         self.notifications: NotificationRepository | None = None
         self.user_status_periods: UserStatusPeriodRepository | None = None
@@ -48,6 +50,8 @@ class UnitOfWork:
         self.economy_plans: EconomyPlanRepository | None = None
         self.units: UnitRepository | None = None
         self._after_commit_hooks: list[Callable[[], Awaitable[None]]] = []
+        self.background_work: BackgroundWorkRepository | None = None
+        self._process_events: list[ProcessNotificationEvent] = []
 
     async def __aenter__(self) -> "UnitOfWork":
         self.session = self._session_factory()
@@ -58,8 +62,8 @@ class UnitOfWork:
         self.requests = RequestRepository(self.session)
         self.files = FileRepository(self.session)
         self.offers = OfferRepository(self.session)
-        self.chats = ChatRepository(self.session)
-        self.messages = MessageRepository(self.session)
+        self.inbound_offer_emails = InboundOfferEmailRepository(self.session)
+        self.mailbox_sync = MailboxSyncRepository(self.session)
         self.feedback = FeedBackRepository(self.session)
         self.notifications = NotificationRepository(self.session)
         self.user_status_periods = UserStatusPeriodRepository(self.session)
@@ -68,6 +72,8 @@ class UnitOfWork:
         self.user_notification_preferences = UserNotificationPreferenceRepository(self.session)
         self.economy_plans = EconomyPlanRepository(self.session)
         self.units = UnitRepository(self.session)
+        self.background_work = BackgroundWorkRepository(self.session)
+        self._process_events = []
         self._after_commit_hooks = []
         return self
 
@@ -78,6 +84,8 @@ class UnitOfWork:
             if exc:
                 await self.session.rollback()
             else:
+                if self._process_events:
+                    await self.background_work.record_events(self._process_events)
                 await self.session.commit()
                 for hook in self._after_commit_hooks:
                     try:
@@ -86,7 +94,14 @@ class UnitOfWork:
                         logger.exception("After-commit hook failed")
         finally:
             await self.session.close()
+            self.session = None
             self._after_commit_hooks = []
+            self._process_events = []
+
+    def record_process_event(self, event: ProcessNotificationEvent) -> None:
+        if self.session is None:
+            raise RuntimeError("Process events require an active UnitOfWork")
+        self._process_events.append(event)
 
     def add_after_commit_hook(self, hook: Callable[[], Awaitable[None]]) -> None:
         self._after_commit_hooks.append(hook)

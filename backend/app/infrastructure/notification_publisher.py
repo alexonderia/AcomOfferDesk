@@ -18,7 +18,7 @@ _PROCESS_PUBLISH_BACKOFFS_SECONDS = (0.1, 0.3, 1.0)
 async def publish_notification(event_type: str, payload: dict) -> None:
     connection = await aio_pika.connect_robust(settings.rabbitmq_url)
     try:
-        channel = await connection.channel()
+        channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
         exchange = await channel.declare_exchange(EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True)
         message = aio_pika.Message(
             body=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

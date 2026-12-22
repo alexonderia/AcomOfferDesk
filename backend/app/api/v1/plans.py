@@ -35,16 +35,8 @@ from app.schemas.plans import (
     PlanTreeResponse,
     PlanUpdateRequest,
 )
-from app.services.plans import (
-    PlanDashboardSummary,
-    PlanNodeActions,
-    PlanOption,
-    PlanRequestStats,
-    PlanService,
-    PlanTreeNode,
-    format_month_period,
-    parse_month_period,
-)
+from app.domain.plan_models import PlanDashboardSummary, PlanNodeActions, PlanOption, PlanRequestStats, PlanTreeNode, format_month_period, parse_month_period
+from app.services.plans import PlanService
 
 router = APIRouter()
 
@@ -147,6 +139,7 @@ def _build_service(uow: UnitOfWork) -> PlanService:
         users=uow.users,
         requests=uow.requests,
         after_commit_hook_registrar=getattr(uow, "add_after_commit_hook", None),
+        process_event_recorder=getattr(uow, "record_process_event", None),
     )
 
 

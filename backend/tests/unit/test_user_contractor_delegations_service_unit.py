@@ -20,6 +20,12 @@ class _UsersRepo:
     async def get_by_id(self, user_id: str):
         return self._users.get(user_id)
 
+    async def list_active_units(self):
+        return [(1, None)]
+
+    async def list_active_unit_memberships(self):
+        return [('admin-1', 1), ('lead-1', 1), ('eco-1', 1)]
+
 
 class _ProfilesRepo:
     async def get_by_id(self, user_id: str):
@@ -35,6 +41,10 @@ class _UserAuthAccountsRepo:
 
 
 class _IamPermissionGrants:
+    async def verify_target_identity(self, *, account_id, user_id, role_id):
+        assert account_id == f'iam-{user_id}'
+        assert role_id != settings.contractor_role_id
+
     def __init__(self) -> None:
         self.permissions = IamAccountPermissions(
             permissions_from_role=frozenset({"contractors.read"}),
@@ -75,7 +85,7 @@ def _user(*, user_id: str, role_id: int) -> CurrentUser:
         system_role="test-role",
         role_id=role_id,
         status="active",
-        permissions=frozenset(),
+        permissions=frozenset({'users.read'}),
     )
 
 

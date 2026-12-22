@@ -527,6 +527,7 @@ async def reset_user_password(
         account_id=account_id, new_password=payload.new_password.get_secret_value(),
         actor_account_id=payload.actor_account_id, actor_session_id=payload.actor_session_id,
         department_scope_verified=payload.department_scope_verified,
+        subordinate_scope_verified=payload.subordinate_scope_verified,
     )
     return Response(status_code=204)
 
@@ -659,6 +660,7 @@ async def put_account_permission_grants(
     result = await IamService(session).replace_account_permission_grants(
         account_id=account_id,
         permission_names=payload.permissions,
+        managed_permission_names=payload.managed_permissions,
     )
     return AccountPermissionsResponse(
         permissions_from_role=result.permissions_from_role,

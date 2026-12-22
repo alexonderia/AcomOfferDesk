@@ -52,9 +52,16 @@ export const AuthCallbackPage = () => {
 
   return (
     <AuthPageShell title="Завершаем вход">
-      <Stack spacing={2} alignItems="center">
+      <Stack spacing={2} sx={{
+        alignItems: "center"
+      }}>
         <CircularProgress size={28} />
-        <Typography variant="body2" color="text.secondary" textAlign="center">
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            textAlign: "center"
+          }}>
           Проверяем доступ и открываем рабочий кабинет.
         </Typography>
       </Stack>

@@ -1,12 +1,54 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.services import process_notification_events as module
 from shared.process_notifications import build_process_notification_event
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("email_enabled", [False, True])
+@pytest.mark.parametrize("is_bound", [False, True])
+async def test_contractor_binding_broadcast_targets_active_staff_and_respects_mail_mode(monkeypatch, email_enabled, is_bound):
+    from app.services.notifications import NotificationService
+    monkeypatch.setattr(module.settings, "email_enabled", email_enabled)
+    users = AsyncMock()
+    rows = [(SimpleNamespace(id=user_id, id_role=role, status=status), None, None) for user_id, role, status in [
+        ("actor", 6, "active"), ("peer", 7, "active"), ("blocked", 6, "inactive"), ("contractor", 3, "active"),
+    ]]
+    users.list_by_ids_with_profiles_and_roles.return_value = rows
+    users.get_by_id.side_effect = lambda user_id: next(row[0] for row in rows if row[0].id == user_id)
+    sender = SimpleNamespace(send_email=AsyncMock())
+    factory = lambda: sender
+    monkeypatch.setattr(module, "build_queued_email_sender", factory)
+    preference = SimpleNamespace(is_channel_enabled=AsyncMock(side_effect=lambda **kw: kw["user_id"] != "peer"))
+    monkeypatch.setattr(module, "UserNotificationPreferencesService", lambda *args, **kw: preference)
+    profiles = AsyncMock()
+    profiles.get_by_id.return_value = SimpleNamespace(mail="staff@example.test")
+    channels = AsyncMock()
+    channels.get_primary_by_type.return_value = None
+    uow = SimpleNamespace(users=users, profiles=profiles, user_contact_channels=channels, user_notification_preferences=AsyncMock())
+    repo = _FakeNotificationsRepo()
+    service = NotificationService(repo, after_commit_hook_registrar=lambda hook: None)
+    event = build_process_notification_event(event_type="contractor.unit_binding_changed", actor_user_id="actor",
+        payload={"unit_id": 10, "unit_name": "Отдел", "company_name": "Ромашка", "is_bound": is_bound,
+                 "recipient_user_ids": ["actor", "peer", "blocked", "contractor"]})
+    handler = module.ProcessNotificationEventHandler()
+    await handler._dispatch(uow=uow, service=service, repo=repo, event=event)
+    await handler._dispatch(uow=uow, service=service, repo=repo, event=event)
+    assert [item.user_id for item in repo.created] == ["actor", "peer"]
+    assert all(item.type == "system.warning" for item in repo.created)
+    assert all(item.payload["event_type"] == event.event_type for item in repo.created)
+    assert all(item.link_url == "/contractors" for item in repo.created)
+    assert sender.send_email.await_count == int(email_enabled)
+    if email_enabled:
+        assert sender.send_email.await_args.kwargs["recipient_user_id"] == "actor"
+    else:
+        preference.is_channel_enabled.assert_not_awaited()
 
 
 class _FakeNotificationsRepo:
@@ -185,6 +227,7 @@ class _FakeUow:
                 "target-1": module.settings.contractor_role_id,
             }
         self.notifications = repo
+        self.background_work = SimpleNamespace(claim_event=AsyncMock(return_value=True))
         self.requests = _FakeRequestsRepo(
             owner_id=owner_id,
             visible_contractors_by_request=visible_contractors_by_request,
@@ -234,26 +277,6 @@ async def test_handler_offer_created_creates_notification_for_owner(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_handler_message_created_excludes_actor(monkeypatch):
-    repo = _FakeNotificationsRepo()
-    monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, chat_recipients=["user-1", "user-2", "user-3"]))
-    handler = module.ProcessNotificationEventHandler()
-
-    event = build_process_notification_event(
-        event_type="message.created",
-        actor_user_id="user-1",
-        request_id=11,
-        offer_id=12,
-        chat_id=12,
-        message_id=77,
-        dedupe_key="message.created:77",
-    )
-    await handler.handle(payload=event.to_payload())
-
-    assert sorted(item.user_id for item in repo.created) == ["user-2", "user-3"]
-
-
-@pytest.mark.asyncio
 async def test_handler_request_status_changed_excludes_actor(monkeypatch):
     repo = _FakeNotificationsRepo()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, owner_id="owner-1"))
@@ -292,12 +315,14 @@ async def test_handler_dedupe_skips_duplicate_event(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_handler_ignores_invalid_event_payload(monkeypatch):
+async def test_handler_rejects_invalid_event_payload_for_quarantine(monkeypatch):
     repo = _FakeNotificationsRepo()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo))
     handler = module.ProcessNotificationEventHandler()
 
-    await handler.handle(payload={"event_type": "offer.created"})
+    from shared.reliable_consumer import PermanentMessageError
+    with pytest.raises(PermanentMessageError):
+        await handler.handle(payload={"event_type": "offer.created"})
 
     assert repo.created == []
 
@@ -307,7 +332,7 @@ async def test_handler_offer_created_sends_realtime_created_event(monkeypatch):
     repo = _FakeNotificationsRepo()
     runtime = _FakeRealtimeRuntime()
     monkeypatch.setattr(module, "UnitOfWork", lambda: _FakeUow(repo, owner_id="owner-2"))
-    monkeypatch.setattr("app.realtime.runtime.get_unified_realtime_runtime", lambda: runtime)
+    monkeypatch.setattr("app.core.notification_delivery.get_notification_sender", lambda: runtime.send_to_user)
     handler = module.ProcessNotificationEventHandler()
 
     event = build_process_notification_event(
@@ -350,8 +375,8 @@ async def test_handler_offer_status_events_create_notifications(monkeypatch, new
     )
     await handler.handle(payload=event.to_payload())
 
-    assert len(repo.created) == 2
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-2"]
+    assert len(repo.created) == 1
+    assert sorted(item.user_id for item in repo.created) == ["owner-2"]
     assert all(item.title == expected_title for item in repo.created)
     assert all(item.type == "offer.status_changed" for item in repo.created)
 
@@ -436,7 +461,7 @@ async def test_handler_offer_status_event_does_not_depend_on_legacy_auth_binding
     )
     await handler.handle(payload=event.to_payload())
 
-    assert [item.user_id for item in repo.created] == ["owner-2", "contractor-1"]
+    assert [item.user_id for item in repo.created] == ["owner-2"]
     assert {item.type for item in repo.created} == {"offer.status_changed"}
 
 
@@ -483,7 +508,7 @@ async def test_handler_request_created_keeps_non_numeric_request_id_out_of_entit
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-9"]
+    assert sorted(item.user_id for item in repo.created) == ["owner-9"]
     assert all(item.entity_id is None for item in repo.created)
     assert all(item.link_url == "/requests/REQ-77" for item in repo.created)
 
@@ -516,7 +541,7 @@ async def test_handler_request_created_filters_contractors_outside_bound_root_un
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-1", "owner-9"]
+    assert sorted(item.user_id for item in repo.created) == ["owner-9"]
 
 
 @pytest.mark.asyncio
@@ -565,7 +590,7 @@ async def test_handler_request_files_changed_notifies_responsible_and_submitted_
     )
     await handler.handle(payload=event.to_payload())
 
-    assert sorted(item.user_id for item in repo.created) == ["contractor-accepted", "contractor-submitted"]
+    assert sorted(item.user_id for item in repo.created) == []
 
 
 @pytest.mark.asyncio

@@ -14,50 +14,19 @@ from pydantic import Json
 from app.api.action_flags import OfferActionBuilder, RequestActionBuilder
 from app.api.dependencies import get_current_user, get_uow
 from app.core.config import settings
-from app.core.email_mode import ensure_email_enabled
+from app.core.email_mode import ensure_business_email_enabled
 from app.core.uow import UnitOfWork
 from app.domain.authorization import has_permission
 from app.domain.exceptions import Forbidden, NotFound
 from app.domain.permissions import PermissionCodes
 from app.domain.policies import CurrentUser, OfferPolicy, RequestPolicy, UserPolicy
-from app.schemas.requests import (
-    DeletedAlertViewed,
-    DeletedAlertViewedResponse,
-    EligibleRequestOwnerListData,
-    EligibleRequestOwnerListResponse,
-    EligibleRequestOwnerSchema,
-    OfferItemSchema,
-    OfferedRequestOfferSchema,
-    OpenRequestItemSchema,
-    OpenRequestListData,
-    OpenRequestListResponse,
-    RequestCreateResponse,
-    RequestIdAvailabilityResponse,
-    RequestDetailsResponse,
-    RequestDetailsResponseData,
-    RequestDetailsSchema,
-    RequestEditPayload,
-    RequestEmailNotificationPayload,
-    RequestEmailOptionsPayload,
-    RequestEmailNotificationResponse,
-    RequestDraftEmailPreviewPayload,
-    RequestEmailPreviewResponse,
-    RequestFileMutationResponse,
-    RequestFileSchema,
-    RequestItemSchema,
-    RequestListData,
-    RequestListResponse,
-    RequestMutationResponse,
-    RequestOfferStatsSchema,
-    RequestStatsSchema,
-    RequestHiddenFilesResponse,
-    RequestHiddenFileSchema,
-    RequestSpecificationPreviewResponse,
-)
+from app.schemas.requests import DeletedAlertViewed, DeletedAlertViewedResponse, EligibleRequestOwnerListData, EligibleRequestOwnerListResponse, EligibleRequestOwnerSchema, OfferItemSchema, RequestCreateResponse, RequestIdAvailabilityResponse, RequestDetailsResponse, RequestDetailsResponseData, RequestDetailsSchema, RequestEditPayload, RequestEmailNotificationPayload, RequestEmailOptionsPayload, RequestEmailNotificationResponse, RequestDraftEmailPreviewPayload, RequestEmailPreviewResponse, RequestFileMutationResponse, RequestFileSchema, RequestItemSchema, RequestListData, RequestListResponse, RequestMutationResponse, RequestOfferStatsSchema, RequestStatsSchema, RequestHiddenFilesResponse, RequestHiddenFileSchema, RequestSpecificationPreviewResponse
 from app.services.email_notifications import EmailNotificationService
 from app.services.files import FileService, PreparedUpload
+from app.services.file_download import FileDownloadService
 from app.services.contractor_units import ContractorUnitService
 from app.services.notifications import NotificationService
+from app.services.notification_factory import build_notification_service
 from app.services.department_scope import DepartmentScopeService
 from app.services.requests import RequestEditInput, RequestService
 from app.services.request_specification import RequestSpecificationService, MAX_SOURCE_FILES
@@ -110,7 +79,7 @@ def _build_notification_service(uow: UnitOfWork) -> NotificationService | None:
     notifications_repo = getattr(uow, "notifications", None)
     if notifications_repo is None:
         return None
-    return NotificationService(notifications_repo)
+    return build_notification_service(uow)
 
 
 def _build_request_service(
@@ -131,6 +100,7 @@ def _build_request_service(
         file_service=file_service,
         notifications=_build_notification_service(uow),
         after_commit_hook_registrar=after_commit_hook_registrar,
+        process_event_recorder=getattr(uow, "record_process_event", None),
     )
 
 
@@ -177,7 +147,6 @@ def _request_item_schema(
         chosen_offer_id=item.chosen_offer_id,
         id_plan=item.id_plan,
         stats=_request_stats_schema(item),
-        unread_messages_count=item.unread_messages_count,
         files=[_request_file_schema(file_item) for file_item in item.files],
         actions=RequestActionBuilder.build(
             current_user,
@@ -191,64 +160,6 @@ def _request_item_schema(
     )
 
 
-def _open_request_item_schema(
-    current_user: CurrentUser,
-    item,
-    *,
-    can_manage_in_scope: bool,
-    can_update_status_in_scope: bool,
-    can_change_owner_in_scope: bool,
-) -> OpenRequestItemSchema:
-    can_create_offer = (
-        current_user.role_id == settings.contractor_role_id
-        and item.status == "open"
-        and item.latest_offer_status in {None, "deleted"}
-    )
-    return OpenRequestItemSchema(
-        request_id=_request_id_as_str(item.request_id),
-        description=item.description,
-        status=item.status,
-        status_label=item.status_label,
-        deadline_at=item.deadline_at,
-        created_at=item.created_at,
-        updated_at=item.updated_at,
-        closed_at=item.closed_at,
-        owner_user_id=item.owner_user_id,
-        owner_full_name=item.owner_full_name,
-        chosen_offer_id=(None if current_user.role_id == settings.contractor_role_id else item.chosen_offer_id),
-        id_plan=item.id_plan,
-        files=[_request_file_schema(file_item) for file_item in item.files],
-        offers=[
-            OfferedRequestOfferSchema(
-                offer_id=offer.offer_id,
-                status=offer.status,
-                unread_messages_count=offer.unread_messages_count,
-                actions=OfferActionBuilder.build(
-                    current_user,
-                    offer_owner_user_id=current_user.user_id,
-                    request_owner_user_id=item.owner_user_id,
-                    contractor_user_id=current_user.user_id,
-                    offer_status=offer.status,
-                    request_status=item.status,
-                    can_manage_in_scope=True,
-                    has_other_accepted_offer=any(
-                        other.offer_id != offer.offer_id and other.status == "accepted"
-                        for other in item.offers
-                    ),
-                ),
-            )
-            for offer in item.offers
-        ],
-        actions=RequestActionBuilder.build(
-            current_user,
-            owner_user_id=item.owner_user_id,
-            status=item.status,
-            can_manage_in_scope=can_manage_in_scope,
-            can_update_status_in_scope=can_update_status_in_scope,
-            can_change_owner_in_scope=can_change_owner_in_scope,
-            can_create_offer=can_create_offer,
-        ),
-    )
 
 
 async def _can_manage_request_in_scope(
@@ -292,32 +203,8 @@ async def _can_update_request_status_in_scope(
     current_user: CurrentUser,
     request_owner_user_id: str,
 ) -> bool:
-    if current_user.role_id == settings.contractor_role_id:
-        return False
-    if current_user.role_id == settings.superadmin_role_id:
-        return has_permission(current_user, PermissionCodes.REQUESTS_STATUS_UPDATE)
-
-    users = getattr(uow, "users", None)
-    if users is None or not callable(getattr(users, "get_by_id", None)):
-        return False
-
-    if has_permission(current_user, PermissionCodes.DEPARTMENT_REQUESTS_STATUS_UPDATE):
-        is_inside_department_scope = await DepartmentScopeService(users).is_user_in_current_user_department(
-            current_user=current_user,
-            target_user_id=request_owner_user_id,
-        )
-        if is_inside_department_scope:
-            return True
-
-    if not has_permission(current_user, PermissionCodes.REQUESTS_STATUS_UPDATE):
-        return False
-
-    if current_user.role_id == settings.operator_role_id:
-        return current_user.user_id == request_owner_user_id
-
-    return await StaffAccessScopeService(users).is_hierarchy_manager_of(
-        current_user=current_user,
-        request_owner_user_id=request_owner_user_id,
+    return await _build_request_service(uow).can_update_status(
+        current_user=current_user, request_owner_user_id=request_owner_user_id,
     )
 
 
@@ -490,87 +377,6 @@ async def list_requests(
     )
 
 
-@router.get("/requests/open", response_model=OpenRequestListResponse)
-@router.get("/requests/open/", response_model=OpenRequestListResponse, include_in_schema=False)
-async def list_open_requests(
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> OpenRequestListResponse:
-    async with uow:
-        service = _build_request_service(uow)
-        if current_user.role_id == settings.contractor_role_id:
-            items = await service.list_open_requests_for_contractor(current_user=current_user)
-            schema_items = [
-                _open_request_item_schema(
-                    current_user,
-                    item,
-                    can_manage_in_scope=False,
-                    can_update_status_in_scope=False,
-                    can_change_owner_in_scope=False,
-                )
-                for item in items
-            ]
-        else:
-            items = await service.list_open_requests(current_user=current_user)
-            manageable_owner_ids = await _resolve_manageable_owner_ids_in_scope(
-                uow=uow,
-                current_user=current_user,
-                owner_user_ids={item.owner_user_id for item in items},
-            )
-            schema_items = []
-            for item in items:
-                can_manage_in_scope = item.owner_user_id in manageable_owner_ids
-                can_update_status_in_scope = await _can_update_request_status_in_scope(
-                    uow=uow,
-                    current_user=current_user,
-                    request_owner_user_id=item.owner_user_id,
-                )
-                can_change_owner_in_scope = await _can_change_request_owner_in_scope(
-                    uow=uow,
-                    current_user=current_user,
-                    request_owner_user_id=item.owner_user_id,
-                )
-                schema_items.append(
-                    _open_request_item_schema(
-                        current_user,
-                        item,
-                        can_manage_in_scope=can_manage_in_scope,
-                        can_update_status_in_scope=can_update_status_in_scope,
-                        can_change_owner_in_scope=can_change_owner_in_scope,
-                    )
-                )
-
-    return OpenRequestListResponse(
-        data=OpenRequestListData(
-            items=schema_items,
-        ),
-    )
-
-
-@router.get("/requests/offered", response_model=OpenRequestListResponse)
-@router.get("/requests/offered/", response_model=OpenRequestListResponse, include_in_schema=False)
-async def list_offered_requests(
-    current_user: CurrentUser = Depends(get_current_user),
-    uow: UnitOfWork = Depends(get_uow),
-) -> OpenRequestListResponse:
-    async with uow:
-        service = _build_request_service(uow)
-        items = await service.list_offered_requests_for_contractor(current_user=current_user)
-
-    return OpenRequestListResponse(
-        data=OpenRequestListData(
-            items=[
-                _open_request_item_schema(
-                    current_user,
-                    item,
-                    can_manage_in_scope=False,
-                    can_update_status_in_scope=False,
-                    can_change_owner_in_scope=False,
-                )
-                for item in items
-            ],
-        ),
-    )
 
 
 @router.get("/requests/check-id", response_model=RequestIdAvailabilityResponse)
@@ -691,7 +497,6 @@ async def get_request_details(
                 contractor_address=offer.contractor_address,
                 contractor_note=offer.contractor_note,
                 files=[_request_file_schema(file_item) for file_item in offer.files],
-                unread_messages_count=offer.unread_messages_count,
                 actions=OfferActionBuilder.build(
                     current_user,
                     offer_owner_user_id=offer.contractor_user_id,
@@ -734,7 +539,6 @@ async def get_request_details(
                 id_plan=item.id_plan,
                 plan_name=item.plan_name,
                 stats=_request_stats_schema(item),
-                unread_messages_count=item.unread_messages_count,
                 files=[_request_file_schema(file_item) for file_item in item.files],
                 actions=request_actions,
                 offers=offer_schemas,
@@ -934,7 +738,7 @@ async def preview_request_email_notifications(
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> RequestEmailPreviewResponse:
-    ensure_email_enabled()
+    ensure_business_email_enabled()
     async with uow:
         service = _build_request_service(uow, email_notifications=EmailNotificationService(
             uow.profiles, uow.requests, uow.users, uow.files))
@@ -951,7 +755,7 @@ async def send_request_email_notifications(
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> RequestEmailNotificationResponse:
-    ensure_email_enabled()
+    ensure_business_email_enabled()
     async with uow:
         email_notifications = EmailNotificationService(
             uow.profiles,
@@ -1065,118 +869,10 @@ async def download_file(
     current_user: CurrentUser = Depends(get_current_user),
     uow: UnitOfWork = Depends(get_uow),
 ) -> StreamingResponse:
-    can_download_business_files = has_permission(current_user, PermissionCodes.FILES_DOWNLOAD)
-    if not can_download_business_files and not any(has_permission(current_user, permission) for permission in (
-        PermissionCodes.NORMATIVE_FILES_READ, PermissionCodes.REQUESTS_READ, PermissionCodes.DEPARTMENT_REQUESTS_READ,
-    )):
-        raise Forbidden("Insufficient permissions for file download")
-
     async with uow:
-        db_file = await uow.files.get_by_id(file_id)
-        if db_file is None:
-            raise NotFound("File not found")
-
-        source_request_id = await uow.files.get_hidden_request_id(file_id=file_id)
-        is_normative_file = await uow.files.is_normative_file(file_id=file_id)
-        if source_request_id is not None:
-            await _build_request_service(uow).ensure_can_view_hidden_files(
-                current_user=current_user, request_id=source_request_id,
-            )
-        elif not is_normative_file and not can_download_business_files:
-            raise Forbidden("Insufficient permissions for file download")
-        elif is_normative_file:
-            UserPolicy.ensure_can_view_normative_files(current_user)
-        elif current_user.role_id == settings.contractor_role_id:
-            linked_to_open_request = False
-            open_request_identity = await uow.requests.get_open_request_identity_by_request_file_id(file_id=file_id)
-            if open_request_identity is not None:
-                request_id, request_owner_user_id = open_request_identity
-                if not await uow.requests.is_hidden_for_contractor(
-                    request_id=request_id,
-                    contractor_user_id=current_user.user_id,
-                ):
-                    request_owner = await uow.users.get_by_id(request_owner_user_id)
-                    if RequestPolicy.is_contractor_request_lifecycle_eligible(
-                        request_owner_role_id=request_owner.id_role if request_owner is not None else None,
-                    ):
-                        linked_to_open_request = await ContractorUnitService(users=uow.users).can_contractor_access_request_owner(
-                            contractor_user_id=current_user.user_id,
-                            request_owner_user_id=request_owner_user_id,
-                        )
-            linked_to_own_offer = await uow.offers.is_file_linked_to_contractor(
-                contractor_user_id=current_user.user_id,
-                file_id=file_id,
-            )
-            linked_to_own_message = await uow.offers.is_message_file_linked_to_contractor(
-                contractor_user_id=current_user.user_id,
-                file_id=file_id,
-            )
-            if not linked_to_open_request and not linked_to_own_offer and not linked_to_own_message:
-                raise Forbidden("Insufficient permissions for file download")
-        else:
-            request_owner_user_id = await uow.requests.get_request_owner_id_by_request_file_id(file_id=file_id)
-            offer_owner_user_id = await uow.offers.get_request_owner_id_by_offer_file_id(file_id=file_id)
-            message_owner_user_id = await uow.offers.get_request_owner_id_by_message_file_id(file_id=file_id)
-            if all(owner_id is None for owner_id in (request_owner_user_id, offer_owner_user_id, message_owner_user_id)):
-                raise Forbidden("Insufficient permissions for file download")
-
-            is_allowed = False
-            standard_scope_owner_ids: set[str] | None = None
-            if (
-                has_permission(current_user, PermissionCodes.REQUESTS_READ)
-                or has_permission(current_user, PermissionCodes.OFFERS_WORKSPACE_READ)
-                or has_permission(current_user, PermissionCodes.CHAT_READ)
-            ):
-                standard_scope_owner_ids = await _resolve_standard_owner_scope_ids_for_current_user(
-                    uow=uow,
-                    current_user=current_user,
-                )
-
-            def _owner_in_standard_scope(owner_user_id: str) -> bool:
-                if standard_scope_owner_ids is None:
-                    return True
-                return owner_user_id in standard_scope_owner_ids
-
-            if (
-                request_owner_user_id is not None
-                and has_permission(current_user, PermissionCodes.REQUESTS_READ)
-                and _owner_in_standard_scope(request_owner_user_id)
-            ):
-                is_allowed = True
-            if (
-                not is_allowed
-                and offer_owner_user_id is not None
-                and has_permission(current_user, PermissionCodes.OFFERS_WORKSPACE_READ)
-                and _owner_in_standard_scope(offer_owner_user_id)
-            ):
-                is_allowed = True
-            if (
-                not is_allowed
-                and message_owner_user_id is not None
-                and has_permission(current_user, PermissionCodes.CHAT_READ)
-                and _owner_in_standard_scope(message_owner_user_id)
-            ):
-                is_allowed = True
-
-            if not is_allowed:
-                department_scope_owner_ids = await _resolve_department_owner_scope_ids_for_current_user(
-                    uow=uow,
-                    current_user=current_user,
-                )
-                if request_owner_user_id is not None and has_permission(
-                    current_user,
-                    PermissionCodes.DEPARTMENT_REQUESTS_READ,
-                ):
-                    is_allowed = request_owner_user_id in department_scope_owner_ids
-                if (
-                    not is_allowed
-                    and message_owner_user_id is not None
-                    and has_permission(current_user, PermissionCodes.DEPARTMENT_CHATS_READ)
-                ):
-                    is_allowed = message_owner_user_id in department_scope_owner_ids
-
-            if not is_allowed:
-                raise Forbidden("Insufficient permissions for file download")
+        db_file = await FileDownloadService(uow, lambda: _build_request_service(uow)).authorize(
+            current_user=current_user, file_id=file_id,
+        )
 
     file_service = FileService()
     content = await file_service.read_bytes(db_file=db_file)
@@ -1191,42 +887,3 @@ async def download_file(
         media_type=media_type,
         headers=headers,
     )
-
-
-async def _resolve_department_owner_scope_ids_for_current_user(
-    *,
-    uow: UnitOfWork,
-    current_user: CurrentUser,
-) -> set[str]:
-    if current_user.role_id not in {
-        settings.project_manager_role_id,
-        settings.lead_economist_role_id,
-        settings.economist_role_id,
-    }:
-        return set()
-    return set(
-        await DepartmentScopeService(uow.users).resolve_department_owner_ids_for_current_user(
-            current_user=current_user,
-        )
-    )
-
-
-async def _resolve_standard_owner_scope_ids_for_current_user(
-    *,
-    uow: UnitOfWork,
-    current_user: CurrentUser,
-) -> set[str] | None:
-    if current_user.role_id == settings.superadmin_role_id:
-        return None
-    if current_user.role_id in {
-        settings.project_manager_role_id,
-        settings.lead_economist_role_id,
-        settings.economist_role_id,
-    }:
-        visible_user_ids = await UnitHierarchyService(uow.users).get_visible_user_ids(
-            current_user=current_user,
-        )
-        if visible_user_ids is None:
-            return None
-        return visible_user_ids
-    return set()

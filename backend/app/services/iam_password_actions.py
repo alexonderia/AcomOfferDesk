@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.infrastructure.email.email_templates.iam_password_setup_email import (
     build_iam_password_setup_email,
 )
-from app.infrastructure.email.sensitive_email_service import SensitiveEmailService
+from app.infrastructure.email.factory import build_sensitive_email_service
 
 
 logger = logging.getLogger(__name__)
@@ -27,15 +27,7 @@ async def send_iam_password_action_email(
         setup_url=action_url,
         is_reset=purpose == "password_reset",
     )
-    email_service = SensitiveEmailService(
-        smtp_host=settings.smtp_host,
-        smtp_port=settings.smtp_port,
-        smtp_security=settings.smtp_security,
-        username=settings.email_address,
-        password=settings.email_app_password,
-        from_address=settings.email_address,
-        from_name=settings.email_from_name,
-    )
+    email_service = build_sensitive_email_service()
     await email_service.send_email(
         to_email=to_email,
         subject=payload.subject,

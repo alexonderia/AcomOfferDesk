@@ -55,6 +55,10 @@ class _UserAuthAccountsRepo:
 
 
 class _IamPermissionGrants:
+    async def verify_target_identity(self, *, account_id, user_id, role_id):
+        assert account_id == f'iam-{user_id}'
+        assert role_id != settings.contractor_role_id
+
     def __init__(self) -> None:
         self.permissions = IamAccountPermissions(
             permissions_from_role=frozenset({"department.requests.read"}),
@@ -97,7 +101,7 @@ def _user(*, user_id: str, role_id: int) -> CurrentUser:
         system_role="test-role",
         role_id=role_id,
         status="active",
-        permissions=frozenset(),
+        permissions=frozenset({'users.read'}),
     )
 
 
@@ -148,12 +152,11 @@ async def test_project_manager_cannot_manage_user_from_other_department():
         iam_permission_grants=_IamPermissionGrants(),
     )
 
-    result = await service.get_state(
-        current_user=_user(user_id="pm-1", role_id=settings.project_manager_role_id),
-        target_user_id="lead-2",
-    )
-
-    assert result.can_manage is False
+    with pytest.raises(Forbidden):
+        await service.get_state(
+            current_user=_user(user_id="pm-1", role_id=settings.project_manager_role_id),
+            target_user_id="lead-2",
+        )
     with pytest.raises(Forbidden):
         await service.update_state(
             current_user=_user(user_id="pm-1", role_id=settings.project_manager_role_id),

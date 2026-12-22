@@ -4,7 +4,8 @@ from datetime import datetime
 
 from app.core.config import settings
 from app.domain.request_email import RequestEmailOptions
-from app.infrastructure.email_service import SMTPEmailService
+from app.infrastructure.email.factory import build_queued_email_sender
+from app.infrastructure.email.queued_email_sender import QueuedEmailSender
 from app.repositories.files import FileRepository
 from app.repositories.profiles import ProfileRepository
 from app.repositories.requests import RequestRepository
@@ -23,6 +24,7 @@ class EmailNotificationService:
         *,
         notification_preferences: UserNotificationPreferencesService | None = None,
         after_commit_hook_registrar=None,
+        email_service: QueuedEmailSender | None = None,
     ) -> None:
         self._profiles = profiles
         self._requests = requests
@@ -30,14 +32,7 @@ class EmailNotificationService:
         self._files = files
         self._notification_preferences = notification_preferences
         self._after_commit_hook_registrar = after_commit_hook_registrar
-        self._email_service = SMTPEmailService(
-            smtp_host=settings.smtp_host,
-            smtp_port=settings.smtp_port,
-            username=settings.email_address,
-            password=settings.email_app_password,
-            from_address=settings.email_address,
-            from_name=settings.email_from_name,
-        )
+        self._email_service = email_service if email_service is not None else build_queued_email_sender()
 
     async def notify_new_request(
         self,

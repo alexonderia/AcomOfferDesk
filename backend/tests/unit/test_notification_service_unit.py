@@ -106,28 +106,6 @@ async def test_notify_offer_created_adds_actor_to_payload():
 
 
 @pytest.mark.asyncio
-async def test_notify_message_created_excludes_author():
-    repo = _Repo()
-    sender = _RealtimeSender()
-    service = NotificationService(repo, realtime_sender=sender)
-
-    created = await service.notify_message_created(
-        author_user_id="user-1",
-        recipient_user_ids=["user-1", "user-2", "user-2"],
-        request_id=99,
-        offer_id=12,
-        chat_id=12,
-        message_id=45,
-    )
-
-    assert len(created) == 1
-    assert created[0].user_id == "user-2"
-    assert created[0].payload["author_user_id"] == "user-1"
-    assert len(sender.calls) == 1
-    assert sender.calls[0][0] == "user-2"
-
-
-@pytest.mark.asyncio
 async def test_create_many_for_users_uses_bulk_create_and_sends_events():
     repo = _Repo()
     sender = _RealtimeSender()

@@ -1,4 +1,3 @@
-import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
@@ -13,7 +12,6 @@ const typeIconMap: Record<string, ReactNode> = {
   'offer.created': <DescriptionOutlined fontSize="small" />,
   'offer.updated': <DescriptionOutlined fontSize="small" />,
   'offer.status_changed': <DescriptionOutlined fontSize="small" />,
-  'message.created': <ChatBubbleOutlineRounded fontSize="small" />,
   'email.sent': <CheckCircleOutlineRounded fontSize="small" />,
   'email.failed': <ErrorOutlineRounded fontSize="small" />,
   'request.files_changed': <InfoOutlined fontSize="small" />,

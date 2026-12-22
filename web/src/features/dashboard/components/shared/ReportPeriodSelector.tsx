@@ -188,14 +188,20 @@ export const ReportPeriodSelector = ({
       >
         <Stack spacing={1.5}>
           <Stack spacing={0.45}>
-            <Typography variant="body2" fontWeight={700}>
+            <Typography variant="body2" sx={{
+              fontWeight: 700
+            }}>
               Период отчета
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               Выберите год, месяц или произвольный диапазон дат
             </Typography>
           </Stack>
-          <Stack direction="row" spacing={0.8} useFlexGap flexWrap="wrap">
+          <Stack direction="row" spacing={0.8} useFlexGap sx={{
+            flexWrap: "wrap"
+          }}>
             <Button
               size="small"
               variant={periodMode === "year" ? "contained" : "outlined"}
@@ -326,7 +332,12 @@ export const ReportPeriodSelector = ({
               />
             </Stack>
           )}
-          <Stack direction="row" justifyContent="flex-end" sx={{ pt: 0.25 }}>
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: "flex-end",
+              pt: 0.25
+            }}>
             <Button size="small" onClick={applyPeriodSelection}>
               Готово
             </Button>

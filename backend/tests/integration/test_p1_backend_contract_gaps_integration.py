@@ -1,4 +1,4 @@
-﻿"""P1 backend contract coverage for existing API surface.
+"""P1 backend contract coverage for existing API surface.
 
 These tests keep the integration contour in-memory: no SMTP, S3/MinIO,
 IAM, or external database is contacted.
@@ -275,6 +275,16 @@ class _DownloadFilesRepo:
         _ = file_id
         return self.normative
 
+    async def is_feedback_file(self, *, file_id: int) -> bool:
+        return False
+
+
+    async def get_normative_ids_by_file_id(self, *, file_id):
+        return [1] if self.normative else []
+
+    async def get_normative_file_row(self, *, normative_id):
+        return SimpleNamespace(id=1, file_id=10, unit_id=1)
+
 
 class _DownloadRequestsRepo:
     def __init__(self, *, linked: bool = False, owner_user_id: str | None = None) -> None:
@@ -526,7 +536,7 @@ class _NormativeFilesRepo:
         self.normative_name_locks: list[str] = []
         self.normative_id_allocation_lock_calls = 0
 
-    async def acquire_normative_file_name_lock(self, *, original_name: str) -> None:
+    async def acquire_normative_file_name_lock(self, *, original_name: str, unit_id: int | None = None) -> None:
         self.normative_name_locks.append(original_name)
 
     async def acquire_normative_file_id_allocation_lock(self) -> None:
@@ -555,17 +565,17 @@ class _NormativeFilesRepo:
     async def get_next_normative_file_id(self):
         return 1 if self.existing_file_id is None else 2
 
-    async def create_normative_file_record(self, *, normative_id: int, file_id: int, status: str = "actual") -> None:
+    async def create_normative_file_record(self, *, normative_id: int, file_id: int, status: str = "actual", unit_id: int | None = None) -> None:
         self.created.append((normative_id, file_id, status))
 
-    async def upsert_normative_file(self, *, normative_id: int, file_id: int, status: str = "actual") -> None:
+    async def upsert_normative_file(self, *, normative_id: int, file_id: int, status: str = "actual", unit_id: int | None = None) -> None:
         self.upserts.append((normative_id, file_id))
 
     async def list_normative_files(self, *, status: str | None = None):
         return []
 
-    async def get_normative_file_row(self, *, normative_id: int):
-        return None
+    async def get_normative_file_row(self, *, normative_id: int, for_update: bool = False):
+        return SimpleNamespace(id=normative_id, file_id=self.existing_file_id, unit_id=1, status="actual", original_name="norm.txt") if self.existing_file_id is not None else None
 
     async def update_normative_file_status(self, *, normative_id: int, status: str) -> bool:
         _ = (normative_id, status)
@@ -575,6 +585,9 @@ class _NormativeFilesRepo:
 class _NormativeUow:
     def __init__(self, repo: _NormativeFilesRepo | None = None) -> None:
         self.files = repo or _NormativeFilesRepo()
+        self.users = SimpleNamespace(list_active_units=AsyncMock(return_value=[(1,None)]),
+                                     list_active_unit_memberships=AsyncMock(return_value=[("user-1",1)]))
+        self.units = SimpleNamespace(list_units=AsyncMock(return_value=[SimpleNamespace(id=1, name="Department", id_parent=None)]))
 
     async def __aenter__(self):
         return self
@@ -736,6 +749,9 @@ def test_dashboard_owner_warning_is_only_disclosed_to_staff(
     set_current_user(make_current_user(role_id=viewer_role,
         permissions={PermissionCodes.DASHBOARD_PROCESS_READ, PermissionCodes.DASHBOARD_SAVINGS_READ}))
     response = test_client.get("/api/v1/dashboard/responsibility")
+    if viewer_role == settings.contractor_role_id:
+        assert response.status_code == 403
+        return
     assert response.status_code == 200
     warning = response.json()["data"]["unassigned_requests"][0]["owner_warning"]
     if viewer_role == settings.contractor_role_id:
@@ -1141,7 +1157,7 @@ def test_feedback_create_validates_payload(test_client, set_current_user, make_c
 def test_feedback_create_validates_too_long_payload(test_client, set_current_user, make_current_user):
     set_current_user(make_current_user(permissions={PermissionCodes.FEEDBACK_CREATE}))
 
-    response = test_client.post("/api/v1/feedback", json={"text": "x" * 3001})
+    response = test_client.post("/api/v1/feedback", json={"text": "x" * 20001})
 
     assert response.status_code == 422
 
@@ -1158,7 +1174,7 @@ def test_feedback_list_allows_superadmin_and_denies_non_superadmin(
     response = test_client.get("/api/v1/feedback")
 
     assert response.status_code == 200
-    assert response.json()["data"]["items"] == [{"id": 7, "text": "existing feedback", "author_user_id": None, "author_name": None, "created_at": None}]
+    assert response.json()["data"]["items"] == [{"id": 7, "text": "existing feedback", "author_user_id": None, "author_name": None, "created_at": None, "can_view_details": True}]
 
     set_current_user(make_current_user(role_id=settings.economist_role_id, permissions={PermissionCodes.FEEDBACK_CREATE}))
     denied_response = test_client.get("/api/v1/feedback")
@@ -1184,7 +1200,7 @@ def test_normative_file_upload_allows_create_permission(
     set_uow(_NormativeUow(files_repo))
 
     response = test_client.post(
-        "/api/v1/normative-files",
+        "/api/v1/normative-files?unit_id=1",
         files={"file": ("norm.txt", b"normative text", "text/plain")},
     )
 
@@ -1262,7 +1278,7 @@ def test_normative_file_create_rejects_duplicate_name_regardless_of_content(
     set_uow(_NormativeUow(files_repo))
 
     response = test_client.post(
-        "/api/v1/normative-files",
+        "/api/v1/normative-files?unit_id=1",
         files={"file": ("norm.txt", b"normative text", "text/plain")},
     )
 
@@ -1478,9 +1494,9 @@ def test_offer_file_upload_delete_and_missing_attachment_contracts(
     set_uow(_OfferFilesUow(offers_repo=offers_repo))
     set_current_user(
         make_current_user(
-            user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_UPLOAD, PermissionCodes.OFFERS_FILES_DELETE},
+            user_id="owner-1",
+            role_id=settings.economist_role_id,
+            permissions={PermissionCodes.OFFERS_UPDATE, PermissionCodes.OFFERS_DETAILS_UPDATE, PermissionCodes.REQUESTS_UPDATE},
         )
     )
 
@@ -1516,7 +1532,7 @@ def test_offer_file_upload_denies_non_owner_contractor(
         make_current_user(
             user_id="other-contractor",
             role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_UPLOAD},
+            permissions={PermissionCodes.OFFERS_DETAILS_UPDATE},
         )
     )
 
@@ -1542,7 +1558,7 @@ def test_offer_file_delete_denies_non_owner_contractor(
         make_current_user(
             user_id="other-contractor",
             role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.OFFERS_FILES_DELETE},
+            permissions={PermissionCodes.OFFERS_DETAILS_UPDATE},
         )
     )
 
@@ -1611,7 +1627,7 @@ def test_offer_file_delete_denies_internal_user_outside_hierarchy_scope(
             user_id="lead-1",
             role_id=settings.lead_economist_role_id,
             permissions={
-                PermissionCodes.OFFERS_FILES_DELETE,
+                PermissionCodes.OFFERS_DETAILS_UPDATE,
                 PermissionCodes.REQUESTS_UPDATE,
             },
         )
@@ -1650,12 +1666,12 @@ def test_normative_read_permission_allows_only_normative_content(
 ):
     from unittest.mock import AsyncMock
 
-    files = _DownloadFilesRepo()
+    files = _DownloadFilesRepo(normative=is_normative)
     files.is_normative_file = AsyncMock(return_value=is_normative)
     read_bytes = AsyncMock(return_value=b"normative-content")
     monkeypatch.setattr(requests_api.FileService, "read_bytes", read_bytes)
     set_uow(_DownloadUow(files_repo=files))
-    set_current_user(make_current_user(role_id=settings.admin_role_id, permissions=permissions))
+    set_current_user(make_current_user(user_id="owner-1", role_id=settings.admin_role_id, permissions=permissions))
 
     response = test_client.get("/api/v1/files/77/download")
 
@@ -1667,31 +1683,6 @@ def test_normative_read_permission_allows_only_normative_content(
         read_bytes.assert_not_awaited()
 
 
-def test_file_download_allows_contractor_for_linked_open_request(
-    test_client,
-    monkeypatch,
-    set_current_user,
-    set_uow,
-    make_current_user,
-):
-    async def _fake_read_bytes(self, *, db_file):
-        _ = (self, db_file)
-        return b"linked-content"
-
-    monkeypatch.setattr(requests_api.FileService, "read_bytes", _fake_read_bytes)
-    set_uow(_DownloadUow(requests_repo=_DownloadRequestsRepo(linked=True)))
-    set_current_user(
-        make_current_user(
-            user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            permissions={PermissionCodes.FILES_DOWNLOAD},
-        )
-    )
-
-    response = test_client.get("/api/v1/files/77/download")
-
-    assert response.status_code == 200
-    assert response.content == b"linked-content"
 
 
 def test_file_download_denies_contractor_for_operator_owned_request_in_shared_root(

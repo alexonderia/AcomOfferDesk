@@ -31,6 +31,7 @@
   - `shared/fonts` монтируется read-only в `/usr/share/nginx/html/maintenance-assets/fonts`. CSS и WOFF2 Alabuga Sans доступны через существующий маршрут `/maintenance-assets/` для IAM, страницы техработ и HTML-писем независимо от web/backend. Другие файлы каталога, включая исходный TTC, возвращают `404`; неизвестный шрифт не подменяется HTML-страницей. Публичные шрифты допускают CORS без credentials, срок кеширования — один час.
 - Automatic fallback contract:
   - `/` falls back to the maintenance page when `web` is unavailable.
+  - `/assets/*` при недоступном `web` возвращает текстовый `503` с `Cache-Control: no-store`, без HTML техработ. Отсутствующий ресурс при работающем `web` возвращает `404`, без SPA fallback. HTML техработ не кешируется; `index.html` требует повторной проверки кеша. JavaScript-модули собираются в `/assets/modules/` с хешем содержимого: новые URL обходят старые ответы с HTML, сохранённые браузером для `/assets/*.js`. После обновления достаточно заново открыть страницу.
   - Browser-facing auth endpoints under `/api/v1/auth/` (`login` and `callback`) also fall back to the maintenance page when `backend` is unavailable.
   - `/api/*` returns controlled JSON `503` when `backend` is unavailable:
     `{"detail":"Система временно недоступна. Ведутся технические работы."}`

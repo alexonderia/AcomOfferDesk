@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { useAuth } from '@app/providers/AuthProvider';
 import { useRealtime } from '@app/providers/RealtimeProvider';
@@ -7,7 +7,6 @@ import { useNotificationsState } from '../model/NotificationsContext';
 import {
   NOTIFICATION_PUSH_BURST_THRESHOLD,
 } from '../model/constants';
-import { isNotificationForCurrentOpenChat } from '../model/isNotificationForCurrentOpenChat';
 import { parseNotificationCreatedEvent } from '../model/realtimeNotificationEvent';
 import { resolveNotificationLink } from '../model/resolveNotificationLink';
 import type { Notification } from '../model/types';
@@ -69,7 +68,6 @@ const toToastSeverity = (value: unknown): 'success' | 'info' | 'warning' | 'erro
 };
 
 export const NotificationsPushLayer = () => {
-  const location = useLocation();
   const navigate = useNavigate();
   const { closeSnackbar, enqueueSnackbar } = useSnackbar();
   const { isAuthenticated } = useAuth();
@@ -112,7 +110,8 @@ export const NotificationsPushLayer = () => {
       if (shouldShowSummary) {
         const summary = buildBatchSummaryNotification(orderedNotifications);
         const latestRoutePath = resolveNotificationLink(
-          orderedNotifications[orderedNotifications.length - 1]?.link_url ?? null
+          orderedNotifications[orderedNotifications.length - 1]?.link_url ?? null,
+          orderedNotifications[orderedNotifications.length - 1]?.type,
         );
         const snackbarKey = `notification-push-batch-${orderedNotifications.map((item) => item.id).join('-')}`;
         enqueueSnackbar(summary.title, {
@@ -156,7 +155,7 @@ export const NotificationsPushLayer = () => {
                     await markOneAsRead(notification.id).catch(() => undefined);
                   }
 
-                  const routePath = resolveNotificationLink(notification.link_url);
+                  const routePath = resolveNotificationLink(notification.link_url, notification.type);
                   if (routePath) {
                     navigate(routePath);
                   }
@@ -233,15 +232,12 @@ export const NotificationsPushLayer = () => {
       }
       shownNotificationIdsRef.current.add(notification.id);
 
-      if (notification.type === 'message.created' && isNotificationForCurrentOpenChat(notification, location)) {
-        return;
-      }
 
       queueNotification(notification);
     });
 
     return unsubscribe;
-  }, [closeSnackbar, enqueueSnackbar, isAuthenticated, location, onEvent, queueNotification, resetPushRefs]);
+  }, [closeSnackbar, enqueueSnackbar, isAuthenticated, onEvent, queueNotification, resetPushRefs]);
 
   useEffect(
     () => () => {

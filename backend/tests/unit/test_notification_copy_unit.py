@@ -2,19 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from shared.notification_copy import (
-    ACCESS_CLOSED_BODY,
-    ACCESS_OPENED_BODY,
-    AUTHORIZATION_BUTTON_LABEL,
-    NOTIFICATION_BUTTON_LABEL,
-    REGISTRATION_COMPLETED_BODY,
-    message_created_body,
-    new_request_outbound_body,
-    offer_status_changed_body,
-    offer_updated_body,
-    request_created_body,
-    request_status_changed_body,
-)
+from shared.notification_copy import NOTIFICATION_BUTTON_LABEL, new_request_outbound_body, offer_status_changed_body, offer_updated_body, request_created_body, request_status_changed_body
 
 
 def test_request_status_changed_body_is_shared_across_channels() -> None:
@@ -44,11 +32,3 @@ def test_offer_updated_and_status_use_same_request_wording() -> None:
 
 def test_notification_button_labels_are_stable() -> None:
     assert NOTIFICATION_BUTTON_LABEL == "Перейти в систему"
-    assert AUTHORIZATION_BUTTON_LABEL == "Перейти к авторизации"
-
-
-def test_access_and_registration_messages_are_stable() -> None:
-    assert REGISTRATION_COMPLETED_BODY == "Регистрация пройдена. Данные отправлены на проверку."
-    assert ACCESS_OPENED_BODY == "Доступ к системе открыт."
-    assert ACCESS_CLOSED_BODY == "Доступ к системе ограничен."
-    assert message_created_body(request_id="9") == "В чате по заявке №9 появилось новое сообщение."

@@ -1,111 +1,44 @@
-import { ThemeProvider } from '@mui/material/styles';
-import { render, screen, waitFor } from '@testing-library/react';
+﻿import { ThemeProvider } from '@mui/material/styles';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appTheme } from '@shared/theme/appTheme';
 import { ContractorBindingsDialog } from './ContractorBindingsDialog';
 
-const useAuthMock = vi.fn();
-const listContractorsTableMock = vi.fn();
-const getUsersMock = vi.fn();
-const getContractorRootUnitsMock = vi.fn();
+const mocks = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
+vi.mock('@shared/api/contractors/listContractors', () => ({ listContractorsTable: mocks.list }));
+vi.mock('@shared/api/contractors/updateContractorRootUnits', () => ({ updateContractorRootUnits: mocks.save }));
+vi.mock('@shared/ui/toasts', () => ({ useSystemToasts: () => ({ showSystemToast: vi.fn(), showErrorToast: vi.fn() }), useToastMessageEffect: vi.fn() }));
 
-vi.mock('@app/providers/AuthProvider', () => ({
-  useAuth: () => useAuthMock(),
-}));
-
-vi.mock('@shared/api/contractors/listContractors', () => ({
-  listContractorsTable: (...args: unknown[]) => listContractorsTableMock(...args),
-}));
-
-vi.mock('@shared/api/users/getUsers', () => ({
-  getUsers: (...args: unknown[]) => getUsersMock(...args),
-}));
-
-vi.mock('@shared/api/contractors/getContractorRootUnits', () => ({
-  getContractorRootUnits: (...args: unknown[]) => getContractorRootUnitsMock(...args),
-}));
-
-vi.mock('@shared/ui/toasts', () => ({
-  useSystemToasts: () => ({
-    showSystemToast: vi.fn(),
-    showErrorToast: vi.fn(),
-  }),
-  useToastMessageEffect: vi.fn(),
-}));
-
-const renderDialog = () => render(
-  <ThemeProvider theme={appTheme}>
-    <ContractorBindingsDialog
-      open
-      departmentName="УЭ"
-      onClose={() => {}}
-      onSaved={() => {}}
-    />
-  </ThemeProvider>
-);
+const ownBinding = { contractorUserId: 'company', canManage: true,
+  items: [{ unitId: 10, unitName: 'Своё подразделение', isBound: false, canManage: true }] };
+const renderDialog = () => render(<ThemeProvider theme={appTheme}>
+  <ContractorBindingsDialog open departmentName="Своё подразделение" onClose={() => {}} onSaved={() => {}} />
+</ThemeProvider>);
 
 describe('ContractorBindingsDialog', () => {
   beforeEach(() => {
-    useAuthMock.mockReset();
-    listContractorsTableMock.mockReset();
-    getUsersMock.mockReset();
-    getContractorRootUnitsMock.mockReset();
+    mocks.list.mockReset(); mocks.save.mockReset();
+    mocks.list.mockResolvedValue({ total: 101, items: [{ userId: 'company', companyName: 'ООО Ромашка', fullName: null, rootUnits: ownBinding }] });
+    mocks.save.mockResolvedValue({ ...ownBinding, items: [{ ...ownBinding.items[0], isBound: true }] });
   });
 
-  it('loads contractors via users api fallback when contractors.read is missing', async () => {
-    useAuthMock.mockReturnValue({
-      session: {
-        roleId: 2,
-        permissions: ['users.read', 'users.status.update'],
-      },
-    });
-    getUsersMock.mockResolvedValue({
-      items: [
-        {
-          user_id: 'contractor-1',
-          role_id: 3,
-          id_parent: null,
-          status: 'Активен',
-          full_name: 'Контрагент 1',
-          phone: null,
-          mail: 'contractor-1@example.com',
-          company_name: 'ООО Ромашка',
-          inn: null,
-          company_phone: null,
-          company_mail: null,
-          address: null,
-          note: null,
-          actions: {
-            view: false,
-            updateStatus: false,
-            manageContractorUnitBindings: true,
-            updateRole: false,
-            updateManager: false,
-            manageSubordinateUnavailability: false,
-            manageManualContractor: false,
-          },
-        },
-      ],
-    });
-    getContractorRootUnitsMock.mockResolvedValue({
-      contractorUserId: 'contractor-1',
-      canManage: true,
-      items: [
-        {
-          unitId: 1,
-          unitName: 'УЭ',
-          isBound: true,
-          canManage: true,
-        },
-      ],
-    });
-
+  it('loads the binding catalog and submits only manageable roots', async () => {
     renderDialog();
+    const checkbox = await screen.findByRole('checkbox', { name: 'Своё подразделение' });
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ forUnitBindings: true, offset: 0 }));
+    expect(screen.getByText('ООО Ромашка')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+    fireEvent.click(checkbox);
+    expect(screen.getByRole('button', { name: 'Следующая страница' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('company', [10]));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled());
+  });
 
-    await waitFor(() => expect(getUsersMock).toHaveBeenCalledWith(3));
-    expect(listContractorsTableMock).not.toHaveBeenCalled();
-    await waitFor(() => expect(getContractorRootUnitsMock).toHaveBeenCalledWith('contractor-1'));
-    expect(screen.getByText('contractor-1')).toBeInTheDocument();
-    expect(screen.getByText('УЭ')).toBeInTheDocument();
+  it('paginates the catalog beyond the first hundred contractors', async () => {
+    renderDialog();
+    await screen.findByText('ООО Ромашка');
+    fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ offset: 100 })));
   });
 });

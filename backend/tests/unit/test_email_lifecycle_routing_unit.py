@@ -44,7 +44,7 @@ async def test_password_setup_and_reset_use_sensitive_direct_smtp(monkeypatch) -
         async def send_email(self, **kwargs) -> None:
             observed.append(kwargs)
 
-    monkeypatch.setattr(iam_password_actions, "SensitiveEmailService", FakeSensitive)
+    monkeypatch.setattr(iam_password_actions, "build_sensitive_email_service", FakeSensitive)
     await iam_password_actions.send_iam_password_action_email(
         to_email="user@example.com",
         raw_token="raw-setup-token",

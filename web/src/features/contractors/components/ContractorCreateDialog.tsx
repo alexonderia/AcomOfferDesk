@@ -6,10 +6,6 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Stack,
 } from '@mui/material';
 import { createManualContractor } from '@shared/api/users/createManualContractor';
@@ -18,9 +14,9 @@ import { ValidatedTextField } from '@shared/components/forms/ValidatedTextField'
 import { useLiveValidatedForm } from '@shared/lib/forms';
 import { formatRuPhone, isValidRuPhone } from '@shared/lib/phone';
 import { useSystemToasts } from '@shared/ui/toasts';
-import { sectionTitleSx } from '@shared/theme/sectionTitleSx';
-import { InitialAccountFields, type InitialAccountValues } from '@shared/components/InitialAccountFields';
-import { AccountAccessSection } from '@shared/components/AccountAccessSection';
+import { AppDialog } from '@shared/components/AppDialog';
+import { DisclosureSection } from '@shared/components/DisclosureSection';
+import { dialogFormFullWidthSx, dialogFormGridSx } from '@shared/ui/dialogSurface';
 import { normalizeOptionalContractorValue } from '@shared/lib/manualContractorEditing';
 import { ManualContractorDuplicatePanel } from './ManualContractorDuplicatePanel';
 
@@ -28,7 +24,6 @@ type ContractorCreateDialogProps = {
   open: boolean;
   onClose: () => void;
   onCreated: () => Promise<void>;
-  emailEnabled?: boolean;
 };
 
 const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -58,8 +53,8 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled = true }: ContractorCreateDialogProps) => {
-  const [account, setAccount] = useState<InitialAccountValues>({ login: '', password: '', password_confirmation: '' });
+export const ContractorCreateDialog = ({ open, onClose, onCreated }: ContractorCreateDialogProps) => {
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [existingUserId, setExistingUserId] = useState<string | undefined>();
   const { showSuccessToast, showErrorToast } = useSystemToasts();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -110,8 +105,8 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
 
   useEffect(() => {
     if (!open) {
+      setDetailsExpanded(false);
       reset(defaultValues);
-      setAccount({ login: '', password: '', password_confirmation: '' });
       setExistingUserId(undefined);
       setSubmitError(null);
     }
@@ -137,7 +132,6 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
         address: values.address?.trim() || undefined,
         note: values.note?.trim() || undefined,
         existing_user_id: existingUserId,
-        ...(!emailEnabled && (account.login || account.password || account.password_confirmation) ? { login: account.login.trim(), password: account.password, password_confirmation: account.password_confirmation } : {}),
       });
       await onCreated();
       showSuccessToast(created.outcome === 'duplicate_found' ? `Использован существующий контрагент ${created.userId}` : `Контрагент ${created.userId} создан`);
@@ -150,26 +144,28 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="lg" fullWidth>
-      <DialogTitle>Добавить контрагента</DialogTitle>
-      <DialogContent sx={{ display: 'flex', gap: 3, alignItems: 'flex-start', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+    <AppDialog open={open} onClose={handleClose} title="Добавить контрагента" maxWidth="md" isPending={isSubmitting} actions={<>
+      <Button onClick={handleClose} disabled={isSubmitting}>Отмена</Button>
+      <Button type="submit" form="contractor-create-form" variant="contained" disabled={isSubmitting}>
+        {isSubmitting ? 'Сохранение...' : 'Добавить контрагента'}
+      </Button>
+    </>}>
+      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack
-          spacing={2}
-          mt={0.5}
           component="form"
           id="contractor-create-form"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSubmit(handleCreate)();
           }}
-        >
-          <Box sx={sectionTitleSx}>
-            Данные для регистрации
-          </Box>
+          sx={[{
+            mt: 0.5
+          }, ...(Array.isArray(dialogFormGridSx) ? dialogFormGridSx : [dialogFormGridSx])]}>
           <ValidatedTextField
             label={<RequiredFieldLabel label="Наименование компании" isValid={isCompanyNameValid} />}
             fieldName="companyName"
+            sx={dialogFormFullWidthSx}
             registration={register('companyName')}
             value={companyNameValue ?? ''}
             error={Boolean(getFieldError('companyName'))}
@@ -181,7 +177,7 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
             fieldName="inn"
             registration={register('inn')}
             value={innValue ?? ''}
-            inputProps={{ inputMode: 'numeric', maxLength: 12 }}
+            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 12 } }}
             error={Boolean(getFieldError('inn'))}
             helperText={getFieldError('inn')}
             fullWidth
@@ -209,34 +205,40 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
           <ValidatedTextField
             label="E-mail компании"
             fieldName="companyMail"
+            sx={dialogFormFullWidthSx}
             registration={register('companyMail')}
             value={companyMailValue ?? ''}
             error={Boolean(getFieldError('companyMail'))}
             helperText={getFieldError('companyMail')}
             fullWidth
           />
-          <ValidatedTextField
-            label="Адрес"
-            fieldName="address"
-            registration={register('address')}
-            value={addressValue ?? ''}
-            error={Boolean(getFieldError('address'))}
-            helperText={getFieldError('address')}
-            fullWidth
-          />
-          <ValidatedTextField
-            label="Примечание"
-            fieldName="note"
-            registration={register('note')}
-            value={noteValue ?? ''}
-            error={Boolean(getFieldError('note'))}
-            helperText={getFieldError('note')}
-            multiline
-            minRows={3}
-            fullWidth
-          />
+          <DisclosureSection title="Дополнительные сведения" summary="Адрес и примечание"
+            expanded={detailsExpanded || Boolean(errors.address || errors.note)}
+            onExpandedChange={expanded => setDetailsExpanded(expanded || Boolean(errors.address || errors.note))}>
+            <Stack spacing={1.5} sx={{ pt: 1 }}>
+              <ValidatedTextField
+                label="Адрес"
+                fieldName="address"
+                registration={register('address')}
+                value={addressValue ?? ''}
+                error={Boolean(getFieldError('address'))}
+                helperText={getFieldError('address')}
+                fullWidth
+              />
+              <ValidatedTextField
+                label="Примечание"
+                fieldName="note"
+                registration={register('note')}
+                value={noteValue ?? ''}
+                error={Boolean(getFieldError('note'))}
+                helperText={getFieldError('note')}
+                multiline
+                minRows={3}
+                fullWidth
+              />
+            </Stack>
+          </DisclosureSection>
           {submitError ? <Alert severity="error">{submitError}</Alert> : null}
-          {emailEnabled ? <AccountAccessSection emailEnabled /> : <InitialAccountFields values={account} onChange={(field, value) => setAccount((old) => ({ ...old, [field]: value }))} disabled={isSubmitting} />}
         </Stack>
         </Box>
         <ManualContractorDuplicatePanel
@@ -244,7 +246,7 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
           disabled={isSubmitting}
           onSelect={(item) => {
             setExistingUserId(item.userId);
-            setAccount({ login: '', password: '', password_confirmation: '' });
+            setDetailsExpanded(Boolean(item.address || item.note));
             reset({
               companyName: normalizeOptionalContractorValue(item.companyName),
               inn: normalizeOptionalContractorValue(item.inn),
@@ -255,20 +257,7 @@ export const ContractorCreateDialog = ({ open, onClose, onCreated, emailEnabled 
             });
           }}
         />
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button variant="outlined" onClick={handleClose} disabled={isSubmitting}>
-          Отмена
-        </Button>
-        <Button
-          type="submit"
-          form="contractor-create-form"
-          variant="contained"
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? 'Сохранение...' : 'Добавить контрагента'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </Box>
+    </AppDialog>
   );
 };

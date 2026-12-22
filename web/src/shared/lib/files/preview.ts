@@ -105,7 +105,7 @@ export const buildSpreadsheetPreview = async (blob: Blob): Promise<SpreadsheetPr
   const buffer = await blob.arrayBuffer();
   validateOfficeArchive(buffer);
   const { default: readXlsxFile } = await import('read-excel-file/browser');
-  const sheets = await readXlsxFile(buffer);
+  const sheets = await readXlsxFile(new Uint8Array(buffer));
   return sheets.map((sheet) => ({
     name: sheet.sheet,
     rows: sheet.data.slice(0, 500).map((row) => row.slice(0, 50).map((cell) => cell instanceof Date ? cell.toLocaleString('ru-RU') : String(cell ?? ''))),

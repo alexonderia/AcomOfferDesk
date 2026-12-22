@@ -55,7 +55,7 @@ class _EmailAuthAccountsRepo:
 
 class _EmailUsersRepo:
     async def get_by_id(self, user_id: str):
-        return SimpleNamespace(id=user_id, status="review")
+        return SimpleNamespace(id=user_id, status="active")
 
 
 class _EmailVerificationProfilesRepo:
@@ -91,6 +91,9 @@ class _EmailVerificationProfilesRepo:
 
 
 class _FilesRepo:
+    async def is_feedback_file(self, *, file_id: int) -> bool:
+        return False
+
     async def get_hidden_request_id(self, *, file_id: int):
         return None
 
@@ -293,7 +296,7 @@ def test_department_atomic_permission_without_delegation_role_is_ignored(
 
     response = test_client.get("/api/v1/files/1/download")
 
-    assert PermissionCodes.DEPARTMENT_FILES_READ not in user.permissions
+    assert "department.files.read" not in user.permissions
     assert response.status_code == 403
 
 
@@ -305,7 +308,7 @@ def test_review_inactive_blacklist_are_blocked_for_protected_endpoint(
     status,
 ):
     user = make_current_user(
-        role_id=settings.contractor_role_id,
+        role_id=settings.economist_role_id,
         status=status,
         permissions={PermissionCodes.FILES_DOWNLOAD, PermissionCodes.REQUESTS_READ},
     )
@@ -324,8 +327,8 @@ def test_request_email_verification_allows_review_contractor_only_for_limited_ac
     make_current_user,
 ):
     review_contractor = make_current_user(
-        role_id=settings.contractor_role_id,
-        status="review",
+        role_id=settings.economist_role_id,
+        status="active",
         permissions={PermissionCodes.PROFILE_MANAGE_OWN},
     )
     set_current_user(review_contractor)
@@ -357,7 +360,7 @@ def test_request_email_verification_blocks_inactive_user(
     make_current_user,
 ):
     inactive_user = make_current_user(
-        role_id=settings.contractor_role_id,
+        role_id=settings.economist_role_id,
         status="inactive",
         permissions={PermissionCodes.PROFILE_MANAGE_OWN},
     )
@@ -427,8 +430,8 @@ def test_request_email_verification_uses_fake_transport_and_deduplicates_repeat_
     set_current_user(
         make_current_user(
             user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            status="review",
+            role_id=settings.economist_role_id,
+            status="active",
             permissions={PermissionCodes.PROFILE_MANAGE_OWN},
         )
     )
@@ -466,7 +469,7 @@ def test_request_email_verification_uses_fake_transport_and_deduplicates_repeat_
         )
 
     monkeypatch.setattr(
-        email_verification_service.SMTPEmailService,
+        email_verification_service.QueuedEmailSender,
         "send_email",
         _fake_send_email,
     )
@@ -505,8 +508,8 @@ def test_request_email_verification_rejects_email_used_by_another_profile(
     set_current_user(
         make_current_user(
             user_id="contractor-1",
-            role_id=settings.contractor_role_id,
-            status="review",
+            role_id=settings.economist_role_id,
+            status="active",
             permissions={PermissionCodes.PROFILE_MANAGE_OWN},
         )
     )
@@ -518,7 +521,7 @@ def test_request_email_verification_rejects_email_used_by_another_profile(
         outbox.append(args)
 
     monkeypatch.setattr(
-        email_verification_service.SMTPEmailService,
+        email_verification_service.QueuedEmailSender,
         "send_email",
         _fake_send_email,
     )

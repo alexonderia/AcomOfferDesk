@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider, useAuth } from '@app/providers/AuthProvider';
 import { setAuthRuntime } from '@shared/api/client';
+import { reviewPointerKey } from '@shared/lib/requestEmailReviewStorage';
 
 const authApi = vi.hoisted(() => ({
   getWebSession: vi.fn(),
@@ -52,6 +53,7 @@ const RefreshCapture = () => {
 describe('AuthProvider IAM BFF session', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     authApi.issueCsrfToken.mockResolvedValue(undefined);
     refreshFromContext = null;
     logoutFromContext = null;
@@ -163,6 +165,11 @@ describe('AuthProvider IAM BFF session', () => {
   });
 
   it('waits for cookie rotation before logout and never restores the session during logout', async () => {
+    const draftKey = reviewPointerKey('local-user', 'create');
+    const otherKey = reviewPointerKey('other-user', 'create');
+    sessionStorage.setItem(draftKey, 'local-draft');
+    sessionStorage.setItem(`${draftKey}:local-draft:editor`, '{}');
+    sessionStorage.setItem(otherKey, 'other-draft');
     authApi.getWebSession.mockResolvedValue(sessionResponse);
     let finishRefresh!: (value: unknown) => void;
     authApi.refreshWebSession.mockImplementation(() => new Promise((resolve) => { finishRefresh = resolve; }));
@@ -174,6 +181,9 @@ describe('AuthProvider IAM BFF session', () => {
     await waitFor(() => expect(authApi.refreshWebSession).toHaveBeenCalledTimes(1));
 
     act(() => { logoutFromContext!(); });
+    expect(sessionStorage.getItem(draftKey)).toBeNull();
+    expect(sessionStorage.getItem(`${draftKey}:local-draft:editor`)).toBeNull();
+    expect(sessionStorage.getItem(otherKey)).toBe('other-draft');
     await act(async () => { await Promise.resolve(); });
     expect(authApi.logoutWebSession).not.toHaveBeenCalled();
     expect(screen.getByTestId('status')).toHaveTextContent('signing_out');

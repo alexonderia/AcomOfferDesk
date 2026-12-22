@@ -42,13 +42,13 @@ async def find_candidates() -> list[MigrationCandidate]:
                 email=_delivery_email(profile.mail if profile else None),
             )
             for user, profile in rows
-            if user.id not in bound_user_ids
+            if user.id not in bound_user_ids and user.id_role != 3
         ]
 
 
 async def migrate_candidate(candidate: MigrationCandidate, *, client: IamClient) -> bool:
     role_name = technical_role_name(candidate.role_id)
-    if role_name is None or candidate.email is None:
+    if role_name is None or role_name == "contractor" or candidate.email is None:
         return False
     account_id = stable_iam_account_id(candidate.user_id)
     async with UnitOfWork() as uow:

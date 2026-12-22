@@ -65,7 +65,9 @@ export const HeaderActions = ({
   }
 
   return (
-    <Stack direction="row" spacing={1.5} alignItems="center">
+    <Stack direction="row" spacing={1.5} sx={{
+      alignItems: "center"
+    }}>
       {actions.map((action) => (
         <Button
           key={action.key}
